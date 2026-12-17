@@ -163,6 +163,7 @@ class Clock(QWidget):
             ("Right", lambda: self.step(1)),
             ("Left", lambda: self.step(-1)),
             ("F11", self.full),
+            ("T", self.toggle_text),
             ("Escape", self.normal),
             ("Q", self.close),
             (
@@ -248,6 +249,12 @@ class Clock(QWidget):
             for w in self.bar, self.info, self.head:
                 w.hide()
             self.showFullScreen()
+
+    def toggle_text(self):
+        if self.isFullScreen():
+            show = self.head.isHidden()
+            self.head.setVisible(show)
+            self.info.setVisible(show)
 
     def normal(self):
         for w in self.bar, self.info, self.head:
