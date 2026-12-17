@@ -5,8 +5,15 @@ import sys
 from pathlib import Path
 import time
 from datetime import datetime, timedelta
-from PySide6.QtCore import Qt, QTimer, QSettings, QRectF
-from PySide6.QtGui import QPainter, QImage, QShortcut, QKeySequence
+from PySide6.QtCore import Qt, QTimer, QSettings, QRectF, QUrl
+from PySide6.QtGui import (
+    QPainter,
+    QImage,
+    QShortcut,
+    QKeySequence,
+    QDesktopServices,
+    QTextDocument,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QTextBrowser,
@@ -106,7 +113,8 @@ class HelpWindow(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.reader = QTextBrowser()
-        self.reader.setOpenExternalLinks(True)
+        self.reader.setOpenLinks(False)
+        self.reader.anchorClicked.connect(self.open_link)
         self.reader.setStyleSheet(
             "QTextBrowser { background: #fcf8ef; color: #172f40;"
             "font: 15px 'DejaVu Sans'; border: none; }"
@@ -118,23 +126,52 @@ class HelpWindow(QWidget):
         QShortcut(QKeySequence("Ctrl+Q"), self, activated=clock.quit_clock)
         QShortcut(QKeySequence("F1"), self, activated=clock.show_help)
         try:
-            self.reader.setMarkdown(
-                Path(__file__).with_name("README.md").read_text(encoding="utf-8")
-            )
+            guide = Path(__file__).resolve().with_name("README.md")
+            doc = self.reader.document()
+            doc.setBaseUrl(QUrl.fromLocalFile(str(guide)))
+            self.reader.setMarkdown(guide.read_text(encoding="utf-8"))
+            for name in ("astrolabe", "calendar", "normal-window", "desktop-ornament"):
+                url = doc.baseUrl().resolved(QUrl(f"screenshots/{name}.png"))
+                image = QImage(url.toLocalFile())
+                if not image.isNull():
+                    preview = image.scaled(
+                        540, 440, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                    )
+                    doc.addResource(QTextDocument.ImageResource, url, preview)
             self.format_guide()
         except (OSError, UnicodeError) as exc:
             self.reader.setPlainText(
                 f"Could not read README.md alongside orloj.py.\n\n{exc}"
             )
 
+    def open_link(self, link):
+        url = self.reader.document().baseUrl().resolved(link)
+        if url.scheme() in ("http", "https") or (
+            url.isLocalFile() and url.toLocalFile().endswith(".png")
+        ):
+            QDesktopServices.openUrl(url)
+
     def format_guide(self):
-        from PySide6.QtGui import QColor, QTextCursor, QTextFormat
+        from PySide6.QtGui import QColor, QTextCursor, QTextFormat, QTextLength
 
         block = self.reader.document().begin()
         while block.isValid():
             cursor = QTextCursor(block)
             if cursor.currentTable() is None:
                 fmt = block.blockFormat()
+                # Qt's Markdown reader drops links around inline images.
+                if block.text() == "\ufffc":
+                    cursor.movePosition(
+                        QTextCursor.NextCharacter, QTextCursor.KeepAnchor
+                    )
+                    image = cursor.charFormat().toImageFormat()
+                    image.setAnchor(True)
+                    image.setAnchorHref(image.name())
+                    image.setMaximumWidth(
+                        QTextLength(QTextLength.PercentageLength, 100)
+                    )
+                    cursor.setCharFormat(image)
+                    fmt.setAlignment(Qt.AlignCenter)
                 level = fmt.headingLevel()
                 fmt.setTopMargin(16 if level > 1 else 0)
                 fmt.setBottomMargin(9)

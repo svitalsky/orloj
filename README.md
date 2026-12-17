@@ -4,6 +4,9 @@ A desktop model of Prague’s astronomical clock. Watch the astrolabe and
 Josef Mánes’s calendar plate in real time, set a date, or run a whole year
 in a minute. You can display either dial on its own or both together.
 
+[Astrolabe](screenshots/astrolabe.png) · [Calendar](screenshots/calendar.png) ·
+[Normal window](screenshots/normal-window.png) · [Desktop ornament](screenshots/desktop-ornament.png)
+
 ## Getting started
 
 Extract the archive into a writable directory. Open a terminal in the
@@ -175,6 +178,37 @@ After installation, run the tests from the application directory.
 ```bash
 .venv/bin/python -m unittest -v
 ```
+
+## Screenshots
+
+All four views show 2 August 2026 at 10:30 CET. Select an image to open
+the full-resolution PNG.
+
+### Astrolabe
+
+The outer ring shows Old Czech time in Arabic numerals.
+
+[![Astrolabe with Arabic numerals on the outer ring](screenshots/astrolabe.png)](screenshots/astrolabe.png)
+
+### Calendar plate
+
+The small burgundy pointer above the August medallion marks the date.
+
+[![Detail of the Mánes calendar plate](screenshots/calendar.png)](screenshots/calendar.png)
+
+### Normal window
+
+Both dials appear side by side, with Gothic numerals on the astrolabe
+and the controls below.
+
+[![Normal window with a horizontal layout](screenshots/normal-window.png)](screenshots/normal-window.png)
+
+### Desktop ornament
+
+The astrolabe sits above the calendar on a transparent background.
+The Gothic numerals remain visible with the text and controls hidden.
+
+[![Vertical ornament with no text](screenshots/desktop-ornament.png)](screenshots/desktop-ornament.png)
 
 ## Artwork and sources
 
