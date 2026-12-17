@@ -1,104 +1,188 @@
 # Pražský orloj
 
-Extract the archive into a writable folder. In that folder run
+A desktop model of Prague’s astronomical clock. Watch the astrolabe and
+Josef Mánes’s calendar plate in real time, set a date, or run a whole year
+in a minute. You can display either dial on its own or both together.
 
-    bash run.sh
+## Getting started
 
-The launcher creates an isolated Python environment in .venv and installs
-Qt for Python, PyEphem and (on Linux) python-xlib on first use. Requires Python 3.10+ with venv,
-pip, an internet connection for setup, system time zone data and DejaVu
-fonts (ttf-dejavu on Manjaro). After installation it works offline.
-If Qt reports a missing xcb cursor library, install xcb-util-cursor.
-With dependencies already available you can simply run python3 orloj.py.
+Extract the archive into a writable directory. Open a terminal in the
+directory containing `run.sh` and run
 
-## Desktop ornament
+```bash
+bash run.sh
+```
 
-Choose Desktop or press O. The dials appear in a separate frameless window.
-O or Escape brings back the ordinary window. Right-click a dial for a menu.
-Keyboard shortcuts work when the clock has focus. Click a dial to focus it.
+You’ll need Python 3.10 or later with `venv` and `pip`, system time zone
+data and the DejaVu fonts (`ttf-dejavu` on Manjaro). The first launch
+requires internet access. The launcher creates a virtual environment in
+`.venv`, installs PySide6 Essentials, PyEphem and, on Linux, python-xlib,
+and starts the clock. Subsequent launches work offline.
 
-- Drag either dial to move the ornament. Resize with the mouse wheel or + and −.
-- A cycles Auto, Horizontal and Vertical in every mode. Auto follows the available
-  screen shape on the desktop and the dial area in the normal and full-screen windows.
-- V cycles both dials, astrolabe alone and calendar alone. T toggles the text.
-- The right-click menu includes Keep below other windows and All workspaces.
-  Both are off initially. All workspaces requires X11 and a compatible window
-  manager. X11 SHAPE lets clicks in empty corners reach the desktop.
-- Use an active compositor such as picom on X11 for transparency. Window manager
-  decorations and shadows can depend on compositor settings.
-- The app remembers the last mode (normal or desktop), dial selection, layout,
-  desktop size, position, text and window preferences. Use bash run.sh --window
-  or bash run.sh --desktop to override the startup mode.
-- To upgrade from 0.3, extract to a fresh folder and run bash run.sh. To reuse
-  an existing .venv, copy orloj.py, desktop.py, saints.py, requirements.txt and run.sh.
-  The launcher prioritizes the bundled Qt libraries and installs missing dependencies.
+For a quick tour, select **Day / s** to watch the Sun cross the dial,
+then **Year / min** to see how its distance from the centre changes with
+the seasons. Press **N** to return to the present.
 
-## Exploring
+## Display modes
 
-- N returns to the current time. D opens the date selector (1800–2199, fixed CET).
-- Left and Right step by 24 hours and pause. Space pauses or continues simulated time.
-- The speed menu includes one day per second and 365 days per minute.
-- V cycles both dials, astrolabe and calendar. Resize the window to stack the dials.
-- G switches the outer 24-hour ring between modern Arabic and reconstructed Gothic numerals. This setting is saved.
-- T toggles both text lines in full screen while keeping controls hidden.
-- F11 hides the controls in full screen. Escape restores them. Q quits.
-- Window geometry is stored via QSettings under Orloj/Praha.
+| Mode | What you see | How to enter |
+| --- | --- | --- |
+| Normal window | A resizable window with the date and time above the dials, daily information below and all controls visible. | Press `Esc` from either of the other modes. |
+| Full screen | The dials fill the available screen. The controls stay hidden. The text starts hidden each time. | Press `F11` from the window or ornament. |
+| Desktop ornament | A movable, borderless window with a transparent background. The controls stay hidden. The ornament remembers whether to show the text. | Choose **Desktop** or press `O` from the window or full screen. |
 
-Try June and December at noon. The Sun reaches opposite ends of its
-radial travel. At sunset the golden hand points at 24 on the outer scale.
-The old Czech scale is set to the selected day's Prague sunset. The golden
-hand runs on CET year round, while the lower line gives Prague civil time.
-The 365-day plate holds February 28 for one extra day in leap years.
-The small burgundy pointer marks the date. Every fifth day is numbered.
+Switching modes preserves the displayed time, playback speed and astronomical
+model. To change the speed or choose **Sky** or **Gears**, return to the
+normal window. The ornament and normal window keep separate sizes and positions.
 
-## How close is the model?
+## Controls and shortcuts
 
-This is an interpretation. The brasswork, hand, date scale, inscriptions
-and celestial background are drawn in Qt. Saints on the painted ring, Sunday letters and
-cisioján are omitted. The ornament runs as a standalone window. Statues and bells are omitted.
+Click a dial to give the clock keyboard focus. Shortcuts apply only while
+the clock has focus.
 
-Sky uses PyEphem for the ecliptic longitudes, local sidereal time and
-rise/set of the Sun at 50.087 N, 14.421 E. The Sun can depart slightly from
-the CET hand. The Moon is projected onto the ecliptic, ignoring lunar latitude.
-Its illuminated shape uses phase angle approximated by elongation, with
-waxing on the right. The projection uses a fixed obliquity of 23.44 degrees.
-The unequal hours use the geometric horizon. Sunrise and sunset include
-a standard refraction allowance and the solar radius.
+| Key or gesture | Action | Available in |
+| --- | --- | --- |
+| `Esc` | Return to the normal window with all controls visible. | Full screen, ornament |
+| `F11` | Enter full screen. Press again to return to the normal window. | All modes |
+| `O` | Enter the desktop ornament. Press again to return to the normal window. | All modes |
+| `T` | Show or hide the upper and lower text together. | Full screen, ornament |
+| `V` | Cycle through **Both dials**, **Astrolabe** and **Calendar**. | All modes |
+| `A` | Cycle through **Auto**, **Horizontal** and **Vertical**. | All modes |
+| `G` | Switch the outer 24-hour ring between Arabic and Gothic numerals. | All modes |
+| `D` | Open **Date…** and select a date and time in CET. Confirming pauses the clock. | Normal window, full screen |
+| `←` / `→` | Step back or forward by 24 hours and pause. | Normal window, full screen |
+| `Space` | Pause or resume from the displayed time. | All modes |
+| `N` | Return to **Live**, the equivalent of clicking **Now**. | All modes |
+| Left-drag either dial | Move the ornament. | Ornament |
+| Scroll up, `+` or `=` | Enlarge the ornament. | Ornament |
+| Scroll down or `-` | Shrink the ornament. | Ornament |
+| Right-click a dial | Open the ornament menu, including layout, text and workspace options. | Ornament |
+| `Q` | Quit the application. | All modes |
 
-Gears uses the 366, 365 and 379 tooth ratios with a 29.5-day phase cycle.
-It starts from calculated zodiac and lunar positions at midnight CET on
-1 January 2025 and runs without manual corrections. The Sun stays on the
-hand. Sunset and calendar follow the same rules as Sky. This illustrates
-drift and cannot predict the exact settings on the actual tower.
+**Auto** stacks the dials when the available area is taller than it is
+wide. Otherwise it places them side by side. In the normal window and full
+screen, the dial area determines the layout. The ornament uses the shape
+of the monitor’s available desktop. **Vertical** always puts the astrolabe
+above the calendar.
 
-Tests after installation
+### Time and playback
 
-    .venv/bin/python -m unittest -v
+The date selector covers 1800–2199. **Live** follows the system clock.
+**× 1** advances from the displayed time at ordinary speed. If you pause
+a live clock and resume with `Space`, it continues from the paused instant.
+Use `N` to catch up with the current time.
 
-## Credits
+For accelerated playback, **× 60** advances a minute per second,
+**× 3 600** an hour per second, **Day / s** a day per second and
+**Year / min** 365 days per minute.
 
-manes.jpg is the original photograph by Ltosnar, 2 January 2019, of Josef
-Mánes's calendar plate, via Wikimedia Commons.
-https://commons.wikimedia.org/wiki/File:Kalendářní_deska_(originál_uložený_v_muzeu_hlavního_města_Prahy).jpg
+## Reading the clock
 
-Photo and adapted calendar artwork (cropped in the application, overlaid
-with a new date scale and fixed central disc) are licensed under CC BY-SA 4.0
-https://creativecommons.org/licenses/by-sa/4.0/
+### Astrolabe
 
-Reference material
-https://www.orloj.eu/cs/zuby_kol_astrolabu.htm
-https://www.orloj.eu/cs/orloj_ctyriadvacetnik.htm
-https://www.orloj.eu/cs/orloj_manes_kalendar.htm
+The golden hand makes one revolution per day. Read **Central European
+Time (UTC+1)** on the Roman numerals, with noon at the top and midnight
+at the bottom. The upper date and time, sunrise and sunset use CET all
+year. The lower **Praha** time follows local civil time, including daylight
+saving time. In summer, when the hand shows noon, Praha shows 13:00 CEST.
 
-## Historical daily entries
+The outer ring (*čtyřiadvacetník*) shows Old Czech time. At Prague’s
+sunset the golden hand points to 24. The curved divisions in the blue
+region split daylight into twelve unequal hours. Follow the centre of
+the Sun through blue for daylight, red for twilight and dark blue for
+astronomical night. Around the summer solstice the Sun stays in the
+narrow red strip at the bottom at solar midnight.
 
-The footer follows the 365 positions of the 1866 Mánes plate, including on
-29 February when the dial repeats 28 February. The app uses the simulated
-CET date. Feast names, abbreviations and unusual spellings are intentional.
-30 August is incomplete in the historical transcription. The ellipsis
-marks the missing reading. Entries are stored locally in saints.py.
+The cross rotates with the zodiac. One axis joins the equinoxes and
+the other joins the solstices. At the December solstice the Sun is
+closest to the centre, on the Tropic of Capricorn. At the June solstice
+it is farthest away, on the Tropic of Cancer.
 
-The 1866 column of the comparison table takes precedence where the
-simulator gives a different reading. Spacing and punctuation may vary.
-https://www.orloj.eu/download/Desky_1866_1946+tabulka.pdf
-https://www.orloj.eu/cs/simulator_kalendaria.htm
+### Sky and Gears
+
+**Sky** calculates the positions of the Sun, Moon and zodiac for Prague
+(50.087° N, 14.421° E). The Sun can move slightly to either side of the
+golden hand because apparent solar time differs from CET.
+
+**Gears** keeps the Sun on the hand. It models the 366-, 365- and
+379-tooth wheels for the Sun, zodiac and Moon, with a separate 29.5-day
+lunar phase cycle. The zodiac and Moon start from calculated positions at
+midnight CET on 1 January 2025. The mechanism then runs without manual
+corrections, so its indications can drift away from those in Sky mode.
+Both models use the same sunset and calendar calculations.
+
+To compare them, pause the clock and switch between **Sky** and **Gears**
+in the normal window. Try 15 February 2028 at 08:00 CET, when the Moon
+appears on almost opposite sides of the dial in the two models.
+
+### Calendar and feast days
+
+The burgundy pointer at the top marks the date. Each tick represents a
+day and every fifth day is numbered. The lower text gives the saint or
+feast for the displayed CET date, even when only the astrolabe is visible.
+On 29 February both the pointer and the text repeat 28 February because
+the plate has 365 positions.
+
+The Czech entries in `saints.py` follow the 1866 Mánes plate. Historical
+abbreviations and unusual spellings are intentional. The ellipsis on
+30 August marks an incomplete reading. Where the published transcriptions
+differ, the 1866 column of the comparison table takes precedence.
+
+## Startup and desktop settings
+
+The clock remembers the dial selection, layout, numeral style and window
+geometry. It also saves the ornament’s text visibility and window preferences.
+Quitting in ornament mode restores the ornament on the next launch.
+Otherwise the clock opens in the normal window. Each launch starts in
+**Live** and **Sky**. Qt stores these preferences under `Orloj/Praha`.
+
+Use `--window` or `--desktop` to override the saved startup mode.
+
+```bash
+bash run.sh --window
+bash run.sh --desktop
+```
+
+The ornament menu offers **Keep below other windows** and **All workspaces**.
+Both start disabled. All workspaces requires X11 and a compatible window
+manager. On X11, use a compositor such as picom for transparency. With
+the X11 SHAPE extension, clicks in the empty corners pass through to the
+desktop or window underneath.
+
+If Qt reports a missing XCB cursor library on Manjaro, install
+`xcb-util-cursor`. For Qt library conflicts, launch with `run.sh` so the
+libraries bundled with PySide6 take precedence.
+
+## Model details and tests
+
+The astrolabe uses a fixed obliquity of 23.44°. The unequal hours use
+the geometric horizon. Sunrise and sunset account for the solar radius
+and standard atmospheric refraction. The Moon is projected onto the
+ecliptic, ignoring lunar latitude. Its phase is approximated from
+elongation, with the waxing side on the right.
+
+The dial artwork and calendar scale are drawn in Qt. The outer calendar
+scale omits the printed saint names, Sunday letters and *cisioján*.
+The model covers the two dials only, without the statues or bells.
+
+After installation, run the tests from the application directory.
+
+```bash
+.venv/bin/python -m unittest -v
+```
+
+## Artwork and sources
+
+Ltosnar photographed Josef Mánes’s calendar plate on 2 January 2019.
+The [original photograph](https://commons.wikimedia.org/wiki/File:Kalendářní_deska_(originál_uložený_v_muzeu_hlavního_města_Prahy).jpg)
+is included as `manes.jpg`. The app crops the photograph, adds a date
+scale and keeps the central disc upright. The photograph and adapted
+calendar artwork are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+Further reading in Czech on [orloj.eu](https://www.orloj.eu/)
+
+- [Astrolabe gearing](https://www.orloj.eu/cs/zuby_kol_astrolabu.htm)
+- [The Old Czech hour ring](https://www.orloj.eu/cs/orloj_ctyriadvacetnik.htm)
+- [Mánes’s calendar](https://www.orloj.eu/cs/orloj_manes_kalendar.htm)
+- [Comparison of the 1866 and 1946 plates (PDF)](https://www.orloj.eu/download/Desky_1866_1946+tabulka.pdf)
+- [Calendar simulator](https://www.orloj.eu/cs/simulator_kalendaria.htm)
