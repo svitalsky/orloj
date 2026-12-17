@@ -2,12 +2,14 @@
 """Pražský orloj, a desktop model."""
 
 import sys
+from pathlib import Path
 import time
 from datetime import datetime, timedelta
 from PySide6.QtCore import Qt, QTimer, QSettings, QRectF
 from PySide6.QtGui import QPainter, QImage, QShortcut, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
+    QTextBrowser,
     QWidget,
     QVBoxLayout,
     QHBoxLayout,
@@ -94,10 +96,60 @@ class Face(QWidget):
                 p.restore()
 
 
+class HelpWindow(QWidget):
+    """Independent, non-modal window in every display mode."""
+
+    def __init__(self, clock):
+        super().__init__(None, Qt.Window)
+        self.setWindowTitle("Pražský orloj — Help")
+        self.resize(850, 680)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.reader = QTextBrowser()
+        self.reader.setOpenExternalLinks(True)
+        self.reader.setStyleSheet(
+            "QTextBrowser { background: #fcf8ef; color: #172f40;"
+            "font: 15px 'DejaVu Sans'; border: none; }"
+        )
+        self.reader.document().setDocumentMargin(24)
+        layout.addWidget(self.reader)
+        self.reader.setFocus()
+        QShortcut(QKeySequence("Escape"), self, activated=self.close)
+        QShortcut(QKeySequence("Ctrl+Q"), self, activated=clock.quit_clock)
+        QShortcut(QKeySequence("F1"), self, activated=clock.show_help)
+        try:
+            self.reader.setMarkdown(
+                Path(__file__).with_name("README.md").read_text(encoding="utf-8")
+            )
+            self.format_guide()
+        except (OSError, UnicodeError) as exc:
+            self.reader.setPlainText(
+                f"Could not read README.md alongside orloj.py.\n\n{exc}"
+            )
+
+    def format_guide(self):
+        from PySide6.QtGui import QColor, QTextCursor, QTextFormat
+
+        block = self.reader.document().begin()
+        while block.isValid():
+            cursor = QTextCursor(block)
+            if cursor.currentTable() is None:
+                fmt = block.blockFormat()
+                level = fmt.headingLevel()
+                fmt.setTopMargin(16 if level > 1 else 0)
+                fmt.setBottomMargin(9)
+                if fmt.hasProperty(QTextFormat.BlockCodeLanguage):
+                    fmt.setBackground(QColor("#ede7d9"))
+                    fmt.setLeftMargin(12)
+                cursor.setBlockFormat(fmt)
+            block = block.next()
+
+
 class Clock(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Pražský orloj")
+        self.help_window = None
         self.ornament = None
         self.settings = QSettings("Orloj", "Praha")
         self.setStyleSheet("""
@@ -144,6 +196,7 @@ class Clock(QWidget):
         button("Date…", self.choose, "Set a date in fixed CET (D)")
         button("−1 d", lambda: self.step(-1), "Previous day (Left)")
         button("+1 d", lambda: self.step(1), "Next day (Right)")
+        button("Help", self.show_help, "Open README (F1)")
         button("Desktop", self.toggle_desktop, "Desktop ornament (O)")
         self.arrangement = combo(["Auto", "Horizontal", "Vertical"])
         self.arrangement.setToolTip("Dial arrangement (A)")
@@ -186,7 +239,8 @@ class Clock(QWidget):
             ("O", self.toggle_desktop),
             ("A", self.cycle_layout),
             ("Escape", self.normal),
-            ("Q", self.close),
+            ("Ctrl+Q", self.close),
+            ("F1", self.show_help),
             ("V", self.cycle_view),
         ]:
             QShortcut(QKeySequence(key), self, activated=fn)
@@ -194,6 +248,29 @@ class Clock(QWidget):
         if self.settings.contains("geometry"):
             self.restoreGeometry(self.settings.value("geometry"))
         self.change(0)
+
+    def quit_clock(self):
+        (self.ornament or self).close()
+
+    def show_help(self):
+        owner = self.ornament or self
+        if self.help_window is None:
+            self.help_window = HelpWindow(self)
+            area = owner.screen().availableGeometry()
+            self.help_window.resize(
+                min(850, int(area.width() * 0.92)), min(680, int(area.height() * 0.85))
+            )
+            self.help_window.move(area.center() - self.help_window.rect().center())
+        window = self.help_window
+        # A transient relationship keeps Help visible over full-screen X11 windows.
+        window.winId()
+        window.windowHandle().setTransientParent(
+            self.windowHandle() if self.isFullScreen() else None
+        )
+        if not window.isVisible() or window.isMinimized():
+            window.showNormal()
+        window.raise_()
+        window.activateWindow()
 
     def cycle_layout(self):
         self.arrangement.setCurrentIndex((self.arrangement.currentIndex() + 1) % 3)
@@ -354,6 +431,8 @@ class Clock(QWidget):
             self.ornament.update_text()
 
     def closeEvent(self, event):
+        if self.help_window:
+            self.help_window.close()
         self.settings.setValue("desktop/active", False)
         if not self.isFullScreen():
             self.settings.setValue("geometry", self.saveGeometry())

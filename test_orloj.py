@@ -65,6 +65,62 @@ class Model(unittest.TestCase):
         self.assertAlmostEqual((b.zodiac - a.zodiac) % 360, 360 / 365)
         self.assertAlmostEqual((a.moon - b.moon) % 360, 360 * 13 / 379)
 
+    def test_help_and_quit(self):
+        from PySide6.QtTest import QTest
+        from PySide6.QtCore import Qt
+
+        app = QApplication.instance() or QApplication([])
+        for mode in ("window", "full", "ornament", "help"):
+            with self.subTest(mode=mode):
+                w = Clock()
+                w.show()
+                if mode == "full":
+                    w.full()
+                elif mode == "ornament":
+                    w.toggle_desktop()
+                host = w.ornament or w
+                host.activateWindow()
+                app.processEvents()
+                QTest.keyClick(host, Qt.Key_Q)
+                self.assertTrue(host.isVisible())
+                QTest.keyClick(host, Qt.Key_F1)
+                app.processEvents()
+                help_win = w.help_window
+                self.assertTrue(help_win.isVisible())
+                self.assertFalse(help_win.isFullScreen())
+                self.assertFalse(help_win.windowFlags() & Qt.FramelessWindowHint)
+                self.assertTrue(help_win.isWindow())
+                self.assertIn("Ctrl+Q", help_win.reader.toPlainText())
+                self.assertIn("Artwork and sources", help_win.reader.toPlainText())
+                self.assertEqual(w.isFullScreen(), mode == "full")
+                self.assertTrue(host.isVisible())
+                help_win.activateWindow()
+                app.processEvents()
+                QTest.keyClick(help_win.reader, Qt.Key_F1)
+                self.assertIs(w.help_window, help_win)
+                QTest.keyClick(help_win.reader, Qt.Key_Q)
+                self.assertTrue(help_win.isVisible())
+                if mode != "help":
+                    QTest.keyClick(help_win.reader, Qt.Key_Escape)
+                    self.assertFalse(help_win.isVisible())
+                    self.assertTrue(host.isVisible())
+                    self.assertEqual(w.isFullScreen(), mode == "full")
+                    host.activateWindow()
+                    app.processEvents()
+                    QTest.keyClick(host, Qt.Key_F1)
+                    self.assertIs(w.help_window, help_win)
+                    host.activateWindow()
+                    app.processEvents()
+                QTest.keyClick(
+                    help_win.reader if mode == "help" else host,
+                    Qt.Key_Q,
+                    Qt.ControlModifier,
+                )
+                app.processEvents()
+                self.assertFalse(help_win.isVisible())
+                self.assertFalse(host.isVisible())
+                w.timer.stop()
+
     def test_ui(self):
         app = QApplication.instance() or QApplication([])
         app.setOrganizationName("Test")

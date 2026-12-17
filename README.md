@@ -37,11 +37,16 @@ normal window. The ornament and normal window keep separate sizes and positions.
 
 ## Controls and shortcuts
 
-Click a dial to give the clock keyboard focus. Shortcuts apply only while
-the clock has focus.
+Press **F1** in any mode to open this guide in a separate, resizable
+window. You can also choose **Help** in the normal window or the
+ornament’s right-click menu. Press **Esc** in Help to close the guide.
+The clock keeps running in its current mode.
+
+Click a dial to give the clock keyboard focus before using its shortcuts.
 
 | Key or gesture | Action | Available in |
 | --- | --- | --- |
+| `F1` | Open Help or bring it to the front. | All modes |
 | `Esc` | Return to the normal window with all controls visible. | Full screen, ornament |
 | `F11` | Enter full screen. Press again to return to the normal window. | All modes |
 | `O` | Enter the desktop ornament. Press again to return to the normal window. | All modes |
@@ -57,7 +62,7 @@ the clock has focus.
 | Scroll up, `+` or `=` | Enlarge the ornament. | Ornament |
 | Scroll down or `-` | Shrink the ornament. | Ornament |
 | Right-click a dial | Open the ornament menu, including layout, text and workspace options. | Ornament |
-| `Q` | Quit the application. | All modes |
+| `Ctrl+Q` | Quit the application, including Help. | All modes and Help |
 
 **Auto** stacks the dials when the available area is taller than it is
 wide. Otherwise it places them side by side. In the normal window and full

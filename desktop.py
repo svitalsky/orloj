@@ -83,7 +83,8 @@ class Ornament(QWidget):
             ("O", clock.toggle_desktop),
             ("Escape", clock.toggle_desktop),
             ("T", self.toggle_text),
-            ("Q", self.close),
+            ("Ctrl+Q", self.close),
+            ("F1", clock.show_help),
             ("A", clock.cycle_layout),
             ("V", clock.cycle_view),
             ("G", clock.cycle_gothic),
@@ -347,11 +348,14 @@ class Ornament(QWidget):
         option(m, "Keep below other windows", self.toggle_below, self.below)
         option(m, "All workspaces", self.toggle_every, self.every).setEnabled(self.x11)
         m.addSeparator()
-        option(m, "Quit\tQ", self.close)
+        option(m, "Help\tF1", c.show_help)
+        option(m, "Quit\tCtrl+Q", self.close)
         m.exec(e.globalPos())
         m.deleteLater()
 
     def closeEvent(self, event):
+        if self.clock.help_window:
+            self.clock.help_window.close()
         self.save()
         self.clock.settings.setValue("desktop/active", True)
         self.clock.settings.sync()
