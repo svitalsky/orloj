@@ -2,6 +2,7 @@
 
 import sys
 from model import PRAGUE
+from saints import ENTRIES
 from PySide6.QtCore import Qt, QTimer, QPoint
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication
 from PySide6.QtWidgets import (
@@ -42,7 +43,9 @@ def set_workspaces(wid, every):
 
 class Ornament(QWidget):
     def __init__(self, clock):
-        super().__init__(None, Qt.Window | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        super().__init__(
+            None, Qt.Window | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
+        )
         self.clock = clock
         self.setWindowTitle("Pražský orloj · Desktop")
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -132,7 +135,7 @@ class Ornament(QWidget):
             return
         c = self.clock
         if self.width() >= 510:
-            parts = (c.head.text(), c.info.text())
+            parts = (c.head.text(), c.daylight_text)
         else:
             s = c.face.s
             t = s.time
@@ -147,8 +150,21 @@ class Ornament(QWidget):
                     f"PRAŽSKÝ ORLOJ\n{t:%d. %m. %Y}\n{t:%H:%M:%S} CET",
                     f"{city}\n↑ {s.rise:%H:%M} CET\n↓ {s.setting:%H:%M} CET",
                 )
+        # Break only at word boundaries on narrow ornaments.
+        parts = (parts[0], parts[1] + "\n" + self.wrap_entry(c.feast, self.width()))
         for label, text in zip(self.labels, parts):
             label.setText(text)
+
+    def wrap_entry(self, name, width):
+        fm = self.labels[1].fontMetrics()
+        lines = [""]
+        for word in name.split():
+            candidate = (lines[-1] + " " + word).strip()
+            if lines[-1] and fm.horizontalAdvance(candidate) > width - 8:
+                lines.append(word)
+            else:
+                lines[-1] = candidate
+        return "\n".join(lines)
 
     def input_shape(self):
         # Leave transparent corners available for icons and windows underneath.
@@ -223,7 +239,13 @@ class Ornament(QWidget):
                     label.setStyleSheet(
                         f"background:transparent;color:#ffe4a6;font:bold {f.pixelSize()}px 'DejaVu Sans'"
                     )
-                    height = label.fontMetrics().lineSpacing() * lines + 12
+                    count = lines
+                    if label is self.labels[1]:
+                        # Keep the clock stationary as the simulated date changes.
+                        count += max(
+                            self.wrap_entry(n, width).count("\n") + 1 for n in ENTRIES
+                        )
+                    height = label.fontMetrics().lineSpacing() * count + 12
                     label.setFixedHeight(height)
                     text_height += height
             limit = max(96, (area.height() - text_height) // rows)

@@ -12,6 +12,16 @@ from orloj import QApplication, Clock, QTimer
 
 
 class Model(unittest.TestCase):
+    def test_feasts(self):
+        from saints import entry, ENTRIES
+
+        self.assertEqual(len(ENTRIES), 365)
+        self.assertTrue(all(n.strip() for n in ENTRIES))
+        self.assertEqual(entry(date(2024, 2, 29)), entry(date(2024, 2, 28)))
+        self.assertEqual(entry(date(2024, 3, 1)), "Albína bisk.")
+        self.assertEqual(entry(date(2026, 12, 17)), "Moudrosti boží")
+        self.assertEqual(entry(date(2026, 12, 29)), "Tobiáše bisk.")
+
     def test_calendar(self):
         self.assertEqual(index(date(2024, 2, 29)), 58)
         self.assertEqual(index(date(2024, 3, 1)), 59)
@@ -124,6 +134,11 @@ class Model(unittest.TestCase):
         self.assertEqual(d.height(), 2 * d.width())
         QTest.keyClick(d, Qt.Key_T)
         self.assertTrue(all(x.isVisible() for x in d.labels))
+        w.freeze(datetime(2026, 12, 24, 23, 59, tzinfo=CET))
+        self.assertIn("Štědrý den", d.labels[1].text())
+        w.step(1)
+        self.assertIn("Narození Krista P.", w.info.text())
+        self.assertIn("Narození Krista P.", d.labels[1].text())
         self.assertFalse(w.bar.isVisible())
         QTest.keyClick(d, Qt.Key_V)
         self.assertEqual(w.face.mode, 1)

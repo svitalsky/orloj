@@ -30,7 +30,7 @@ Keyboard shortcuts work when the clock has focus. Click a dial to focus it.
   desktop size, position, text and window preferences. Use bash run.sh --window
   or bash run.sh --desktop to override the startup mode.
 - To upgrade from 0.3, extract to a fresh folder and run bash run.sh. To reuse
-  an existing .venv, copy orloj.py, desktop.py, requirements.txt and run.sh.
+  an existing .venv, copy orloj.py, desktop.py, saints.py, requirements.txt and run.sh.
   The launcher prioritizes the bundled Qt libraries and installs missing dependencies.
 
 ## Exploring
@@ -54,7 +54,7 @@ The small burgundy pointer marks the date. Every fifth day is numbered.
 ## How close is the model?
 
 This is an interpretation. The brasswork, hand, date scale, inscriptions
-and celestial background are drawn in Qt. Saints, Sunday letters and
+and celestial background are drawn in Qt. Saints on the painted ring, Sunday letters and
 cisioján are omitted. The ornament runs as a standalone window. Statues and bells are omitted.
 
 Sky uses PyEphem for the ecliptic longitudes, local sidereal time and
@@ -89,3 +89,16 @@ Reference material
 https://www.orloj.eu/cs/zuby_kol_astrolabu.htm
 https://www.orloj.eu/cs/orloj_ctyriadvacetnik.htm
 https://www.orloj.eu/cs/orloj_manes_kalendar.htm
+
+## Historical daily entries
+
+The footer follows the 365 positions of the 1866 Mánes plate, including on
+29 February when the dial repeats 28 February. The app uses the simulated
+CET date. Feast names, abbreviations and unusual spellings are intentional.
+30 August is incomplete in the historical transcription. The ellipsis
+marks the missing reading. Entries are stored locally in saints.py.
+
+The 1866 column of the comparison table takes precedence where the
+simulator gives a different reading. Spacing and punctuation may vary.
+https://www.orloj.eu/download/Desky_1866_1946+tabulka.pdf
+https://www.orloj.eu/cs/simulator_kalendaria.htm

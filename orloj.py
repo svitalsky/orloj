@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 from model import state, index, CET, PRAGUE
 import dials
+from saints import entry
 from desktop import Ornament
 
 
@@ -345,9 +346,9 @@ class Clock(QWidget):
         self.head.setText(
             f"PRAŽSKÝ ORLOJ     ·     {t:%d. %m. %Y}     ·     {t:%H:%M:%S} CET"
         )
-        self.info.setText(
-            f"Praha   {t.astimezone(PRAGUE):%H:%M %Z}     •     Sunrise   {s.rise:%H:%M} CET     •     Sunset   {s.setting:%H:%M} CET"
-        )
+        self.feast = entry(t.date())
+        self.daylight_text = f"Praha   {t.astimezone(PRAGUE):%H:%M %Z}     •     Sunrise   {s.rise:%H:%M} CET     •     Sunset   {s.setting:%H:%M} CET"
+        self.info.setText(f"{self.daylight_text}     •     {self.feast}")
 
         if self.ornament and self.ornament.text:
             self.ornament.update_text()
