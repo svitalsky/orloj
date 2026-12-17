@@ -34,6 +34,7 @@ def layer(n, draw, *args):
 
 
 class Face(QWidget):
+    gothic = False
     mode = 0
 
     def __init__(self):
@@ -78,7 +79,7 @@ class Face(QWidget):
                 box = QRectF(-500, -500, 1000, 1000)
                 if i == 0:
                     p.drawImage(box, self.cache[side][0])
-                    dials.arms(p, self.s)
+                    dials.arms(p, self.s, self.gothic)
                 else:
                     dials.frame(p)
                     p.save()
@@ -147,6 +148,10 @@ class Clock(QWidget):
         )
         self.model = combo(["Sky", "Gears"])
         self.view = combo(["Both dials", "Astrolabe", "Calendar"])
+        self.numerals = combo(["Arabic", "Gothic"])
+        self.numerals.setToolTip("Outer hour ring numerals (G)")
+        self.numerals.setCurrentIndex(int(self.settings.value("gothic", False, type=bool)))
+        self.numerals.currentIndexChanged.connect(self.change_numerals)
         row.addStretch()
         self.anchor = datetime.now(CET)
         self.start = time.monotonic()
@@ -164,6 +169,7 @@ class Clock(QWidget):
             ("Left", lambda: self.step(-1)),
             ("F11", self.full),
             ("T", self.toggle_text),
+            ("G", lambda: self.numerals.setCurrentIndex(1 - self.numerals.currentIndex())),
             ("Escape", self.normal),
             ("Q", self.close),
             (
@@ -250,6 +256,11 @@ class Clock(QWidget):
                 w.hide()
             self.showFullScreen()
 
+    def change_numerals(self, index):
+        self.face.gothic = bool(index)
+        self.settings.setValue("gothic", self.face.gothic)
+        self.face.update()
+
     def toggle_text(self):
         if self.isFullScreen():
             show = self.head.isHidden()
@@ -272,6 +283,7 @@ class Clock(QWidget):
             return
         s = state(t, self.model.currentIndex() == 1)
         self.face.s = s
+        self.face.gothic = bool(self.numerals.currentIndex())
         self.face.mode = self.view.currentIndex()
         self.face.update()
         self.head.setText(

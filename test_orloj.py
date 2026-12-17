@@ -50,7 +50,39 @@ class Model(unittest.TestCase):
                 w.model.setCurrentIndex(i % 2)
                 app.processEvents()
                 self.assertFalse(w.grab().isNull())
-        w.full()
+        from PySide6.QtTest import QTest
+        from PySide6.QtCore import Qt
+
+        w.activateWindow()
+        app.processEvents()
+        for key, expected in [
+            (Qt.Key_T, (True, True, True)),
+            (Qt.Key_F11, (False, False, False)),
+            (Qt.Key_T, (True, True, False)),
+            (Qt.Key_T, (False, False, False)),
+            (Qt.Key_Escape, (True, True, True)),
+        ]:
+            QTest.keyClick(w, key)
+            app.processEvents()
+            self.assertEqual(
+                tuple(widget.isVisible() for widget in (w.head, w.info, w.bar)),
+                expected,
+            )
+        w.view.setCurrentIndex(1)
+        initial = w.face.gothic
+        instant = w.face.s
+        for fullscreen in [False, True]:
+            if fullscreen:
+                w.full()
+                app.processEvents()
+            first = w.face.grab().toImage()
+            QTest.keyClick(w, Qt.Key_G)
+            self.assertEqual(w.face.gothic, not initial)
+            self.assertEqual(w.face.s, instant)
+            self.assertNotEqual(first, w.face.grab().toImage())
+            self.assertEqual(w.bar.isVisible(), not fullscreen)
+            QTest.keyClick(w, Qt.Key_G)
+            self.assertEqual(first, w.face.grab().toImage())
         w.normal()
         w.live()
         self.assertIsNone(w.speed)

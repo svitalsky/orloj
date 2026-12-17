@@ -17,6 +17,8 @@ With dependencies already available you can simply run python3 orloj.py.
 - Left and Right step by 24 hours and pause. Space pauses or continues simulated time.
 - The speed menu includes one day per second and 365 days per minute.
 - V cycles both dials, astrolabe and calendar. Resize the window to stack the dials.
+- G switches the outer 24-hour ring between modern Arabic and reconstructed Gothic numerals. This setting is saved.
+- T toggles both text lines in full screen while keeping controls hidden.
 - F11 hides the controls in full screen. Escape restores them. Q quits.
 - Window geometry is stored via QSettings under Orloj/Praha.
 
@@ -25,7 +27,7 @@ radial travel. At sunset the golden hand points at 24 on the outer scale.
 The old Czech scale is set to the selected day's Prague sunset. The golden
 hand runs on CET year round, while the lower line gives Prague civil time.
 The 365-day plate holds February 28 for one extra day in leap years.
-The red pointer marks the date. Every fifth day is numbered.
+The small burgundy pointer marks the date. Every fifth day is numbered.
 
 ## How close is the model?
 

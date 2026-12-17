@@ -161,11 +161,67 @@ def zodiac(p):
     poly(p, [pt(i * 22.5, 23 if i % 2 == 0 else 7) for i in range(16)], L, B, 1)
 
 
-def arms(p, s):
+# Hand-drawn forms after the Prague čtyřiadvacetník.
+# Coordinates in a 40-unit em, with the origin on the top edge.
+_GLYPHS = (
+    (24, "M 12 0 C -4 12 -4 26 12 40 C 28 26 28 12 12 0 Z "
+         "M 10 5 C 18 12 21 24 14 35 C 6 28 3 16 10 5 Z"),
+    (10, "M 0 0 L 10 0 L 8 5 L 8 35 L 10 40 L 0 40 L 2 35 L 2 5 Z"),
+    (20, "M 2 5 L 6 0 L 19 9 L 7 25 L 18 33 L 14 40 L 0 29 L 13 11 Z"),
+    (20, "M 2 5 L 6 0 L 18 9 L 8 19 L 19 24 L 6 40 L 3 38 L 12 27 L 0 22 L 12 11 Z"),
+    (27, "M 13 0 C -1 9 -1 18 10 29 L 0 38 L 3 40 L 13 32 L 23 40 L 27 35 "
+         "L 16 28 C 26 16 24 8 13 0 Z M 12 5 C 20 11 20 18 14 26 C 7 18 6 11 12 5 Z"),
+    (21, "M 10 0 L 18 0 L 10 15 C 24 20 23 32 14 40 L 5 40 L 5 37 "
+         "C 17 35 17 22 2 17 Z"),
+    (25, "M 23 0 C -3 5 -6 28 11 40 C 21 34 27 21 18 10 L 7 15 "
+         "C 10 9 16 5 24 3 Z M 7 18 L 14 15 C 20 23 17 31 12 36 C 7 31 5 25 7 18 Z"),
+    (27, "M 17 0 C -1 9 -4 26 6 40 L 17 32 L 19 40 L 27 40 L 24 35 Z "
+         "M 14 6 L 17 28 L 9 34 C 4 25 6 14 14 6 Z"),
+    (24, "M 12 0 C -1 4 -2 13 8 20 C -4 27 1 36 12 40 C 26 36 26 25 16 19 "
+         "C 27 12 23 4 12 0 Z M 10 3 C 18 5 22 12 13 17 C 5 13 4 7 10 3 Z "
+         "M 10 22 C 21 28 20 33 14 37 C 5 34 2 27 10 22 Z"),
+    (25, "M 12 0 C -2 12 -2 23 7 33 L 17 28 C 14 33 9 36 2 38 L 2 40 "
+         "C 23 38 32 16 12 0 Z M 11 5 C 18 11 20 17 18 24 L 10 28 C 4 20 5 12 11 5 Z"),
+)
+
+
+def make_glyph(spec):
+    path = QPainterPath()
+    words = iter(spec.split())
+    for op in words:
+        if op == "Z":
+            path.closeSubpath()
+        elif op == "C":
+            path.cubicTo(*(float(next(words)) for _ in range(6)))
+        else:
+            draw = path.moveTo if op == "M" else path.lineTo
+            draw(float(next(words)), float(next(words)))
+    return path
+
+
+GOTHIC = [(width, make_glyph(spec)) for width, spec in _GLYPHS]
+
+
+def gothic_label(p, angle, value):
+    digits = [GOTHIC[int(ch)] for ch in str(value)]
+    width = sum(w for w, _ in digits) + 2 * (len(digits) - 1)
+    p.save()
+    p.rotate(angle)
+    p.translate(-width / 2, -469)
+    for w, path in digits:
+        p.fillPath(path, QColor(G))
+        p.translate(w + 2, 0)
+    p.restore()
+
+
+def arms(p, s, gothic=False):
     p.save()
     p.rotate((hour(s.setting) - 12) * 15)
     for i in range(24):
-        label(p, i * 15, 449, i or 24, 39, G, "DejaVu Serif", True)
+        if gothic:
+            gothic_label(p, i * 15, i or 24)
+        else:
+            label(p, i * 15, 449, i or 24, 39, G, "DejaVu Serif", True)
         a = i * 15 + 7.5
         poly(p, [pt(a, 439), pt(a + 0.6, 449), pt(a, 459), pt(a - 0.6, 449)], L)
     p.restore()
@@ -279,4 +335,4 @@ def calendar(p, img):
 
 def pointer(p, img):
     painting(p, img, 132)
-    poly(p, [QPointF(-18, -494), QPointF(18, -494), QPointF(0, -442)], "#a72522", L, 3)
+    poly(p, [QPointF(-5, -477), QPointF(5, -477), QPointF(0, -462.5)], "#57252a", G, 0.8)
