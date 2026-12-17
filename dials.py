@@ -77,6 +77,41 @@ def frame(p):
         circle(p, 2.4, G, None, x=v.x(), y=v.y())
 
 
+def altitude_circle(h):
+    angle = radians(h)
+    k = sin(LAT) - sin(angle)
+    return EQ * cos(angle) / k, EQ * cos(LAT) / k
+
+
+def inscription(p, word, angle, altitude, length):
+    """Set each capital tangent to its altitude circle, in reading order."""
+    radius, center = altitude_circle(altitude)
+    font = QFont("DejaVu Serif")
+    font.setPixelSize(19)
+    font.setBold(True)
+    glyphs = []
+    for letter in word:
+        path = QPainterPath()
+        path.addText(QPointF(), font, letter)
+        glyphs.append(path)
+    tracking = 2.5
+    scale = length / (sum(g.boundingRect().width() for g in glyphs)
+                      + tracking * (len(glyphs) - 1))
+    offset = -length / 2
+    for glyph in glyphs:
+        bounds = glyph.boundingRect()
+        width = bounds.width() * scale
+        p.save()
+        p.translate(0, center)
+        p.rotate(angle + degrees((offset + width / 2) / radius))
+        p.translate(0, -radius)
+        p.scale(scale, 1)
+        p.translate(-bounds.center())
+        p.fillPath(glyph, QColor(L))
+        p.restore()
+        offset += width + tracking * scale
+
+
 def backdrop(p):
     frame(p)
     circle(p, 422, "#1b3140", G, 4)
@@ -91,8 +126,8 @@ def backdrop(p):
     p.setClipPath(clip)
     # Stereographic altitude circles at the horizon and astronomical dusk.
     for h, col in [(0, "#b65131"), (-18, "#121822")]:
-        k = sin(LAT) - sin(radians(h))
-        circle(p, EQ * cos(radians(h)) / k, col, G, 2, y=EQ * cos(LAT) / k)
+        radius, center = altitude_circle(h)
+        circle(p, radius, col, G, 2, y=center)
     for i in range(13):
         path = QPainterPath()
         for j in range(101):
@@ -107,18 +142,17 @@ def backdrop(p):
         pen(p, L, 1.6)
         p.drawPath(path)
         if i < 12:
-            label(p, ((i + 0.5) / 6 - 1) * 113, 322, i + 1, 28, L)
+            label(p, ((i + 0.5) / 6 - 1) * 112, 325, i + 1, 28, L)
     for r in (INNER, EQ, OUTER):
         circle(p, r, None, L, 3)
     for a in range(0, 360, 15):
         line(p, pt(a, 65), pt(a, INNER), G, 1)
-    for a, s in [
-        (-85, "ORTVS"),
-        (85, "OCCASVS"),
-        (-123, "AVRORA"),
-        (123, "CREPVSCVLVM"),
-    ]:
-        label(p, a, 185 if abs(a) < 100 else 274, s, 14, L)
+    # Sunrise and sunset lie just above the horizon. Dawn and dusk
+    # follow a lower altitude inside the twilight band.
+    inscription(p, "ORTVS", -56, 4, 95)
+    inscription(p, "OCCASVS", 55.7, 4, 104)
+    inscription(p, "AVRORA", -86, -8, 123)
+    inscription(p, "CREPVSCVLVM", 86, -8, 178)
     circle(p, 83, radial(83, "#488492", "#183443"), G, 3)
     for w in [28, 56, 78]:
         pen(p, G, 1)

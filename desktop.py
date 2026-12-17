@@ -42,7 +42,7 @@ def set_workspaces(wid, every):
 
 class Ornament(QWidget):
     def __init__(self, clock):
-        super().__init__(None, Qt.Window | Qt.FramelessWindowHint)
+        super().__init__(None, Qt.Window | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.clock = clock
         self.setWindowTitle("Pražský orloj · Desktop")
         self.setAttribute(Qt.WA_TranslucentBackground)
