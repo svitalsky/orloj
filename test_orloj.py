@@ -22,6 +22,27 @@ class Model(unittest.TestCase):
         self.assertEqual(entry(date(2026, 12, 17)), "Moudrosti boží")
         self.assertEqual(entry(date(2026, 12, 29)), "Tobiáše bisk.")
 
+    def test_zodiac_geometry(self):
+        from math import hypot
+        from dials import zodiac_point
+        from model import RADIUS, OFFSET, ra
+
+        for lon in range(0, 360, 5):
+            a = zodiac_point(lon, RADIUS + 3)
+            b = zodiac_point(lon, RADIUS - (52 if lon % 30 == 0 else 5))
+            self.assertAlmostEqual(hypot(a.x() + OFFSET, a.y()), RADIUS + 3)
+            self.assertAlmostEqual(
+                hypot(b.x() + OFFSET, b.y()), RADIUS - (52 if lon % 30 == 0 else 5)
+            )
+            self.assertAlmostEqual(a.x() * b.y() - a.y() * b.x(), 0)
+            self.assertGreater(a.x() * b.x() + a.y() * b.y(), 0)
+            v = zodiac_point(lon, RADIUS)
+            self.assertAlmostEqual(hypot(v.x(), v.y()), distance(-ra(lon)))
+        for lon in (0, 90, 180, 270):
+            a = zodiac_point(lon, RADIUS + 3)
+            b = zodiac_point(lon + 90, RADIUS + 3)
+            self.assertAlmostEqual(a.x() * b.x() + a.y() * b.y(), 0)
+
     def test_calendar(self):
         self.assertEqual(index(date(2024, 2, 29)), 58)
         self.assertEqual(index(date(2024, 3, 1)), 59)

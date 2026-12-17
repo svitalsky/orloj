@@ -1,7 +1,7 @@
 """Vector artwork in a 1000-unit square."""
 
 from pathlib import Path
-from math import sin, cos, tan, radians, degrees, acos, atan2, pi
+from math import sin, cos, tan, radians, degrees, acos, atan2, pi, sqrt
 from datetime import date
 from PySide6.QtCore import Qt, QPointF, QRectF
 from PySide6.QtGui import (
@@ -162,6 +162,14 @@ def backdrop(p):
     p.restore()
 
 
+def zodiac_point(longitude, radius):
+    """Intersect a ray from the dial pivot with a rim of the offset zodiac."""
+    a = -ra(longitude)
+    projection = -OFFSET * sin(radians(a))
+    along = projection + sqrt(radius**2 - OFFSET**2 + projection**2)
+    return pt(a, along)
+
+
 def zodiac(p):
     # Equinox is at 12 o'clock in this local frame.
     p.save()
@@ -170,26 +178,31 @@ def zodiac(p):
     circle(p, RADIUS - 26, None, "#162334", 55)
     for r in (RADIUS + 3, RADIUS - 5, RADIUS - 52):
         circle(p, r, None, L, 2)
+    p.restore()
 
-    def angle(lon):
-        a = -ra(lon)
-        v = pt(a, distance(a))
-        return degrees(atan2(v.x() + OFFSET, -v.y()))
-
-    for i in range(72):
-        a = angle(i * 5)
-        line(p, pt(a, RADIUS + 3), pt(a, RADIUS - (52 if i % 6 == 0 else 5)), G, 2)
+    # Each axis spans the entire eccentric ring through the clock pivot.
+    for lon in (0, 90):
+        start = zodiac_point(lon, RADIUS + 3)
+        end = zodiac_point(lon + 180, RADIUS + 3)
+        line(p, start, end, "#392818", 6)
+        line(p, start, end, G, 4)
+    for lon in range(0, 360, 5):
+        if lon % 90 == 0:
+            continue
+        inner = RADIUS - (52 if lon % 30 == 0 else 5)
+        line(p, zodiac_point(lon, inner), zodiac_point(lon, RADIUS + 3), G, 2)
     for i, s in enumerate("♈♉♊♋♌♍♎♏♐♑♒♓"):
         p.save()
-        p.rotate(angle(i * 30 + 15))
+        v = zodiac_point(i * 30 + 15, RADIUS - 29)
+        p.translate(v)
+        p.rotate(degrees(atan2(v.x() + OFFSET, -v.y())))
         f = QFont("DejaVu Sans")
         f.setPixelSize(36)
         shape = QPainterPath()
         shape.addText(QPointF(), f, s + "\ufe0e")
-        p.translate(QPointF(0, 29 - RADIUS) - shape.boundingRect().center())
+        p.translate(-shape.boundingRect().center())
         p.fillPath(shape, QColor(L))
         p.restore()
-    p.restore()
     line(p, pt(0, EQ), pt(0, 354), G, 4)
     p.translate(pt(0, 351))
     poly(p, [pt(i * 22.5, 23 if i % 2 == 0 else 7) for i in range(16)], L, B, 1)
