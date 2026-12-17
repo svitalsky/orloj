@@ -5,11 +5,33 @@ Extract the archive into a writable folder. In that folder run
     bash run.sh
 
 The launcher creates an isolated Python environment in .venv and installs
-Qt for Python and PyEphem on first use. Requires Python 3.10+ with venv,
+Qt for Python, PyEphem and (on Linux) python-xlib on first use. Requires Python 3.10+ with venv,
 pip, an internet connection for setup, system time zone data and DejaVu
 fonts (ttf-dejavu on Manjaro). After installation it works offline.
 If Qt reports a missing xcb cursor library, install xcb-util-cursor.
 With dependencies already available you can simply run python3 orloj.py.
+
+## Desktop ornament
+
+Choose Desktop or press O. The dials appear in a separate frameless window.
+O or Escape brings back the ordinary window. Right-click a dial for a menu.
+Keyboard shortcuts work when the clock has focus. Click a dial to focus it.
+
+- Drag either dial to move the ornament. Resize with the mouse wheel or + and −.
+- A cycles Auto, Horizontal and Vertical in every mode. Auto follows the available
+  screen shape on the desktop and the dial area in the normal and full-screen windows.
+- V cycles both dials, astrolabe alone and calendar alone. T toggles the text.
+- The right-click menu includes Keep below other windows and All workspaces.
+  Both are off initially. All workspaces requires X11 and a compatible window
+  manager. X11 SHAPE lets clicks in empty corners reach the desktop.
+- Use an active compositor such as picom on X11 for transparency. Window manager
+  decorations and shadows can depend on compositor settings.
+- The app remembers the last mode (normal or desktop), dial selection, layout,
+  desktop size, position, text and window preferences. Use bash run.sh --window
+  or bash run.sh --desktop to override the startup mode.
+- To upgrade from 0.3, extract to a fresh folder and run bash run.sh. To reuse
+  an existing .venv, copy orloj.py, desktop.py, requirements.txt and run.sh.
+  The launcher prioritizes the bundled Qt libraries and installs missing dependencies.
 
 ## Exploring
 
@@ -33,8 +55,7 @@ The small burgundy pointer marks the date. Every fifth day is numbered.
 
 This is an interpretation. The brasswork, hand, date scale, inscriptions
 and celestial background are drawn in Qt. Saints, Sunday letters and
-cisioján are omitted. No statues, bells, desktop embedding or transparent
-wallpaper mode are included.
+cisioján are omitted. The ornament runs as a standalone window. Statues and bells are omitted.
 
 Sky uses PyEphem for the ecliptic longitudes, local sidereal time and
 rise/set of the Sun at 50.087 N, 14.421 E. The Sun can depart slightly from

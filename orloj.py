@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 from model import state, index, CET, PRAGUE
 import dials
+from desktop import Ornament
 
 
 def layer(n, draw, *args):
@@ -34,11 +35,13 @@ def layer(n, draw, *args):
 
 
 class Face(QWidget):
+    orientation = 0
     gothic = False
     mode = 0
 
     def __init__(self):
         super().__init__()
+        self.setStyleSheet("background:transparent")
         self.img = dials.photo()
         if self.img.isNull():
             raise RuntimeError("Cannot load manes.jpg beside orloj.py")
@@ -51,7 +54,7 @@ class Face(QWidget):
         w, h = self.width(), self.height()
         with QPainter(self) as p:
             p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-            across = w >= h
+            across = self.orientation == 1 or (not self.orientation and w >= h)
             n = (
                 min(w / (2 if across else 1), h / (1 if across else 2))
                 if not self.mode
@@ -94,6 +97,7 @@ class Clock(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Pražský orloj")
+        self.ornament = None
         self.settings = QSettings("Orloj", "Praha")
         self.setStyleSheet("""
         QWidget {background:#101820;color:#efdbb6;font:14px 'DejaVu Sans'}
@@ -139,6 +143,10 @@ class Clock(QWidget):
         button("Date…", self.choose, "Set a date in fixed CET (D)")
         button("−1 d", lambda: self.step(-1), "Previous day (Left)")
         button("+1 d", lambda: self.step(1), "Next day (Right)")
+        button("Desktop", self.toggle_desktop, "Desktop ornament (O)")
+        self.arrangement = combo(["Auto", "Horizontal", "Vertical"])
+        self.arrangement.setToolTip("Dial arrangement (A)")
+        self.arrangement.setCurrentIndex(self.settings.value("layout", 0, type=int))
         row.addStretch()
         row = QHBoxLayout()
         rows.addLayout(row)
@@ -148,9 +156,12 @@ class Clock(QWidget):
         )
         self.model = combo(["Sky", "Gears"])
         self.view = combo(["Both dials", "Astrolabe", "Calendar"])
+        self.view.setCurrentIndex(self.settings.value("view", 0, type=int))
         self.numerals = combo(["Arabic", "Gothic"])
         self.numerals.setToolTip("Outer hour ring numerals (G)")
-        self.numerals.setCurrentIndex(int(self.settings.value("gothic", False, type=bool)))
+        self.numerals.setCurrentIndex(
+            int(self.settings.value("gothic", False, type=bool))
+        )
         self.numerals.currentIndexChanged.connect(self.change_numerals)
         row.addStretch()
         self.anchor = datetime.now(CET)
@@ -159,7 +170,8 @@ class Clock(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.rate.currentIndexChanged.connect(self.change)
-        self.view.currentIndexChanged.connect(self.refresh)
+        self.view.currentIndexChanged.connect(self.layout_changed)
+        self.arrangement.currentIndexChanged.connect(self.layout_changed)
         self.model.currentIndexChanged.connect(self.refresh)
         for key, fn in [
             ("N", self.live),
@@ -169,19 +181,62 @@ class Clock(QWidget):
             ("Left", lambda: self.step(-1)),
             ("F11", self.full),
             ("T", self.toggle_text),
-            ("G", lambda: self.numerals.setCurrentIndex(1 - self.numerals.currentIndex())),
+            ("G", self.cycle_gothic),
+            ("O", self.toggle_desktop),
+            ("A", self.cycle_layout),
             ("Escape", self.normal),
             ("Q", self.close),
-            (
-                "V",
-                lambda: self.view.setCurrentIndex((self.view.currentIndex() + 1) % 3),
-            ),
+            ("V", self.cycle_view),
         ]:
             QShortcut(QKeySequence(key), self, activated=fn)
         self.resize(1120, 720)
         if self.settings.contains("geometry"):
             self.restoreGeometry(self.settings.value("geometry"))
         self.change(0)
+
+    def cycle_layout(self):
+        self.arrangement.setCurrentIndex((self.arrangement.currentIndex() + 1) % 3)
+
+    def cycle_view(self):
+        self.view.setCurrentIndex((self.view.currentIndex() + 1) % 3)
+
+    def cycle_gothic(self):
+        self.numerals.setCurrentIndex(1 - self.numerals.currentIndex())
+
+    def across(self, width, height):
+        return self.arrangement.currentIndex() == 1 or (
+            self.arrangement.currentIndex() == 0 and width >= height
+        )
+
+    def layout_changed(self):
+        self.settings.setValue("layout", self.arrangement.currentIndex())
+        self.settings.setValue("view", self.view.currentIndex())
+        self.face.orientation = self.arrangement.currentIndex()
+        self.face.mode = self.view.currentIndex()
+        if self.ornament:
+            self.ornament.fit()
+        self.face.update()
+
+    def toggle_desktop(self):
+        if self.ornament:
+            host = self.ornament
+            host.save()
+            self.ornament = None
+            self.layout().insertWidget(1, self.face, 1)
+            self.face.setAttribute(Qt.WA_TransparentForMouseEvents, False)
+            self.face.show()
+            self.show()
+            host.hide()
+            host.deleteLater()
+            self.activateWindow()
+        else:
+            if self.isFullScreen():
+                self.normal()
+            self.settings.setValue("geometry", self.saveGeometry())
+            self.ornament = Ornament(self)
+            self.ornament.attach()
+            self.hide()
+        self.settings.setValue("desktop/active", self.ornament is not None)
 
     def now(self):
         if self.speed is None:
@@ -284,6 +339,7 @@ class Clock(QWidget):
         s = state(t, self.model.currentIndex() == 1)
         self.face.s = s
         self.face.gothic = bool(self.numerals.currentIndex())
+        self.face.orientation = self.arrangement.currentIndex()
         self.face.mode = self.view.currentIndex()
         self.face.update()
         self.head.setText(
@@ -293,7 +349,11 @@ class Clock(QWidget):
             f"Praha   {t.astimezone(PRAGUE):%H:%M %Z}     •     Sunrise   {s.rise:%H:%M} CET     •     Sunset   {s.setting:%H:%M} CET"
         )
 
+        if self.ornament and self.ornament.text:
+            self.ornament.update_text()
+
     def closeEvent(self, event):
+        self.settings.setValue("desktop/active", False)
         if not self.isFullScreen():
             self.settings.setValue("geometry", self.saveGeometry())
         event.accept()
@@ -302,5 +362,11 @@ class Clock(QWidget):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     clock = Clock()
-    clock.show()
+    if "--desktop" in sys.argv or (
+        "--window" not in sys.argv
+        and clock.settings.value("desktop/active", False, type=bool)
+    ):
+        clock.toggle_desktop()
+    else:
+        clock.show()
     sys.exit(app.exec())

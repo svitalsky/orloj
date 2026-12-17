@@ -1,4 +1,8 @@
 import os
+import tempfile
+
+_test_settings = tempfile.TemporaryDirectory()
+os.environ["XDG_CONFIG_HOME"] = _test_settings.name
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 import unittest
@@ -86,6 +90,64 @@ class Model(unittest.TestCase):
         w.normal()
         w.live()
         self.assertIsNone(w.speed)
+        w.hide()
+
+    def test_desktop(self):
+        from PySide6.QtTest import QTest
+        from PySide6.QtCore import Qt, QPoint
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        w.freeze(datetime(2026, 6, 21, 10, 30, tzinfo=CET))
+        app.processEvents()
+        old = w.size()
+        QTest.keyClick(w, Qt.Key_O)
+        app.processEvents()
+        d = w.ornament
+        self.assertTrue(d.isVisible() and not w.isVisible())
+        self.assertTrue(d.windowFlags() & Qt.FramelessWindowHint)
+        self.assertTrue(d.testAttribute(Qt.WA_TranslucentBackground))
+        self.assertFalse(w.bar.isVisible())
+        self.assertFalse(d.labels[0].isVisible())
+        w.view.setCurrentIndex(0)
+        w.arrangement.setCurrentIndex(1)
+        app.processEvents()
+        image = d.grab().toImage()
+        self.assertEqual(image.width(), image.height() * 2)
+        self.assertEqual(image.pixelColor(0, 0).alpha(), 0)
+        self.assertEqual(
+            image.pixelColor(image.width() // 4, image.height() // 2).alpha(), 255
+        )
+        QTest.keyClick(d, Qt.Key_A)
+        app.processEvents()
+        self.assertEqual(d.height(), 2 * d.width())
+        QTest.keyClick(d, Qt.Key_T)
+        self.assertTrue(all(x.isVisible() for x in d.labels))
+        self.assertFalse(w.bar.isVisible())
+        QTest.keyClick(d, Qt.Key_V)
+        self.assertEqual(w.face.mode, 1)
+        before = d.width()
+        QTest.keyClick(d, Qt.Key_Minus)
+        self.assertLess(d.width(), before)
+        pos = d.pos()
+        QTest.mousePress(d, Qt.LeftButton, pos=QPoint(40, 40))
+        QTest.mouseMove(d, QPoint(60, 70))
+        QTest.mouseRelease(d, Qt.LeftButton, pos=QPoint(60, 70))
+        self.assertEqual(d.pos(), pos + QPoint(20, 30))
+        d.toggle_below()
+        self.assertTrue(d.windowFlags() & Qt.WindowStaysOnBottomHint)
+        d.activateWindow()
+        app.processEvents()
+        QTest.keyClick(d, Qt.Key_Escape)
+        app.processEvents()
+        self.assertTrue(w.bar.isVisible())
+        self.assertEqual(old, w.size())
+        self.assertIsNone(w.ornament)
+        w.toggle_desktop()
+        self.assertTrue(w.ornament.text and w.ornament.below)
+        self.assertEqual(w.ornament.pos(), pos + QPoint(20, 30))
+        w.toggle_desktop()
         w.hide()
 
 
