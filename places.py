@@ -47,11 +47,13 @@ class Place:
     mode: int = 0
     projection: int = 0
     override: bool | None = None
+    country: str = ""
 
     def __post_init__(self):
         if (
             not isinstance(self.name, str)
             or not self.name.strip()
+            or not isinstance(self.country, str)
             or not isinstance(self.zone, str)
             or not isinstance(self.elevation, int)
             or not isinstance(self.minutes, int)
@@ -100,6 +102,20 @@ class Place:
     def wall(self, t):
         return t.astimezone(self.clock)
 
+    @classmethod
+    def decode(cls, text):
+        data = json.loads(text)
+        place = cls(**data)
+        if "country" not in data:
+            for preset, _ in CITIES:
+                if (preset.name, preset.lat, preset.lon) == (
+                    place.name,
+                    place.lat,
+                    place.lon,
+                ):
+                    return cls(**data, country=preset.country)
+        return place
+
     def encode(self):
         return json.dumps(asdict(self), ensure_ascii=False)
 
@@ -128,6 +144,7 @@ def catalogue():
             yield Place(
                 *(r[k] for k in ("name", "lat", "lon", "elevation", "zone", "minutes")),
                 override=False,
+                country=r["country"],
             ), r
 
 
@@ -156,7 +173,7 @@ class Store:
                 id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL,
                 elevation INTEGER NOT NULL, zone TEXT NOT NULL, minutes INTEGER NOT NULL, mode INTEGER NOT NULL,
                 custom_key TEXT UNIQUE, favorite INTEGER NOT NULL DEFAULT 0,
-                country TEXT DEFAULT 'Saved', region TEXT DEFAULT '', code TEXT DEFAULT '',
+                country TEXT DEFAULT '', region TEXT DEFAULT '', code TEXT DEFAULT '',
                 aliases TEXT DEFAULT '', categories TEXT DEFAULT 'custom');
             CREATE TABLE IF NOT EXISTS categories(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, normalized TEXT NOT NULL UNIQUE);
             CREATE TABLE IF NOT EXISTS memberships(
@@ -195,7 +212,6 @@ class Store:
                             (
                                 -r["id"],
                                 *asdict(p).values(),
-                                r["country"],
                                 r["region"],
                                 r["code"],
                                 r["aliases"],
@@ -209,11 +225,25 @@ class Store:
                             raise ValueError("Invalid custom.json")
                         for item in items:
                             self._insert(Place(**item))
-                if version < 3:
-                    self.db.execute("PRAGMA user_version=3")
+                if version < 4:
+                    self.db.execute(
+                        "UPDATE locations SET country='' WHERE custom_key IS NOT NULL AND country='Saved'"
+                    )
+                    self.db.execute("PRAGMA user_version=4")
         except Exception:
             self.db.close()
             raise
+
+    def countries(self):
+        return sorted(
+            (
+                row[0]
+                for row in self.db.execute(
+                    "SELECT DISTINCT country FROM locations WHERE country <> ''"
+                )
+            ),
+            key=key,
+        )
 
     def rows(self, group=""):
         sql = "SELECT * FROM locations"
@@ -242,6 +272,7 @@ class Store:
                     )
                 ),
                 override=bool(row["offset_override"]),
+                country=row["country"] or "",
             ), dict(row)
 
     def record(self, ident):
@@ -251,7 +282,7 @@ class Store:
 
     def _insert(self, p):
         return self.db.execute(
-            "INSERT INTO locations(name,lat,lon,elevation,zone,minutes,mode,projection,offset_override,custom_key) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO locations(name,lat,lon,elevation,zone,minutes,mode,projection,offset_override,country,custom_key) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
             (*asdict(p).values(), key(p.name)),
         ).lastrowid
 
@@ -260,7 +291,7 @@ class Store:
             if ident is None:
                 return self._insert(p)
             cur = self.db.execute(
-                "UPDATE locations SET name=?,lat=?,lon=?,elevation=?,zone=?,minutes=?,mode=?,projection=?,offset_override=?,custom_key=? WHERE id=? AND custom_key IS NOT NULL",
+                "UPDATE locations SET name=?,lat=?,lon=?,elevation=?,zone=?,minutes=?,mode=?,projection=?,offset_override=?,country=?,custom_key=? WHERE id=? AND custom_key IS NOT NULL",
                 (*asdict(p).values(), key(p.name), ident),
             )
             if not cur.rowcount:

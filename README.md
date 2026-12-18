@@ -61,7 +61,7 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `Ctrl+G` | Set the start date for **Gears**. | Normal window, full screen |
 | `D` | Open **Date…** and select a date and time on the dial. Confirming pauses the clock. | Normal window, full screen |
 | `L` | Choose **Location…** to change the observer or the time on the dial. | All modes |
-| `P` | **Prague** restores the original location and CET. | Normal window, full screen |
+| `H` | **Home** restores your home location and its dial settings. | Normal window, full screen |
 | `F` | Open **Feast…** to find a date by saint or feast. | Normal window, full screen, Date dialogue |
 | `←` / `→` | The left and right cursor keys step back and forward by 24 hours and pause the clock. | Normal window, full screen |
 | `Space` | Pause or resume from the displayed time. | All modes except desktop ornament during **Live** playback |
@@ -116,10 +116,22 @@ to apply the change or `Esc` to discard it.
 Press `L` in any display mode, or choose **Location…**. Select a group
 and search by city, country or US state. You can omit accents and use
 some alternative names, such as `Wien` or `Viden` for Vienna. Select a
-row and press **OK**, or double-click it. The main window’s **Prague**
-button immediately restores the Prague coordinates and CET. It is
-disabled at the Prague coordinates. Inside the dialogue, use **Return
-to Prague** and then **OK** to restore the defaults.
+row and press **OK**, or double-click it. When you change categories,
+the selected location and any edits stay in place if the location still
+appears in the filtered list.
+
+### Home location
+
+Prague is your initial home. Select a location or enter your own details
+and click **Set as home**. This saves a separate copy immediately, including
+the time zone, dial time and projection. You can close the dialogue with
+**Cancel** to keep viewing your current location. Editing or deleting
+a saved location leaves your home copy unchanged.
+
+Click **Home** or press `H` to return there. The button is disabled when
+the clock already matches your home settings. In the Location dialogue,
+**Return to home location** fills in the fields for you to review before
+pressing **OK**. Orloj still opens at the last location you used.
 
 [![Location settings for Buenos Aires](screenshots/location.png)](screenshots/location.png)
 
@@ -131,8 +143,13 @@ groups. The **Other locations** group includes Tromsø and Longyearbyen.
 
 ### Your own locations
 
-Start with a nearby city. Edit the name, latitude, longitude and
-elevation in metres. Enter decimal degrees such as `-41.28664` or
+Start with a nearby city and edit its name. **Country** is optional.
+Choose a country from the list, type your own label or clear the field.
+Saved locations show the country beside the name, and you can search by
+either. Changing the country leaves the coordinates and time zone unchanged.
+
+Enter the elevation in metres and the latitude and longitude in decimal
+degrees such as `-41.28664` or
 degrees, minutes and seconds such as `41° 17′ 12″ S`. North and east
 are positive. Check the time zone separately, especially near a border.
 Editing coordinates leaves the zone unchanged.

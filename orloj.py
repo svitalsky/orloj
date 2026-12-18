@@ -4,7 +4,6 @@
 import os
 import sys
 import sqlite3
-import json
 from math import radians
 from zoneinfo import ZoneInfo
 import unicodedata
@@ -343,11 +342,13 @@ class Clock(QWidget):
         self.info.setWordWrap(True)
         self.head.setWordWrap(True)
         try:
-            self.place = Place(
-                **json.loads(self.settings.value("observer", HOME.encode()))
-            )
+            self.place = Place.decode(self.settings.value("observer", HOME.encode()))
         except (ValueError, TypeError, KeyError):
             self.place = HOME
+        try:
+            self.home = Place.decode(self.settings.value("home", HOME.encode()))
+        except (ValueError, TypeError, KeyError):
+            self.home = HOME
         self.face = Face(self.place)
         for item in (self.head, self.face, self.info):
             layout.addWidget(item, 1 if item == self.face else 0)
@@ -378,12 +379,8 @@ class Clock(QWidget):
         button("Date…", self.choose, "Set the dial date and time (D)")
         self.now_button = button("Now", self.live, "Return to live time (N)")
         button("Location…", self.choose_location, "Change location (L)")
-        self.home_button = button(
-            "Prague", lambda: self.set_place(HOME), "Restore Prague and CET (P)"
-        )
-        self.home_button.setEnabled(
-            (self.place.lat, self.place.lon) != (HOME.lat, HOME.lon)
-        )
+        self.home_button = button("Home", lambda: self.set_place(self.home), "")
+        self.refresh_home_button()
         self.rate = combo(list(RATES))
         self.factor = QSpinBox()
         self.factor.setRange(1, 86400)
@@ -445,7 +442,7 @@ class Clock(QWidget):
         self.model.currentIndexChanged.connect(self.refresh)
         for key, fn in [
             ("N", self.live),
-            ("P", self.home_button.click),
+            ("H", self.home_button.click),
             ("Space", self.pause),
             ("D", self.choose),
             ("L", self.choose_location),
@@ -614,12 +611,21 @@ class Clock(QWidget):
             self.set_place(dialog.place)
         dialog.deleteLater()
 
+    def refresh_home_button(self):
+        self.home_button.setToolTip(f"Return to {self.home.name} (H)")
+        self.home_button.setEnabled(self.place != self.home)
+
+    def set_home(self, place):
+        self.home = place
+        self.settings.setValue("home", place.encode())
+        self.refresh_home_button()
+
     def set_place(self, place):
         if self.place.dial_latitude != place.dial_latitude:
             self.face.base = layer(2000, dials.backdrop, radians(place.dial_latitude))
             self.face.cache.clear()
         self.place = place
-        self.home_button.setEnabled((place.lat, place.lon) != (HOME.lat, HOME.lon))
+        self.refresh_home_button()
         self.settings.setValue("observer", place.encode())
         self.refresh()
         if self.ornament:

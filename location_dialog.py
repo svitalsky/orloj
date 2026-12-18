@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
 )
 from places import (
     Store,
-    HOME,
     DATABASE,
     MODES,
     PROJECTIONS,
@@ -170,12 +169,13 @@ class LocationDialog(QDialog):
         super().__init__(parent)
         self.store = Store(path)
         self.finished.connect(lambda: self.store.db.close())
+        self.clock = getattr(parent, "clock", parent)
         self.initial = current
         self.ident = None
         self.original = current
         self.setWindowTitle("Location · Pražský orloj")
         self.resize(800, 560)
-        self.setStyleSheet(getattr(parent, "clock", parent).styleSheet())
+        self.setStyleSheet(self.clock.styleSheet())
         self.setCursor(Qt.ArrowCursor)
         self.setMinimumWidth(660)
         root = QVBoxLayout(self)
@@ -207,6 +207,13 @@ class LocationDialog(QDialog):
         right.addLayout(form)
         self.name = QLineEdit()
         self.name.setMaxLength(60)
+        self.country = QComboBox()
+        self.country.setEditable(True)
+        self.country.setInsertPolicy(QComboBox.NoInsert)
+        self.country.addItems(["", *self.store.countries()])
+        self.country.lineEdit().setPlaceholderText("Optional")
+        self.country.lineEdit().setClearButtonEnabled(True)
+        self.country.completer().setFilterMode(Qt.MatchContains)
         self.lat = QLineEdit()
         self.lon = QLineEdit()
         self.height_m = QSpinBox()
@@ -231,6 +238,7 @@ class LocationDialog(QDialog):
         )
         for label, w in [
             ("Name", self.name),
+            ("Country", self.country),
             ("Latitude", self.lat),
             ("Longitude", self.lon),
             ("Elevation", self.height_m),
@@ -264,13 +272,20 @@ class LocationDialog(QDialog):
         self.status.setStyleSheet("color:#ffc792")
         root.addWidget(self.status)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.addButton(
-            "Return to Prague", QDialogButtonBox.ResetRole
-        ).clicked.connect(self.reset_home)
+        self.return_home = buttons.addButton(
+            "Return to home location", QDialogButtonBox.ResetRole
+        )
+        self.return_home.setToolTip(self.clock.home.name)
+        self.return_home.clicked.connect(self.reset_home)
+        self.make_home = buttons.addButton("Set as home", QDialogButtonBox.ActionRole)
+        self.make_home.setToolTip(
+            "Save the current fields as your home location immediately"
+        )
+        self.make_home.clicked.connect(self.set_home)
         buttons.accepted.connect(self.apply)
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)
-        self.category.currentIndexChanged.connect(self.filter)
+        self.category.currentIndexChanged.connect(self.change_category)
         self.search.textChanged.connect(self.filter)
         self.list.currentRowChanged.connect(self.pick)
         self.list.itemDoubleClicked.connect(self.apply)
@@ -287,10 +302,18 @@ class LocationDialog(QDialog):
             + " QPushButton:disabled {color:#869399} QListWidget::item {padding:3px} QListWidget::item:selected {background:#865032;color:white}"
         )
 
+    def set_home(self):
+        place = self.read()
+        if place:
+            self.clock.set_home(place)
+            self.return_home.setToolTip(place.name)
+            self.status.setText(f"Home location saved: {place.name}.")
+
     def reset_home(self):
         self.search.clear()
         self.category.setCurrentIndex(0)
-        self.reload(prefer=HOME)
+        home = self.clock.home
+        self.reload(prefer=home, detached=(home, None))
 
     def offset_controls(self):
         standard = self.mode.currentIndex() == 0
@@ -342,6 +365,9 @@ class LocationDialog(QDialog):
             self.ident, fallback=self.list.currentRow(), keep=True, detached=detached
         )
 
+    def change_category(self):
+        self.reload(prefer=self.ident, keep=True)
+
     def filter(self):
         self.reload()
 
@@ -381,6 +407,7 @@ class LocationDialog(QDialog):
         else:
             self.fill(self.initial, None)
             self.name.clear()
+            self.country.clearEditText()
             self.status.setText(
                 "No matches. Clear the search or choose another category."
             )
@@ -403,6 +430,7 @@ class LocationDialog(QDialog):
         if keep:
             return
         self.name.setText(p.name)
+        self.country.setCurrentText(p.country)
         self.lat.setText(f"{p.lat:.10f}".rstrip("0").rstrip("."))
         self.lon.setText(f"{p.lon:.10f}".rstrip("0").rstrip("."))
         self.height_m.setValue(p.elevation)
@@ -424,6 +452,7 @@ class LocationDialog(QDialog):
                 self.mode.currentIndex(),
                 self.projection.currentIndex(),
                 self.override.isChecked(),
+                country=self.country.currentText().strip(),
             )
         except (ValueError, KeyError, TypeError) as exc:
             self.status.setText(str(exc))
@@ -459,6 +488,8 @@ class LocationDialog(QDialog):
             else:
                 ident = self.store.save(p, self.ident if action == "update" else None)
                 row = self.store.record(ident)
+                if self.country.findText(p.country) < 0:
+                    self.country.addItem(p.country)
                 self.reload(ident, detached=(p, row))
                 self.status.setText(
                     "Saved. Press OK to use this location."

@@ -452,6 +452,80 @@ class Model(unittest.TestCase):
         w.set_place(HOME)
         w.close()
 
+    def test_home_location(self):
+        from pathlib import Path
+        from places import HOME
+        from location_dialog import LocationDialog
+        from PySide6.QtTest import QTest
+        from PySide6.QtCore import Qt
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.settings.remove, "home")
+        w.set_place(HOME)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "locations.sqlite3"
+            d = LocationDialog(w, HOME, path)
+            d.name.setText("My terrace")
+            d.mode.setCurrentIndex(2)
+            custom = d.read()
+            d.make_home.click()
+            d.reject()
+            self.assertEqual(w.place, HOME)
+            self.assertTrue(w.home_button.isEnabled())
+            w.close()
+            w = Clock()
+            self.assertEqual(w.home, custom)
+            d = LocationDialog(w, w.place, path)
+            d.search.setText("Wellington")
+            d.return_home.click()
+            self.assertEqual(d.read(), custom)
+            d.reject()
+            w.show()
+            w.activateWindow()
+            app.processEvents()
+            QTest.keyClick(w, Qt.Key_H)
+            self.assertEqual(w.place, custom)
+            self.assertFalse(w.home_button.isEnabled())
+            w.set_place(HOME)
+            w.close()
+
+    def test_location_country(self):
+        import json
+        from pathlib import Path
+        from dataclasses import replace
+        from places import Store, HOME, Place
+        from location_dialog import LocationDialog
+
+        previous = json.loads(HOME.encode())
+        del previous["country"]
+        self.assertEqual(Place.decode(json.dumps(previous)), HOME)
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "locations.sqlite3"
+            store = Store(path)
+            ident = store.save(replace(HOME, name="Riverbank", country="Saved"))
+            store.favorite(ident, True)
+            store.db.execute("PRAGMA user_version=3")
+            store.db.close()
+            d = LocationDialog(w, HOME, path)
+            self.assertEqual(d.country.currentText(), "Czechia")
+            d.search.setText("Riverbank")
+            self.assertEqual(d.country.currentText(), "")
+            d.country.setCurrentText("  Česko  ")
+            d.write("update")
+            d.search.setText("cesko")
+            self.assertEqual(d.list.count(), 1)
+            self.assertIn("Riverbank · Česko", d.list.item(0).text())
+            saved = d.read()
+            self.assertEqual(Place.decode(saved.encode()), saved)
+            d.close()
+            store = Store(path)
+            self.assertEqual(next(store.rows("favorites"))[0], saved)
+            store.db.close()
+        w.close()
+
     def test_sqlite_locations(self):
         import json, sqlite3
         from pathlib import Path
@@ -485,6 +559,44 @@ class Model(unittest.TestCase):
             self.assertEqual(list(store.rows("custom")), [])
             self.assertTrue(legacy.exists())
             store.db.close()
+
+    def test_category_selection(self):
+        from pathlib import Path
+        from dataclasses import replace
+        from places import HOME
+        from location_dialog import LocationDialog
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        with tempfile.TemporaryDirectory() as folder:
+            d = LocationDialog(w, HOME, Path(folder) / "locations.sqlite3")
+            prague = d.ident
+            for group in ("czech", "europe", "world", ""):
+                d.category.setCurrentIndex(d.category.findData(group))
+                self.assertEqual(d.ident, prague)
+                self.assertEqual(d.read(), HOME)
+
+            trips = d.store.category("Trips")
+            for name in ("Amber", "Zebra"):
+                ident = d.store.save(replace(HOME, name=name))
+                d.store.favorite(ident, True)
+                d.store.assign(ident, trips, True)
+            d.groups()
+            d.category.setCurrentIndex(d.category.findData("custom"))
+            self.assertEqual(d.read().name, "Amber")
+            d.list.setCurrentRow(1)
+            d.name.setText("Unsaved edit")
+            for group in ("favorites", trips, "", "custom"):
+                d.category.setCurrentIndex(d.category.findData(group))
+                self.assertEqual(d.ident, ident)
+                self.assertIn("Zebra", d.list.currentItem().text())
+                self.assertEqual(d.name.text(), "Unsaved edit")
+            d.search.setText("Zebra")
+            d.category.setCurrentIndex(d.category.findData("europe"))
+            self.assertEqual(d.list.count(), 0)
+            self.assertIsNone(d.ident)
+            d.close()
+        w.close()
 
     def test_category_controls(self):
         from pathlib import Path
@@ -550,7 +662,7 @@ class Model(unittest.TestCase):
         app.processEvents()
         self.assertFalse(w.now_button.isEnabled())
         w.set_place(next(p for p, r in CITIES if p.name == "Wellington"))
-        QTest.keyClick(w, Qt.Key_P)
+        QTest.keyClick(w, Qt.Key_H)
         self.assertEqual(w.place, HOME)
         self.assertFalse(w.home_button.isEnabled())
         t = datetime(2026, 1, 1, 12, tzinfo=CET)
