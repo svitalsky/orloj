@@ -10,7 +10,17 @@ import unicodedata
 from pathlib import Path
 import time
 from datetime import date, datetime, timedelta
-from PySide6.QtCore import Qt, QTimer, QSettings, QRectF, QUrl, QSignalBlocker, QEvent
+from PySide6.QtCore import (
+    QLockFile,
+    QStandardPaths,
+    Qt,
+    QTimer,
+    QSettings,
+    QRectF,
+    QUrl,
+    QSignalBlocker,
+    QEvent,
+)
 from PySide6.QtGui import (
     QPainter,
     QImage,
@@ -749,7 +759,32 @@ class Clock(QWidget):
         event.accept()
 
 
-if __name__ == "__main__":
+def instance_lock():
+    """Share one lock across installations using the same user settings."""
+    root = QStandardPaths.writableLocation(QStandardPaths.GenericConfigLocation)
+    if not root:
+        raise OSError("No user configuration directory available")
+    directory = Path(root) / "Orloj"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "instance.lock"
+    lock = QLockFile(str(path))
+    # Ornaments can run for weeks. Only a dead owner makes the lock stale.
+    lock.setStaleLockTime(0)
+    if lock.tryLock(0):
+        return lock
+    if lock.error() == QLockFile.LockFailedError:
+        return None
+    raise OSError(f"Cannot lock {path} ({lock.error().name})")
+
+
+def main():
+    try:
+        lock = instance_lock()
+    except OSError as exc:
+        print(f"Orloj: {exc}", file=sys.stderr)
+        return 1
+    if lock is None:
+        return 0
     app = QApplication(sys.argv)
     clock = Clock()
     if "--desktop" in sys.argv or (
@@ -759,4 +794,11 @@ if __name__ == "__main__":
         clock.toggle_desktop()
     else:
         clock.show()
-    sys.exit(app.exec())
+    try:
+        return app.exec()
+    finally:
+        lock.unlock()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

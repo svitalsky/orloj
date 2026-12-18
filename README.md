@@ -368,6 +368,12 @@ floor in August.
 
 ## Startup and desktop settings
 
+Only one Orloj instance runs per user configuration directory. If the
+clock is running, launching it again exits silently and leaves the
+existing clock and its display mode unchanged. This applies to both
+`bash run.sh` and direct launches of `orloj.py`, including launches
+with `--window` or `--desktop`.
+
 Gothic numerals are the default on first launch. The clock remembers the active location, dial selection, layout, numeral style and window
 geometry. It also saves the ornament’s text visibility and window preferences.
 Quitting in ornament mode restores the ornament on the next launch.

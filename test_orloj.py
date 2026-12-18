@@ -663,6 +663,56 @@ class Model(unittest.TestCase):
         w.toggle_desktop()
         w.close()
 
+    def test_single_instance(self):
+        import subprocess
+        import sys
+        import time
+        from pathlib import Path
+
+        script = str(Path(__file__).with_name("orloj.py").resolve())
+        with tempfile.TemporaryDirectory() as folder:
+            env = dict(os.environ, XDG_CONFIG_HOME=folder)
+            lock = Path(folder) / "Orloj" / "instance.lock"
+
+            def launch(mode):
+                return subprocess.Popen(
+                    [sys.executable, script, mode], env=env, cwd=folder
+                )
+
+            running = []
+            try:
+                for mode in ("--window", "--desktop"):
+                    running.append(launch(mode))
+                deadline = time.monotonic() + 10
+                while (
+                    all(p.poll() is None for p in running)
+                    and time.monotonic() < deadline
+                ):
+                    time.sleep(0.05)
+                self.assertCountEqual([p.poll() for p in running], [0, None])
+                owner = next(p for p in running if p.poll() is None)
+                self.assertEqual(int(lock.read_bytes().splitlines()[0]), owner.pid)
+                owner.kill()
+                owner.wait(timeout=5)
+                replacement = launch("--window")
+                running.append(replacement)
+                deadline = time.monotonic() + 10
+                while time.monotonic() < deadline and replacement.poll() is None:
+                    if lock.exists() and lock.read_bytes().startswith(
+                        f"{replacement.pid}\n".encode()
+                    ):
+                        break
+                    time.sleep(0.05)
+                self.assertEqual(
+                    int(lock.read_bytes().splitlines()[0]), replacement.pid
+                )
+                self.assertIsNone(replacement.poll())
+            finally:
+                for p in running:
+                    if p.poll() is None:
+                        p.kill()
+                    p.wait(timeout=5)
+
     def test_desktop(self):
         from PySide6.QtTest import QTest
         from PySide6.QtCore import Qt, QPoint
