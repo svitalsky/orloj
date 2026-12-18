@@ -320,30 +320,15 @@ class Clock(QWidget):
             row.addWidget(c)
             return c
 
-        button("Now", self.live, "Return to live time (N)")
         button("Date…", self.choose, "Set the dial date and time (D)")
+        self.now_button = button("Now", self.live, "Return to live time (N)")
         button("Location…", self.choose_location, "Change location (L)")
         self.home_button = button(
-            "Return to Prague", lambda: self.set_place(HOME), "Restore Prague and CET"
+            "Prague", lambda: self.set_place(HOME), "Restore Prague and CET (P)"
         )
         self.home_button.setEnabled(
             (self.place.lat, self.place.lon) != (HOME.lat, HOME.lon)
         )
-        button("Feast…", self.choose_feast, "Find a saint or feast (F)")
-        button("−1 d", lambda: self.step(-1), "Previous day (Left)")
-        button("+1 d", lambda: self.step(1), "Next day (Right)")
-        button("Help", self.show_help, "Open README (F1)")
-        button("Desktop", self.toggle_desktop, "Desktop ornament (O)")
-        self.arrangement = combo(["Horizontal", "Vertical"])
-        self.arrangement.setToolTip("Dial arrangement (A)")
-        # Keep saved layout values 1 and 2. Legacy Auto defaults to horizontal.
-        self.arrangement.setCurrentIndex(
-            int(self.settings.value("layout", 1, type=int) == 2)
-        )
-        row.addStretch()
-        row = QHBoxLayout()
-        rows.addLayout(row)
-        row.addStretch()
         self.rate = combo(
             [
                 "Live",
@@ -369,14 +354,26 @@ class Clock(QWidget):
         row.addWidget(self.factor)
         self.factor.valueChanged.connect(self.change_factor)
         self.model = combo(["Sky", "Gears"])
+        row.addStretch()
+        row = QHBoxLayout()
+        rows.addLayout(row)
+        row.addStretch()
         self.view = combo(["Both dials", "Astrolabe", "Calendar"])
         self.view.setCurrentIndex(self.settings.value("view", 0, type=int))
+        self.arrangement = combo(["Horizontal", "Vertical"])
+        self.arrangement.setToolTip("Dial arrangement (A)")
+        # Keep saved layout values 1 and 2. Legacy Auto defaults to horizontal.
+        self.arrangement.setCurrentIndex(
+            int(self.settings.value("layout", 1, type=int) == 2)
+        )
         self.numerals = combo(["Arabic", "Gothic"])
         self.numerals.setToolTip("Outer hour ring numerals (G)")
         self.numerals.setCurrentIndex(
-            int(self.settings.value("gothic", False, type=bool))
+            int(self.settings.value("gothic", True, type=bool))
         )
         self.numerals.currentIndexChanged.connect(self.change_numerals)
+        button("Desktop", self.toggle_desktop, "Desktop ornament (O)")
+        button("Help", self.show_help, "Open README (F1)")
         row.addStretch()
         self.anchor = datetime.now(CET)
         self.start = time.monotonic()
@@ -389,6 +386,7 @@ class Clock(QWidget):
         self.model.currentIndexChanged.connect(self.refresh)
         for key, fn in [
             ("N", self.live),
+            ("P", self.home_button.click),
             ("Space", self.pause),
             ("D", self.choose),
             ("L", self.choose_location),
@@ -502,6 +500,7 @@ class Clock(QWidget):
             self.change(i)
 
     def change(self, i):
+        self.now_button.setEnabled(i != 0)
         if i != 1:
             self.previous = i
         self.anchor = self.now()
@@ -563,11 +562,18 @@ class Clock(QWidget):
         if self.ornament:
             self.ornament.fit()
 
+    def pick_feast(self, parent, instant):
+        dialog = FeastDialog(parent, instant)
+        try:
+            if dialog.exec() and dialog.results.currentRow() >= 0:
+                return dialog.selected_time()
+        finally:
+            dialog.deleteLater()
+
     def choose_feast(self):
-        dialog = FeastDialog(self, self.place.wall(self.now()))
-        if dialog.exec() and dialog.results.currentRow() >= 0:
-            self.freeze(dialog.selected_time())
-        dialog.deleteLater()
+        chosen = self.pick_feast(self, self.place.wall(self.now()))
+        if chosen is not None:
+            self.freeze(chosen)
 
     def choose(self):
         dialog = QDialog(self)
@@ -591,12 +597,23 @@ class Clock(QWidget):
         )
         edit.setCalendarPopup(True)
         layout.addWidget(edit)
+
+        def from_feast():
+            instant = edit.dateTime().toPython().replace(tzinfo=self.place.clock)
+            chosen = self.pick_feast(dialog, instant)
+            if chosen is not None:
+                edit.setDate(QDate(chosen.year, chosen.month, chosen.day))
+
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        feast = buttons.addButton("Feast…", QDialogButtonBox.ActionRole)
+        feast.setAutoDefault(False)
+        feast.clicked.connect(from_feast)
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
         if dialog.exec():
             self.freeze(edit.dateTime().toPython().replace(tzinfo=self.place.clock))
+        dialog.deleteLater()
 
     def full(self):
         if self.isFullScreen():

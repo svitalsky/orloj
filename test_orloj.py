@@ -390,6 +390,61 @@ class Model(unittest.TestCase):
             d.close()
         w.close()
 
+    def test_main_shortcuts_and_nested_feast(self):
+        from PySide6.QtCore import Qt, QTime
+        from PySide6.QtWidgets import QPushButton, QDateTimeEdit
+        from PySide6.QtTest import QTest
+        from places import HOME, CITIES
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        w.activateWindow()
+        app.processEvents()
+        self.assertFalse(w.now_button.isEnabled())
+        w.set_place(next(p for p, r in CITIES if p.name == "Wellington"))
+        QTest.keyClick(w, Qt.Key_P)
+        self.assertEqual(w.place, HOME)
+        self.assertFalse(w.home_button.isEnabled())
+        t = datetime(2026, 1, 1, 12, tzinfo=CET)
+        w.freeze(t)
+        QTest.keyClick(w, Qt.Key_Left)
+        self.assertEqual(w.now(), t - timedelta(days=1))
+        QTest.keyClick(w, Qt.Key_Right)
+        self.assertEqual(w.now(), t)
+        observed = []
+
+        def pick():
+            d = app.activeModalWidget()
+            d.search.setText("vaclav")
+            d.results.setCurrentRow(d.results.count() - 1)
+            d.accept()
+
+        def edit():
+            d = app.activeModalWidget()
+            field = d.findChild(QDateTimeEdit)
+            field.setTime(QTime(14, 32, 1))
+            feast = next(b for b in d.findChildren(QPushButton) if b.text() == "Feast…")
+            QTimer.singleShot(10, pick)
+            feast.click()
+            observed.append(field.dateTime().toPython())
+            if len(observed) == 1:
+                d.reject()
+            else:
+                d.accept()
+
+        QTimer.singleShot(10, edit)
+        w.choose()
+        self.assertEqual(w.now(), t)
+        QTimer.singleShot(10, edit)
+        w.choose()
+        self.assertEqual(w.now(), datetime(2026, 9, 28, 14, 32, 1, tzinfo=CET))
+        self.assertTrue(w.now_button.isEnabled())
+        w.now_button.click()
+        self.assertFalse(w.now_button.isEnabled())
+        self.assertIsNone(w.speed)
+        w.close()
+
     def test_ui(self):
         app = QApplication.instance() or QApplication([])
         app.setOrganizationName("Test")

@@ -59,10 +59,11 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `G` | Switch the outer 24-hour ring between Arabic and Gothic numerals. | All modes |
 | `D` | Open **Date…** and select a date and time on the dial. Confirming pauses the clock. | Normal window, full screen |
 | `L` | Choose **Location…** to change the observer or the time on the dial. | All modes |
+| `P` | **Prague** restores the original location and CET. | Normal window, full screen |
 | `F` | Open **Feast…** to find a date by saint or feast. | Normal window, full screen |
-| `←` / `→` | Step back or forward by 24 hours and pause. | Normal window, full screen |
+| `←` / `→` | The left and right cursor keys step back and forward by 24 hours and pause the clock. | Normal window, full screen |
 | `Space` | Pause or resume from the displayed time. | All modes |
-| `N` | Return to **Live**, the equivalent of clicking **Now**. | All modes |
+| `N` | Return to **Live**. The **Now** button is disabled while already live. | All modes |
 | Left-drag either dial | Move the ornament. | Ornament |
 | Scroll up, `+` or `=` | Enlarge the ornament. | Ornament |
 | Scroll down or `-` | Shrink the ornament. | Ornament |
@@ -97,21 +98,23 @@ pause and again to resume at the same speed.
 
 ### Finding a saint or feast
 
-Press `F` or click **Feast…** to search the 365 Czech inscriptions on
+Press `F` or choose **Date… → Feast…** to search the 365 Czech inscriptions on
 the calendar plate. Capitalisation and accents are optional. Try
 `vaclav` to see three entries, then select **S.Václava muč.** for
 28 September. Press `↓` to move from the search box into the list.
 
 The year defaults to the displayed year. Change it if needed, then
-double-click an entry or press **OK**. The clock pauses on that date
-at the same dial time. Press `Esc` to cancel.
+double-click an entry or press **OK**. With `F`, the clock pauses on
+that date at the same dial time. From **Date…**, the selected date
+appears in the editor and the time stays as entered. Press **OK** there
+to apply the change or `Esc` to discard it.
 
 ## Moving the clock
 
 Press `L` in any display mode, or choose **Location…**. Select a group
 and search by city, country or US state. You can omit accents and use
 some alternative names, such as `Wien` or `Viden` for Vienna. Select a
-row and press **OK**, or double-click it. The main window’s **Return to Prague**
+row and press **OK**, or double-click it. The main window’s **Prague**
 button immediately restores the Prague coordinates and CET. It is
 disabled at the Prague coordinates. Inside the dialogue, use **Return
 to Prague** and then **OK** to restore the defaults.
@@ -321,7 +324,7 @@ floor in August.
 
 ## Startup and desktop settings
 
-The clock remembers the active location, dial selection, layout, numeral style and window
+Gothic numerals are the default on first launch. The clock remembers the active location, dial selection, layout, numeral style and window
 geometry. It also saves the ornament’s text visibility and window preferences.
 Quitting in ornament mode restores the ornament on the next launch.
 Otherwise the clock opens in the normal window. Each launch starts in
