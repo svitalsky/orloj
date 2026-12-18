@@ -332,6 +332,22 @@ class Model(unittest.TestCase):
         self.assertIsNotNone(daylight(date(2026, 3, 18), replace(HOME, lat=90))[0])
         self.assertIsNone(daylight(date(2026, 3, 18), replace(HOME, lat=90))[1])
 
+    def test_zone_order(self):
+        from location_dialog import zone_order
+
+        expected = (
+            ["Africa/Cairo"]
+            + [
+                "Etc/" + name
+                for name in (
+                    "GMT GMT+12 GMT+3 GMT+2 GMT+1 GMT+0 GMT0 GMT-0 "
+                    "GMT-1 GMT-2 GMT-10 GMT-14 Greenwich UTC Zulu"
+                ).split()
+            ]
+            + ["Europe/Prague", "GMT", "GMT+0", "GMT0", "GMT-0", "Pacific/Auckland"]
+        )
+        self.assertEqual(sorted(reversed(expected), key=zone_order), expected)
+
     def test_location_editor(self):
         from pathlib import Path
         from places import HOME, CITIES
@@ -347,6 +363,35 @@ class Model(unittest.TestCase):
             path = Path(folder) / "locations.sqlite3"
             d = LocationDialog(w, HOME, path)
             d.show()
+            zones = [d.zone.itemText(i) for i in range(d.zone.count())]
+            from zoneinfo import available_timezones
+
+            self.assertEqual(set(zones), available_timezones())
+            for alias in ("GMT-0", "Etc/GMT-0"):
+                if alias in zones:
+                    d.fill(replace(HOME, zone=alias, minutes=0))
+                    self.assertEqual(d.read().zone, alias)
+                    self.assertEqual(d.read().minutes, 0)
+            d.fill(HOME)
+            self.assertFalse(d.offset.isEnabled())
+            d.zone.setCurrentText("Asia/Kathmandu")
+            self.assertEqual(d.offset.currentData(), 345)
+            d.override.click()
+            self.assertTrue(d.offset.isEnabled())
+            d.offset.setCurrentIndex(d.offset.findData(120))
+            d.zone.setCurrentText("Europe/Prague")
+            self.assertEqual(d.read().minutes, 120)
+            d.mode.setCurrentIndex(1)
+            self.assertFalse(d.offset.isEnabled())
+            self.assertFalse(d.override.isEnabled())
+            d.mode.setCurrentIndex(0)
+            self.assertTrue(d.offset.isEnabled())
+            d.override.click()
+            self.assertEqual(d.read().minutes, 60)
+            d.override.click()
+            ident = d.store.save(d.read())
+            self.assertTrue(next(d.store.rows("custom"))[0].override)
+            d.store.delete(ident)
             d.search.setText("viden")
             self.assertEqual(d.read().zone, "Europe/Vienna")
             d.search.setText("wellington")

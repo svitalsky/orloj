@@ -8,7 +8,7 @@ from dataclasses import dataclass, asdict
 from datetime import timezone, timedelta, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from functools import cached_property
+from functools import cached_property, lru_cache
 
 ROOT = Path(__file__).resolve().parent / "locations"
 DATABASE = ROOT / "locations.sqlite3"
@@ -18,6 +18,22 @@ MODES = ("Standard time", "Civil time (DST)", "Local mean solar time")
 
 def offset_label(minutes):
     return f"UTC{'+' if minutes>=0 else '-'}{abs(minutes)//60:02}:{abs(minutes)%60:02}"
+
+
+def standard_minutes(name):
+    return _standard_minutes(name, datetime.now().year)
+
+
+@lru_cache(1024)
+def _standard_minutes(name, year):
+    # Use the lower seasonal offset, except for the Ramadan suspension.
+    z = ZoneInfo(name)
+    if name in ("Africa/Casablanca", "Africa/El_Aaiun"):
+        return 60
+    return min(
+        int(datetime(year, m, 15, tzinfo=z).utcoffset().total_seconds() / 60)
+        for m in range(1, 13)
+    )
 
 
 @dataclass(frozen=True)
@@ -30,6 +46,7 @@ class Place:
     minutes: int
     mode: int = 0
     projection: int = 0
+    override: bool | None = None
 
     def __post_init__(self):
         if (
@@ -51,7 +68,12 @@ class Place:
             raise ValueError(
                 "Check the name, coordinates, elevation and time settings."
             )
-        ZoneInfo(self.zone)
+        automatic = standard_minutes(self.zone)
+        # Older settings stored only the number. Preserve differing offsets.
+        if self.override is None:
+            object.__setattr__(self, "override", self.minutes != automatic)
+        if not self.override:
+            object.__setattr__(self, "minutes", automatic)
 
     @property
     def southern(self):
@@ -104,7 +126,8 @@ def catalogue():
         for row in db.execute("SELECT * FROM cities ORDER BY id"):
             r = dict(row)
             yield Place(
-                *(r[k] for k in ("name", "lat", "lon", "elevation", "zone", "minutes"))
+                *(r[k] for k in ("name", "lat", "lon", "elevation", "zone", "minutes")),
+                override=False,
             ), r
 
 
@@ -151,12 +174,24 @@ class Store:
                     self.db.execute(
                         "ALTER TABLE locations ADD COLUMN projection INTEGER NOT NULL DEFAULT 0 CHECK(projection BETWEEN 0 AND 2)"
                     )
+                if version < 3:
+                    self.db.execute(
+                        "ALTER TABLE locations ADD COLUMN offset_override INTEGER NOT NULL DEFAULT 0 CHECK(offset_override IN (0,1))"
+                    )
+                    for row in self.db.execute(
+                        "SELECT id,zone,minutes FROM locations WHERE custom_key IS NOT NULL"
+                    ).fetchall():
+                        if row["minutes"] != standard_minutes(row["zone"]):
+                            self.db.execute(
+                                "UPDATE locations SET offset_override=1 WHERE id=?",
+                                (row["id"],),
+                            )
                 # Negative IDs are reserved for bundled cities. Keep favorites and memberships.
                 if version == 0:
                     for p, r in CITIES:
                         self.db.execute(
-                            """INSERT INTO locations(id,name,lat,lon,elevation,zone,minutes,mode,projection,country,region,code,aliases,categories)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                            """INSERT INTO locations(id,name,lat,lon,elevation,zone,minutes,mode,projection,offset_override,country,region,code,aliases,categories)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                             (
                                 -r["id"],
                                 *asdict(p).values(),
@@ -174,8 +209,8 @@ class Store:
                             raise ValueError("Invalid custom.json")
                         for item in items:
                             self._insert(Place(**item))
-                if version < 2:
-                    self.db.execute("PRAGMA user_version=2")
+                if version < 3:
+                    self.db.execute("PRAGMA user_version=3")
         except Exception:
             self.db.close()
             raise
@@ -205,7 +240,8 @@ class Store:
                         "mode",
                         "projection",
                     )
-                )
+                ),
+                override=bool(row["offset_override"]),
             ), dict(row)
 
     def record(self, ident):
@@ -215,7 +251,7 @@ class Store:
 
     def _insert(self, p):
         return self.db.execute(
-            "INSERT INTO locations(name,lat,lon,elevation,zone,minutes,mode,projection,custom_key) VALUES(?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO locations(name,lat,lon,elevation,zone,minutes,mode,projection,offset_override,custom_key) VALUES(?,?,?,?,?,?,?,?,?,?)",
             (*asdict(p).values(), key(p.name)),
         ).lastrowid
 
@@ -224,7 +260,7 @@ class Store:
             if ident is None:
                 return self._insert(p)
             cur = self.db.execute(
-                "UPDATE locations SET name=?,lat=?,lon=?,elevation=?,zone=?,minutes=?,mode=?,projection=?,custom_key=? WHERE id=? AND custom_key IS NOT NULL",
+                "UPDATE locations SET name=?,lat=?,lon=?,elevation=?,zone=?,minutes=?,mode=?,projection=?,offset_override=?,custom_key=? WHERE id=? AND custom_key IS NOT NULL",
                 (*asdict(p).values(), key(p.name), ident),
             )
             if not cur.rowcount:

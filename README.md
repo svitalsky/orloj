@@ -137,6 +137,17 @@ degrees, minutes and seconds such as `41° 17′ 12″ S`. North and east
 are positive. Check the time zone separately, especially near a border.
 Editing coordinates leaves the zone unchanged.
 
+Type part of a time zone name to search. The list follows alphabetical
+order, with numerical GMT suffixes sorted from west to east. The signs
+follow POSIX conventions. For example, `Etc/GMT+3` means UTC−03:00 and
+`Etc/GMT-2` means UTC+02:00. Both `GMT+0` and `GMT-0` mean UTC+00:00.
+
+In **Standard time**, the app suggests a fixed offset from the zone’s
+current-year rules. Select **Override standard offset** to set your own.
+The manual value stays fixed even if you change the zone. Clear the
+checkbox to restore the zone’s suggested offset. Saved locations remember
+the choice. Civil and solar time ignore this setting.
+
 **OK** applies the settings without saving a new location. **Save new**
 stores a named location and its time settings. Use **Update** to edit
 it or **Delete** to remove it. Your category and search stay in place.

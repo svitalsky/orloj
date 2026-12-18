@@ -2,8 +2,7 @@
 
 import re
 import sqlite3
-from datetime import datetime
-from zoneinfo import ZoneInfo, available_timezones
+from zoneinfo import available_timezones
 from PySide6.QtCore import Qt, QSignalBlocker
 from PySide6.QtGui import QShortcut, QKeySequence
 from PySide6.QtWidgets import (
@@ -14,6 +13,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QComboBox,
+    QCheckBox,
     QSpinBox,
     QListWidget,
     QListWidgetItem,
@@ -32,7 +32,17 @@ from places import (
     GROUPS,
     key,
     offset_label,
+    standard_minutes,
 )
+
+
+def zone_order(name):
+    """Keep GMT families in their alphabetical positions, with offsets west to east."""
+    match = re.fullmatch(r"((?:Etc/)?GMT)([+-]?[0-9]+)", name)
+    if not match:
+        return (name, 0, 0, 0)
+    prefix, suffix = match.groups()
+    return (prefix, 1, -int(suffix), {"+0": 0, "0": 1, "-0": 2}.get(suffix, 0))
 
 
 def coordinate(text, latitude):
@@ -164,7 +174,7 @@ class LocationDialog(QDialog):
         self.ident = None
         self.original = current
         self.setWindowTitle("Location · Pražský orloj")
-        self.resize(800, 530)
+        self.resize(800, 560)
         self.setStyleSheet(getattr(parent, "clock", parent).styleSheet())
         self.setCursor(Qt.ArrowCursor)
         self.setMinimumWidth(660)
@@ -205,9 +215,11 @@ class LocationDialog(QDialog):
         self.zone = QComboBox()
         self.zone.setEditable(True)
         self.zone.setInsertPolicy(QComboBox.NoInsert)
-        self.zone.addItems(sorted(available_timezones()))
+        self.zone.addItems(sorted(available_timezones(), key=zone_order))
         self.zone.completer().setFilterMode(Qt.MatchContains)
+        self.override = QCheckBox("Override standard offset")
         self.offset = QComboBox()
+        self.offset.setEnabled(False)
         for m in range(-720, 841, 15):
             self.offset.addItem(offset_label(m), m)
         self.mode = QComboBox()
@@ -224,6 +236,7 @@ class LocationDialog(QDialog):
             ("Elevation", self.height_m),
             ("Time zone", self.zone),
             ("Standard offset", self.offset),
+            ("", self.override),
             ("Dial time", self.mode),
             ("Projection", self.projection),
         ]:
@@ -262,7 +275,8 @@ class LocationDialog(QDialog):
         self.list.currentRowChanged.connect(self.pick)
         self.list.itemDoubleClicked.connect(self.apply)
         self.zone.currentTextChanged.connect(self.zone_changed)
-        self.mode.currentIndexChanged.connect(lambda i: self.offset.setEnabled(i == 0))
+        self.mode.currentIndexChanged.connect(self.offset_controls)
+        self.override.toggled.connect(self.offset_controls)
         self.reload(prefer=current, detached=(current, None))
         down = QShortcut(QKeySequence("Down"), self.search)
         down.setContext(Qt.WidgetShortcut)
@@ -278,18 +292,19 @@ class LocationDialog(QDialog):
         self.category.setCurrentIndex(0)
         self.reload(prefer=HOME)
 
+    def offset_controls(self):
+        standard = self.mode.currentIndex() == 0
+        self.override.setEnabled(standard)
+        self.offset.setEnabled(standard and self.override.isChecked())
+        self.zone_changed(self.zone.currentText())
+
     def zone_changed(self, name):
+        if self.override.isChecked():
+            return
         try:
-            z = ZoneInfo(name)
+            minutes = standard_minutes(name.strip())
         except (ValueError, KeyError):
             return
-        year = datetime.now().year
-        minutes = min(
-            int(datetime(year, m, 15, tzinfo=z).utcoffset().total_seconds() / 60)
-            for m in range(1, 13)
-        )
-        if name in ("Africa/Casablanca", "Africa/El_Aaiun"):
-            minutes = 60
         self.offset.setCurrentIndex(self.offset.findData(minutes))
 
     def groups(self):
@@ -392,6 +407,7 @@ class LocationDialog(QDialog):
         self.lon.setText(f"{p.lon:.10f}".rstrip("0").rstrip("."))
         self.height_m.setValue(p.elevation)
         self.zone.setCurrentText(p.zone)
+        self.override.setChecked(p.override)
         self.offset.setCurrentIndex(self.offset.findData(p.minutes))
         self.mode.setCurrentIndex(p.mode)
         self.projection.setCurrentIndex(p.projection)
@@ -407,6 +423,7 @@ class LocationDialog(QDialog):
                 self.offset.currentData(),
                 self.mode.currentIndex(),
                 self.projection.currentIndex(),
+                self.override.isChecked(),
             )
         except (ValueError, KeyError, TypeError) as exc:
             self.status.setText(str(exc))
