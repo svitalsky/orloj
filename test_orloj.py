@@ -43,6 +43,25 @@ class Model(unittest.TestCase):
             b = zodiac_point(lon + 90, RADIUS + 3)
             self.assertAlmostEqual(a.x() * b.x() + a.y() * b.y(), 0)
 
+    def test_opposite_hour_marker(self):
+        from orloj import layer
+        from dials import arms, G
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QTransform
+
+        app = QApplication.instance() or QApplication([])
+        for hour in range(24):
+            instant = datetime(2026, 6, 21, hour, 30, tzinfo=CET)
+            s = state(instant, gears=bool(hour % 2))
+            dial = layer(1000, arms, s)
+            transform = QTransform().translate(500, 500).rotate(s.hand)
+            for x in (-12, 12):
+                end = transform.map(QPointF(x, 364)).toPoint()
+                self.assertEqual(dial.pixelColor(end).name(), G)
+            # Leave the opposite Roman hour scale clear.
+            numeral = transform.map(QPointF(0, 391)).toPoint()
+            self.assertEqual(dial.pixelColor(numeral).alpha(), 0)
+
     def test_calendar(self):
         self.assertEqual(index(date(2024, 2, 29)), 58)
         self.assertEqual(index(date(2024, 3, 1)), 59)

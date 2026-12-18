@@ -278,8 +278,12 @@ def arms(p, s, gothic=False):
     p.restore()
     p.save()
     p.rotate(s.hand)
+    # The opposite Roman scale repeats the same hour. Stop the T just
+    # inside it and keep the counterarm distinct from the golden hand.
+    for colour, width in ((D, 10), ("#ac8045", 5)):
+        line(p, QPointF(), QPointF(0, 363), colour, width)
     for c, w in [(D, 13), (G, 8), (L, 2)]:
-        line(p, pt(0, -95), pt(0, 420), c, w)
+        line(p, QPointF(), pt(0, 420), c, w)
     hand = [
         (-9, 402),
         (-11, 418),
@@ -327,6 +331,15 @@ def arms(p, s, gothic=False):
         edge + [QPointF(v.x() * cos(radians(s.phase)), v.y()) for v in reversed(edge)],
         "#f5efda",
     )
+    p.restore()
+    # Keep the index legible even when the Moon crosses behind it.
+    p.save()
+    p.rotate(s.hand)
+    line(p, QPointF(0, 346), QPointF(0, 364), D, 10)
+    line(p, QPointF(0, 346), QPointF(0, 364), G, 5)
+    line(p, QPointF(-17, 364), QPointF(17, 364), D, 12)
+    line(p, QPointF(-17, 364), QPointF(17, 364), G, 7)
+    poly(p, [QPointF(-5, 365), QPointF(0, 373), QPointF(5, 365)], L, D, 1)
     p.restore()
     circle(p, 19, B, L, 3)
     circle(p, 11, L, G, 2)

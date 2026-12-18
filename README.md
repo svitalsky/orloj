@@ -102,7 +102,7 @@ astronomical night. Around the summer solstice the Sun stays in the
 narrow red strip at the bottom at solar midnight.
 
 The cross rotates with the zodiac. One axis joins the equinoxes and
-the other joins the solstices. At the December solstice the Sun is
+the other joins the solstices. In **Sky**, at the December solstice the Sun is
 closest to the centre, on the Tropic of Capricorn. At the June solstice
 it is farthest away, on the Tropic of Cancer.
 
@@ -181,7 +181,7 @@ After installation, run the tests from the application directory.
 
 ## Screenshots
 
-All four views show 2 August 2026 at 10:30 CET. Select an image to open
+The four views below show 2 August 2026 at 10:30 CET. Select an image to open
 the full-resolution PNG.
 
 ### Astrolabe
@@ -227,17 +227,49 @@ come from a photograph of Mánes’s original plate. The tower displays a copy.
 
 [![The restored astrolabe with its Gothic hour ring, gilded globe and red twilight band](photos/astrolabe-after-2018.png)](photos/astrolabe-after-2018.png)
 
-**Astrolabe.** On the tower, the Roman numerals sit directly on the
+### Reading the astrolabe
+
+On the tower, the Roman numerals sit directly on the
 coloured sky. The app gives them a separate dark ring, draws the Latin
 inscriptions in light lettering and adds fine spokes around the central
 globe. The outer ring can show modern Arabic numerals in place of the
 Gothic forms in the photograph.
 
-**Sun and hand.** On the tower the Sun slides along the golden hand.
-Choose **Gears** to see that constraint. In **Sky**, the hand keeps CET
-while the Sun follows its calculated position. The small gap that opens
-and closes between them over the year reflects the difference between
-Prague’s apparent solar time and CET.
+**Where to read the Sun.** In the photograph above, look for the narrow
+ladder of gold graduations around the zodiac. The centre of the gilded
+Sun sits inside that rim, closer to the centre of the zodiac ring.
+For a better reading of the Sun’s position, follow the centre line of
+the golden hand to the **outer edge of the ladder**. The offset dates
+back to the [rebuilding of 1864–66 and subsequent adjustments](https://orloj.eu/cs/zapad_slunce.htm).
+
+In an ideal projection the ecliptic is tangent to the two tropics at
+the solstices and crosses the celestial equator at the equinoxes.
+Those are different kinds of contact. The Sun reaches its greatest or
+least distance from the pivot at a solstice, but passes through the
+equatorial circle on its way from one tropic to the other. Even after
+the zodiac was enlarged, [measurements of the Prague dial](https://www.orloj.eu/cs/povetron.htm)
+showed that its rim still fell short of the painted tropics.
+
+In the app, **use the centre of the Sun**. It follows the calculated
+ecliptic in both models. In **Sky** the Sun reaches the tropics and
+crosses the equator according to its calculated longitude. The golden
+hand keeps CET, so the Sun can move slightly to either side of it.
+In **Gears** the Sun stays on the hand as it does on the tower, and the
+gear ratios determine when it reaches each seasonal point.
+
+**When the hand obscures the hour.** The broad golden hand can hide a
+Roman numeral at any time of year. Near the June solstice, the Sun and
+zodiac crowd the scale as well. Follow the bar through the pivot to
+its T-shaped end on the opposite side. Both halves of the Roman scale
+run from I to XII, so the centre of the T marks the same hour and the
+same fraction of the interval to the next hour.
+
+[![Model at 10:00 CET on 21 June 2026, with the opposite T pointing to X at lower right](screenshots/summer-solstice.png)](screenshots/summer-solstice.png)
+
+At 10:00 CET on 21 June 2026, the Sun partly covers the upper-left X.
+The T points to the unobstructed X at lower right. Use the golden hand
+to distinguish morning from evening and to read the outer 24-hour ring.
+On that ring the opposite end is twelve hours away.
 
 ## The 2016–18 restoration
 
@@ -282,8 +314,8 @@ is included as `manes.jpg`. The app crops the photograph, adds a date
 scale and keeps the central disc upright. The photograph and adapted
 calendar artwork are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
-The five photographs in `photos/` are separate from `manes.jpg`. The
-original WebP files accompany the PNG copies used in this guide.
+The five photographs in `photos/` are separate from `manes.jpg` and are
+included as supplied in PNG format.
 
 Further reading in Czech on [orloj.eu](https://www.orloj.eu/)
 
