@@ -1,7 +1,6 @@
 """Frameless desktop host for the same live Face widget."""
 
 import sys
-from model import PRAGUE
 from saints import ENTRIES
 from PySide6.QtCore import Qt, QTimer, QPoint
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication
@@ -66,6 +65,7 @@ class Ornament(QWidget):
         self.labels = []
         for size in (15, 13):
             label = QLabel()
+            label.setTextFormat(Qt.PlainText)
             label.setAlignment(Qt.AlignCenter)
             label.setStyleSheet(
                 f"background:transparent;color:#ffe4a6;font:bold {size}px 'DejaVu Sans'"
@@ -85,6 +85,7 @@ class Ornament(QWidget):
             ("T", self.toggle_text),
             ("Ctrl+Q", self.close),
             ("F1", clock.show_help),
+            ("L", clock.choose_location),
             ("A", clock.cycle_layout),
             ("V", clock.cycle_view),
             ("G", clock.cycle_gothic),
@@ -135,26 +136,26 @@ class Ornament(QWidget):
         if not self.text:
             return
         c = self.clock
-        if self.width() >= 510:
+        t = c.face.s.time
+        width = self.width()
+        if width >= 510:
             parts = (c.head.text(), c.daylight_text)
         else:
-            s = c.face.s
-            t = s.time
-            city = f"Praha   {t.astimezone(PRAGUE):%H:%M %Z}"
-            if self.width() >= 245:
-                parts = (
-                    f"PRAŽSKÝ ORLOJ\n{t:%d. %m. %Y}   {t:%H:%M:%S} CET",
-                    f"{city}\n↑ {s.rise:%H:%M}    ↓ {s.setting:%H:%M} CET",
-                )
-            else:
-                parts = (
-                    f"PRAŽSKÝ ORLOJ\n{t:%d. %m. %Y}\n{t:%H:%M:%S} CET",
-                    f"{city}\n↑ {s.rise:%H:%M} CET\n↓ {s.setting:%H:%M} CET",
-                )
+            sep = " " if width >= 245 else "\n"
+            events = c.polar or f"↑ {c.rise_text}   ↓ {c.set_text}"
+            parts = (
+                f"PRAŽSKÝ ORLOJ\n{t:%d. %m. %Y}{sep}{t:%H:%M:%S %Z}",
+                f"{c.city_text}\n{events}",
+            )
         # Break only at word boundaries on narrow ornaments.
         parts = (parts[0], parts[1] + "\n" + self.wrap_entry(c.feast, self.width()))
         for label, text in zip(self.labels, parts):
-            label.setText(text)
+            fm = label.fontMetrics()
+            label.setText(
+                "\n".join(
+                    fm.elidedText(x, Qt.ElideRight, width - 4) for x in text.split("\n")
+                )
+            )
 
     def wrap_entry(self, name, width):
         fm = self.labels[1].fontMetrics()
@@ -347,6 +348,7 @@ class Ornament(QWidget):
         option(m, "Keep below other windows", self.toggle_below, self.below)
         option(m, "All workspaces", self.toggle_every, self.every).setEnabled(self.x11)
         m.addSeparator()
+        option(m, "Location…\tL", c.choose_location)
         option(m, "Help\tF1", c.show_help)
         option(m, "Quit\tCtrl+Q", self.close)
         m.exec(e.globalPos())

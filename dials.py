@@ -77,15 +77,23 @@ def frame(p):
         circle(p, 2.4, G, None, x=v.x(), y=v.y())
 
 
-def altitude_circle(h):
+def altitude_circle(h, lat=LAT):
     angle = radians(h)
-    k = sin(LAT) - sin(angle)
-    return EQ * cos(angle) / k, EQ * cos(LAT) / k
+    k = sin(lat) - sin(angle)
+    return EQ * cos(angle) / k, EQ * cos(lat) / k
 
 
-def inscription(p, word, angle, altitude, length):
+def inscription(p, word, angle, altitude, length, lat=LAT):
     """Set each capital tangent to its altitude circle, in reading order."""
-    radius, center = altitude_circle(altitude)
+    k = sin(lat) - sin(radians(altitude))
+    flat = abs(k) < 0.001
+    radius, center = (1, 0) if flat else altitude_circle(altitude, lat)
+    # Anchor the lettering near the equator on unfamiliar latitudes.
+    direction = 1 if angle > 0 else -1
+    y = -EQ * sin(radians(altitude)) / cos(lat)
+    x = direction * sqrt(max(0, EQ**2 - y**2))
+    if lat != LAT and not flat:
+        angle = degrees(atan2(x / radius, (center - y) / radius))
     font = QFont("DejaVu Serif")
     font.setPixelSize(19)
     font.setBold(True)
@@ -95,16 +103,20 @@ def inscription(p, word, angle, altitude, length):
         path.addText(QPointF(), font, letter)
         glyphs.append(path)
     tracking = 2.5
-    scale = length / (sum(g.boundingRect().width() for g in glyphs)
-                      + tracking * (len(glyphs) - 1))
+    scale = length / (
+        sum(g.boundingRect().width() for g in glyphs) + tracking * (len(glyphs) - 1)
+    )
     offset = -length / 2
     for glyph in glyphs:
         bounds = glyph.boundingRect()
         width = bounds.width() * scale
         p.save()
-        p.translate(0, center)
-        p.rotate(angle + degrees((offset + width / 2) / radius))
-        p.translate(0, -radius)
+        if flat:
+            p.translate(x + offset + width / 2, y)
+        else:
+            p.translate(0, center)
+            p.rotate(angle + degrees((offset + width / 2) / radius))
+            p.translate(0, -radius)
         p.scale(scale, 1)
         p.translate(-bounds.center())
         p.fillPath(glyph, QColor(L))
@@ -112,7 +124,7 @@ def inscription(p, word, angle, altitude, length):
         offset += width + tracking * scale
 
 
-def backdrop(p):
+def backdrop(p, lat=LAT):
     frame(p)
     circle(p, 422, "#1b3140", G, 4)
     for i in range(24):
@@ -126,13 +138,29 @@ def backdrop(p):
     p.setClipPath(clip)
     # Stereographic altitude circles at the horizon and astronomical dusk.
     for h, col in [(0, "#b65131"), (-18, "#121822")]:
-        radius, center = altitude_circle(h)
-        circle(p, radius, col, G, 2, y=center)
-    for i in range(13):
+        # A negative denominator puts the lower sky outside the circle.
+        # At zero the projected boundary is a straight line.
+        k = sin(lat) - sin(radians(h))
+        if abs(k) < 0.001:
+            y = -EQ * tan(radians(h))
+            p.fillRect(QRectF(-361, y, 722, 722), QColor(col))
+            line(p, QPointF(-361, y), QPointF(361, y), G, 2)
+        else:
+            radius, center = altitude_circle(h, lat)
+            region = QPainterPath()
+            if k < 0:
+                region.addRect(QRectF(-370, -370, 740, 740))
+            region.addEllipse(QPointF(0, center), abs(radius), abs(radius))
+            pen(p, G, 2)
+            p.setBrush(QColor(col))
+            p.drawPath(region)
+    # Beyond the polar circles only a band of declinations has two crossings.
+    span = min(TILT, pi / 2 - abs(lat))
+    for i in range(13 if span > 0.005 else 0):
         path = QPainterPath()
         for j in range(101):
-            dec = (j / 50 - 1) * TILT
-            half = degrees(acos(-tan(LAT) * tan(dec)))
+            dec = (j / 50 - 1) * span
+            half = degrees(acos(max(-1, min(1, -tan(lat) * tan(dec)))))
             v = pt((i / 6 - 1) * half, EQ * tan(pi / 4 + dec / 2))
             if j:
                 path.lineTo(v)
@@ -141,18 +169,30 @@ def backdrop(p):
         p.setBrush(Qt.NoBrush)
         pen(p, L, 1.6)
         p.drawPath(path)
-        if i < 12:
-            label(p, ((i + 0.5) / 6 - 1) * 112, 325, i + 1, 28, L)
+        if i < 12 and span > radians(7):
+            dec = span * 0.85
+            half = degrees(acos(max(-1, min(1, -tan(lat) * tan(dec)))))
+            if lat == LAT:
+                half = 112
+            label(
+                p,
+                ((i + 0.5) / 6 - 1) * half,
+                325 if lat == LAT else EQ * tan(pi / 4 + dec / 2),
+                i + 1,
+                25 if lat < 0 else 28,
+                L,
+            )
     for r in (INNER, EQ, OUTER):
         circle(p, r, None, L, 3)
     for a in range(0, 360, 15):
         line(p, pt(a, 65), pt(a, INNER), G, 1)
     # Sunrise and sunset lie just above the horizon. Dawn and dusk
     # follow a lower altitude inside the twilight band.
-    inscription(p, "ORTVS", -56, 4, 95)
-    inscription(p, "OCCASVS", 55.7, 4, 104)
-    inscription(p, "AVRORA", -86, -8, 123)
-    inscription(p, "CREPVSCVLVM", 86, -8, 178)
+    if abs(lat) < radians(65):
+        inscription(p, "ORTVS", -56, 4, 95, lat)
+        inscription(p, "OCCASVS", 55.7, 4, 104, lat)
+        inscription(p, "AVRORA", -86, -8, 123, lat)
+        inscription(p, "CREPVSCVLVM", 86, -8, 178, lat)
     circle(p, 83, radial(83, "#488492", "#183443"), G, 3)
     for w in [28, 56, 78]:
         pen(p, G, 1)
@@ -211,24 +251,45 @@ def zodiac(p):
 # Hand-drawn forms after the Prague čtyřiadvacetník.
 # Coordinates in a 40-unit em, with the origin on the top edge.
 _GLYPHS = (
-    (24, "M 12 0 C -4 12 -4 26 12 40 C 28 26 28 12 12 0 Z "
-         "M 10 5 C 18 12 21 24 14 35 C 6 28 3 16 10 5 Z"),
+    (
+        24,
+        "M 12 0 C -4 12 -4 26 12 40 C 28 26 28 12 12 0 Z "
+        "M 10 5 C 18 12 21 24 14 35 C 6 28 3 16 10 5 Z",
+    ),
     (10, "M 0 0 L 10 0 L 8 5 L 8 35 L 10 40 L 0 40 L 2 35 L 2 5 Z"),
     (20, "M 2 5 L 6 0 L 19 9 L 7 25 L 18 33 L 14 40 L 0 29 L 13 11 Z"),
     (20, "M 2 5 L 6 0 L 18 9 L 8 19 L 19 24 L 6 40 L 3 38 L 12 27 L 0 22 L 12 11 Z"),
-    (27, "M 13 0 C -1 9 -1 18 10 29 L 0 38 L 3 40 L 13 32 L 23 40 L 27 35 "
-         "L 16 28 C 26 16 24 8 13 0 Z M 12 5 C 20 11 20 18 14 26 C 7 18 6 11 12 5 Z"),
-    (21, "M 10 0 L 18 0 L 10 15 C 24 20 23 32 14 40 L 5 40 L 5 37 "
-         "C 17 35 17 22 2 17 Z"),
-    (25, "M 23 0 C -3 5 -6 28 11 40 C 21 34 27 21 18 10 L 7 15 "
-         "C 10 9 16 5 24 3 Z M 7 18 L 14 15 C 20 23 17 31 12 36 C 7 31 5 25 7 18 Z"),
-    (27, "M 17 0 C -1 9 -4 26 6 40 L 17 32 L 19 40 L 27 40 L 24 35 Z "
-         "M 14 6 L 17 28 L 9 34 C 4 25 6 14 14 6 Z"),
-    (24, "M 12 0 C -1 4 -2 13 8 20 C -4 27 1 36 12 40 C 26 36 26 25 16 19 "
-         "C 27 12 23 4 12 0 Z M 10 3 C 18 5 22 12 13 17 C 5 13 4 7 10 3 Z "
-         "M 10 22 C 21 28 20 33 14 37 C 5 34 2 27 10 22 Z"),
-    (25, "M 12 0 C -2 12 -2 23 7 33 L 17 28 C 14 33 9 36 2 38 L 2 40 "
-         "C 23 38 32 16 12 0 Z M 11 5 C 18 11 20 17 18 24 L 10 28 C 4 20 5 12 11 5 Z"),
+    (
+        27,
+        "M 13 0 C -1 9 -1 18 10 29 L 0 38 L 3 40 L 13 32 L 23 40 L 27 35 "
+        "L 16 28 C 26 16 24 8 13 0 Z M 12 5 C 20 11 20 18 14 26 C 7 18 6 11 12 5 Z",
+    ),
+    (
+        21,
+        "M 10 0 L 18 0 L 10 15 C 24 20 23 32 14 40 L 5 40 L 5 37 "
+        "C 17 35 17 22 2 17 Z",
+    ),
+    (
+        25,
+        "M 23 0 C -3 5 -6 28 11 40 C 21 34 27 21 18 10 L 7 15 "
+        "C 10 9 16 5 24 3 Z M 7 18 L 14 15 C 20 23 17 31 12 36 C 7 31 5 25 7 18 Z",
+    ),
+    (
+        27,
+        "M 17 0 C -1 9 -4 26 6 40 L 17 32 L 19 40 L 27 40 L 24 35 Z "
+        "M 14 6 L 17 28 L 9 34 C 4 25 6 14 14 6 Z",
+    ),
+    (
+        24,
+        "M 12 0 C -1 4 -2 13 8 20 C -4 27 1 36 12 40 C 26 36 26 25 16 19 "
+        "C 27 12 23 4 12 0 Z M 10 3 C 18 5 22 12 13 17 C 5 13 4 7 10 3 Z "
+        "M 10 22 C 21 28 20 33 14 37 C 5 34 2 27 10 22 Z",
+    ),
+    (
+        25,
+        "M 12 0 C -2 12 -2 23 7 33 L 17 28 C 14 33 9 36 2 38 L 2 40 "
+        "C 23 38 32 16 12 0 Z M 11 5 C 18 11 20 17 18 24 L 10 28 C 4 20 5 12 11 5 Z",
+    ),
 )
 
 
@@ -263,14 +324,15 @@ def gothic_label(p, angle, value):
 
 def arms(p, s, gothic=False):
     p.save()
-    p.rotate((hour(s.setting) - 12) * 15)
-    for i in range(24):
-        if gothic:
-            gothic_label(p, i * 15, i or 24)
-        else:
-            label(p, i * 15, 449, i or 24, 39, G, "DejaVu Serif", True)
-        a = i * 15 + 7.5
-        poly(p, [pt(a, 439), pt(a + 0.6, 449), pt(a, 459), pt(a - 0.6, 449)], L)
+    if s.setting is not None:
+        p.rotate((hour(s.setting) - 12) * 15)
+        for i in range(24):
+            if gothic:
+                gothic_label(p, i * 15, i or 24)
+            else:
+                label(p, i * 15, 449, i or 24, 39, G, "DejaVu Serif", True)
+            a = i * 15 + 7.5
+            poly(p, [pt(a, 439), pt(a + 0.6, 449), pt(a, 459), pt(a - 0.6, 449)], L)
     p.restore()
     p.save()
     p.rotate(s.zodiac)
@@ -395,4 +457,6 @@ def calendar(p, img):
 
 def pointer(p, img):
     painting(p, img, 132)
-    poly(p, [QPointF(-5, -477), QPointF(5, -477), QPointF(0, -462.5)], "#57252a", G, 0.8)
+    poly(
+        p, [QPointF(-5, -477), QPointF(5, -477), QPointF(0, -462.5)], "#57252a", G, 0.8
+    )

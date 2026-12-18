@@ -220,6 +220,84 @@ class Model(unittest.TestCase):
         w.timer.stop()
         w.close()
 
+    def test_locations(self):
+        from places import CITIES, HOME, Place
+        from model import daylight, polar_status
+        from dataclasses import replace
+        from location_dialog import coordinate
+
+        self.assertAlmostEqual(
+            coordinate("50° 5′ 13″ N", True), 50 + 5 / 60 + 13 / 3600
+        )
+        self.assertEqual(coordinate("0 30 W", False), -0.5)
+        self.assertEqual(coordinate("14,42", False), 14.42)
+        for v in ["91", "50 60", "20 W", "-20 N", "NaN", ""]:
+            with self.assertRaises(ValueError):
+                coordinate(v, True)
+        states = {r["region"] for p, r in CITIES if r["categories"] == "state"}
+        self.assertEqual(len(states), 50)
+        self.assertEqual(sum("czech" in r["categories"] for p, r in CITIES), 19)
+        self.assertGreaterEqual(
+            len({r["code"] for p, r in CITIES if "world" in r["categories"]}), 195
+        )
+        instant = datetime(2026, 6, 21, 12, tzinfo=CET)
+        for p, r in CITIES:
+            for month in (6, 12):
+                t = instant.replace(month=month)
+                s = state(t, False, p)
+                for event in (s.rise, s.setting):
+                    if event:
+                        self.assertEqual(event.date(), s.time.date())
+        self.assertEqual(replace(HOME, mode=1).wall(instant).hour, 13)
+        self.assertEqual(replace(HOME, mode=2, lon=-75).wall(instant).hour, 6)
+        for lat, desc in ((90, "Polar day"), (-90, "Polar night")):
+            obs = replace(HOME, lat=lat)
+            self.assertEqual(daylight(instant.date(), obs), (None, None))
+            self.assertEqual(polar_status(instant.date(), obs), desc)
+        self.assertIsNotNone(daylight(date(2026, 3, 18), replace(HOME, lat=90))[0])
+        self.assertIsNone(daylight(date(2026, 3, 18), replace(HOME, lat=90))[1])
+
+    def test_location_editor(self):
+        from pathlib import Path
+        from places import HOME, load_custom, CITIES
+        from location_dialog import LocationDialog
+        from PySide6.QtWidgets import QMessageBox
+        from unittest.mock import patch
+        from dataclasses import replace
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "custom.json"
+            d = LocationDialog(w, HOME, path)
+            d.show()
+            d.search.setText("viden")
+            self.assertEqual(d.read().zone, "Europe/Vienna")
+            d.search.setText("wellington")
+            self.assertEqual(d.read().zone, "Pacific/Auckland")
+            d.name.setText("Zkušební místo")
+            d.mode.setCurrentIndex(1)
+            d.write("new")
+            self.assertEqual(load_custom(path), [d.read()])
+            d.lat.setText("0")
+            d.write("update")
+            self.assertEqual(load_custom(path)[0].lat, 0)
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+                d.write("delete")
+            self.assertEqual(load_custom(path), [])
+            d.close()
+        instant = datetime(2026, 12, 24, 16, 30, tzinfo=CET)
+        w.freeze(instant)
+        w.set_place(next(p for p, r in CITIES if p.name == "Wellington"))
+        self.assertEqual(w.face.s.time.date(), date(2026, 12, 25))
+        self.assertEqual(w.now(), instant)
+        for lat in (0, -18, -41, 90, -90):
+            w.set_place(replace(HOME, lat=lat))
+            self.assertFalse(w.face.grab().isNull())
+        w.set_place(HOME)
+        w.close()
+
     def test_ui(self):
         app = QApplication.instance() or QApplication([])
         app.setOrganizationName("Test")

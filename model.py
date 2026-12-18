@@ -6,6 +6,7 @@ from functools import lru_cache
 from zoneinfo import ZoneInfo
 from dataclasses import dataclass
 import ephem
+from places import HOME
 
 PRAGUE = ZoneInfo("Europe/Prague")
 CET = timezone(timedelta(hours=1))
@@ -18,9 +19,9 @@ OUTER = RADIUS + OFFSET
 INNER = RADIUS - OFFSET
 
 
-def observer():
+def observer(place=HOME):
     o = ephem.Observer()
-    o.lat, o.lon, o.elevation = LAT, radians(14.421), 195
+    o.lat, o.lon, o.elevation = radians(place.lat), radians(place.lon), place.elevation
     o.pressure = 0
     o.horizon = "-0:34"
     return o
@@ -30,16 +31,91 @@ def hour(t):
     return t.hour + t.minute / 60 + (t.second + t.microsecond / 1e6) / 3600
 
 
-@lru_cache(32)
-def daylight(day):
-    o = observer()
-    o.date = datetime(day.year, day.month, day.day)
+def high_latitude_events(o, start, end, place):
+    """Bracket upper-limb crossings, including a single event at the pole."""
     sun = ephem.Sun()
 
-    def local(value):
-        return value.datetime().replace(tzinfo=timezone.utc).astimezone(CET)
+    def height(seconds):
+        o.date = start + timedelta(seconds=seconds)
+        sun.compute(o)
+        return sun.alt + sun.radius - o.horizon
 
-    return local(o.next_rising(sun)), local(o.next_setting(sun))
+    duration = (end - start).total_seconds()
+    # Include adjacent hours so an extremum close to midnight isn't missed.
+    grid = list(range(-3600, int(duration) + 7200, 3600))
+    values = [height(x) for x in grid]
+    samples = [0, duration]
+    for i in range(1, len(grid) - 1):
+        a, b, c = values[i - 1 : i + 2]
+        if (b - a) * (b - c) <= 0:
+            continue
+        lo, hi = grid[i - 1], grid[i + 1]
+        for _ in range(23):
+            l = (2 * lo + hi) / 3
+            r = (lo + 2 * hi) / 3
+            if (height(l) < height(r)) == (b > a):
+                lo = l
+            else:
+                hi = r
+        t = (lo + hi) / 2
+        if 0 < t < duration:
+            samples.append(t)
+    samples.sort()
+    rise = setting = None
+    for lo, hi in zip(samples, samples[1:]):
+        up = height(lo) >= 0
+        if up == (height(hi) >= 0):
+            continue
+        while hi - lo > 0.1:
+            mid = (lo + hi) / 2
+            if (height(mid) >= 0) == up:
+                lo = mid
+            else:
+                hi = mid
+        t = place.wall(
+            (start + timedelta(seconds=(lo + hi) / 2)).replace(tzinfo=timezone.utc)
+        )
+        if up:
+            setting = t
+        else:
+            rise = t
+    return rise, setting
+
+
+@lru_cache(512)
+def daylight(day, place=HOME):
+    o = observer(place)
+    midnight = datetime.combine(day, datetime.min.time(), tzinfo=place.clock)
+    start = midnight.astimezone(timezone.utc).replace(tzinfo=None)
+
+    if abs(place.lat) >= 65:
+        end = (
+            (midnight + timedelta(days=1)).astimezone(timezone.utc).replace(tzinfo=None)
+        )
+        return high_latitude_events(o, start, end, place)
+
+    def event(method):
+        o.date = start
+        try:
+            t = method(ephem.Sun()).datetime().replace(tzinfo=timezone.utc)
+        except (ephem.AlwaysUpError, ephem.NeverUpError):
+            return None
+        local = place.wall(t)
+        return local if local.date() == day else None
+
+    return event(o.next_rising), event(o.next_setting)
+
+
+@lru_cache(128)
+def polar_status(day, place):
+    o = observer(place)
+    o.date = (
+        datetime.combine(day, datetime.min.time(), tzinfo=place.clock)
+        .astimezone(timezone.utc)
+        .replace(tzinfo=None)
+    )
+    sun = ephem.Sun(o)
+    return "Polar day" if sun.alt + sun.radius > o.horizon else "Polar night"
 
 
 def index(day):
@@ -68,12 +144,12 @@ class State:
     sun: float
     moon: float
     phase: float
-    rise: datetime
-    setting: datetime
+    rise: datetime | None
+    setting: datetime | None
 
 
-def sky(t):
-    o = observer()
+def sky(t, place=HOME):
+    o = observer(place)
     o.date = t.astimezone(timezone.utc).replace(tzinfo=None)
     sun, moon = ephem.Sun(o), ephem.Moon(o)
     star = degrees(o.sidereal_time())
@@ -85,25 +161,33 @@ def sky(t):
     return star, star - ra(s), star - ra(m), (m - s) % 360
 
 
-@lru_cache(1)
-def reference():
-    return sky(datetime(2025, 1, 1, tzinfo=CET))
+@lru_cache(32)
+def reference(place=HOME):
+    return sky(datetime(2025, 1, 1, tzinfo=place.clock), place)
 
 
-def state(t, gears=False):
+def state(t, gears=False, place=HOME):
     if t.utcoffset() is None:
         raise ValueError("An aware datetime is required")
-    t = t.astimezone(CET)
+    t = place.wall(t)
     hand = (hour(t) - 12) * 15
     if gears:
-        d = (t - datetime(2025, 1, 1, tzinfo=CET)).total_seconds() / 86400
-        z, s, m, p = reference()
+        d = (
+            t.astimezone(timezone.utc) - datetime(2025, 1, 1, tzinfo=place.clock)
+        ).total_seconds() / 86400
+        z, s, m, p = reference(place)
         star = z + 360 * d * 366 / 365
         sun = hand
         moon = m + 360 * d * 366 / 379
         phase = p + 360 * d / 29.5
     else:
-        star, sun, moon, phase = sky(t)
+        star, sun, moon, phase = sky(t, place)
     return State(
-        t, hand, star % 360, sun % 360, moon % 360, phase % 360, *daylight(t.date())
+        t,
+        hand,
+        star % 360,
+        sun % 360,
+        moon % 360,
+        phase % 360,
+        *daylight(t.date(), place)
     )

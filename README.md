@@ -57,7 +57,8 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `V` | Cycle through **Both dials**, **Astrolabe** and **Calendar**. | All modes |
 | `A` | Switch between **Horizontal** and **Vertical**. | All modes |
 | `G` | Switch the outer 24-hour ring between Arabic and Gothic numerals. | All modes |
-| `D` | Open **Date…** and select a date and time in CET. Confirming pauses the clock. | Normal window, full screen |
+| `D` | Open **Date…** and select a date and time on the dial. Confirming pauses the clock. | Normal window, full screen |
+| `L` | Choose **Location…** to change the observer or the time on the dial. | All modes |
 | `F` | Open **Feast…** to find a date by saint or feast. | Normal window, full screen |
 | `←` / `→` | Step back or forward by 24 hours and pause. | Normal window, full screen |
 | `Space` | Pause or resume from the displayed time. | All modes |
@@ -103,11 +104,76 @@ the calendar plate. Capitalisation and accents are optional. Try
 
 The year defaults to the displayed year. Change it if needed, then
 double-click an entry or press **OK**. The clock pauses on that date
-at the same CET time of day. Press `Esc` to cancel.
+at the same dial time. Press `Esc` to cancel.
+
+## Moving the clock
+
+Press `L` in any display mode, or choose **Location…**. Select a group
+and search by city, country or US state. You can omit accents and use
+some alternative names, such as `Wien` or `Viden` for Vienna. Select a
+row and press **OK**, or double-click it. **Return to Prague** restores
+the original coordinates and CET when you confirm with **OK**.
+
+[![Location settings for Wellington](screenshots/location.png)](screenshots/location.png)
+
+The 288 presets include the 18 Czech cities above 50,000 inhabitants
+plus Karlovy Vary, the European capitals, national capitals worldwide
+(including countries below 100,000), several additional seats of
+government and all 50 US state capitals. A city can belong to several
+groups. The **Other locations** group includes Tromsø and Longyearbyen.
+
+### Your own locations
+
+Start with a nearby city. Edit the name, latitude, longitude and
+elevation in metres. Enter decimal degrees such as `-41.28664` or
+degrees, minutes and seconds such as `41° 17′ 12″ S`. North and east
+are positive. Check the time zone separately, especially near a border.
+Editing coordinates leaves the zone unchanged.
+
+**OK** uses the settings without adding a preset. **Save new** writes a
+named location, including its time settings, to `locations/custom.json`.
+Select it under **Saved locations** to update or delete it. These file
+changes take effect immediately, even if you later cancel the dialogue.
+Keep this file when moving to a fresh installation. The bundled
+`locations/cities.tsv` is separate and can be replaced during upgrades.
+
+### Choosing the time on the dial
+
+| Dial time | What the golden hand shows |
+| --- | --- |
+| Standard time | A fixed UTC offset throughout the year. Prague defaults to CET. You can override the suggested offset. |
+| Civil time (DST) | Local wall time according to the selected IANA zone, including seasonal clock changes. |
+| Local mean solar time | UTC plus four minutes per degree east, or minus four minutes per degree west, rounded to the nearest second. |
+
+Changing location preserves the instant and playback speed. The date,
+calendar pointer, feast, sunrise and sunset follow the selected dial
+time. The lower text always includes the city's civil time. In civil
+mode a 24-hour step can change the displayed hour across a DST boundary.
+A skipped hour entered in **Date…** rolls forward through the gap.
+For a repeated hour the date selector uses the first occurrence.
+
+### What changes with latitude
+
+Pause in **Sky** near the June solstice and switch between Prague and
+Wellington. The zodiac keeps its Prague orientation, so the Sun is
+farthest from the centre in June in both cities. The horizon changes
+shape. The Sun now takes the shorter winter route through Wellington’s
+blue daylight region. At the equator the horizon is a straight line.
+
+Try Tromsø in June and December. The clock reports polar day or polar
+night when the Sun stays above or below the horizon. A dash marks an
+individual missing event. Without a local sunset there is no reference
+for Old Czech time, so the outer scale goes blank. The unequal-hour
+curves cover only solar paths that cross the horizon. At high latitudes
+some inscriptions and hour numbers are omitted to avoid crowding.
+
+Mánes’s pictures and the Czech feast calendar remain the same worldwide.
 
 ## Reading the clock
 
 ### Astrolabe
+
+The following examples use the default Prague settings.
 
 The golden hand makes one revolution per day. Read **Central European
 Time (UTC+1)** on the Roman numerals, with noon at the top and midnight
@@ -167,14 +233,16 @@ Sun now lies in the constellation Pisces when it enters the sign Aries.
 
 ### Sky and Gears
 
-**Sky** calculates the positions of the Sun, Moon and zodiac for Prague
-(50.087° N, 14.421° E). The Sun can move slightly to either side of the
-golden hand because apparent solar time differs from CET.
+**Sky** calculates the positions of the Sun, Moon and zodiac for the selected
+location, initially Prague (50.087° N, 14.421° E). The Sun can move slightly to either side of the
+golden hand because apparent solar time differs from the time on the dial.
+The difference can be substantial near a time zone boundary or during
+daylight saving time.
 
 **Gears** keeps the Sun on the hand. It models the 366-, 365- and
 379-tooth wheels for the Sun, zodiac and Moon, with a separate 29.5-day
 lunar phase cycle. The zodiac and Moon start from calculated positions at
-midnight CET on 1 January 2025. The mechanism then runs without manual
+local dial midnight on 1 January 2025. The mechanism then runs without manual
 corrections, so its indications can drift away from those in Sky mode.
 Both models use the same sunset and calendar calculations.
 
@@ -186,7 +254,7 @@ appears on almost opposite sides of the dial in the two models.
 
 The burgundy pointer at the top marks the date. Each tick represents a
 day and every fifth day is numbered. The lower text gives the saint or
-feast for the displayed CET date, even when only the astrolabe is visible.
+feast for the displayed dial date, even when only the astrolabe is visible.
 On 29 February both the pointer and the text repeat 28 February because
 the plate has 365 positions.
 
@@ -225,7 +293,7 @@ floor in August.
 
 ## Startup and desktop settings
 
-The clock remembers the dial selection, layout, numeral style and window
+The clock remembers the active location, dial selection, layout, numeral style and window
 geometry. It also saves the ornament’s text visibility and window preferences.
 Quitting in ornament mode restores the ornament on the next launch.
 Otherwise the clock opens in the normal window. Each launch starts in
@@ -268,7 +336,7 @@ After installation, run the tests from the application directory.
 
 ## Screenshots
 
-The four views below show 2 August 2026 at 10:30 CET. Select an image to open
+The four clock views below show 2 August 2026 at 10:30 CET. Select an image to open
 the full-resolution PNG.
 
 ### Astrolabe
@@ -340,7 +408,7 @@ showed that its rim still fell short of the painted tropics.
 In the app, **use the centre of the Sun**. It follows the calculated
 ecliptic in both models. In **Sky** the Sun reaches the tropics and
 crosses the equator according to its calculated longitude. The golden
-hand keeps CET, so the Sun can move slightly to either side of it.
+hand keeps CET in the default Prague configuration, so the Sun can move slightly to either side of it.
 In **Gears** the Sun stays on the hand as it does on the tower, and the
 gear ratios determine when it reaches each seasonal point.
 
@@ -394,6 +462,17 @@ The different positions of the months simply reflect the dates on which
 the photographs were taken.
 
 ## Artwork and sources
+
+The offline catalogue uses names, coordinates and time zones adapted
+from [GeoNames](https://www.geonames.org/about.html) via
+[geonamescache](https://pypi.org/project/geonamescache/3.0.2/).
+GeoNames data are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The selection, aliases, categories and fixed offsets are specific to
+this app. Elevations are approximate city values. The observer model
+uses elevation, but assumes a level horizon without local terrain.
+The [Czech city selection](https://en.wikipedia.org/wiki/Czech_Republic#Largest_cities)
+uses municipal populations at 1 January 2026.
+
 
 Ltosnar photographed Josef Mánes’s calendar plate on 2 January 2019.
 The [original photograph](https://commons.wikimedia.org/wiki/File:Kalendářní_deska_(originál_uložený_v_muzeu_hlavního_města_Prahy).jpg)

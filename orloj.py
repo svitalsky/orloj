@@ -2,6 +2,9 @@
 """Pražský orloj, a desktop model."""
 
 import sys
+import json
+from math import radians
+from zoneinfo import ZoneInfo
 import unicodedata
 from pathlib import Path
 import time
@@ -31,7 +34,9 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
 )
-from model import state, index, CET, PRAGUE
+from model import state, index, CET, polar_status
+from places import HOME, Place
+from location_dialog import LocationDialog
 import dials
 from saints import ENTRIES, entry
 from desktop import Ornament
@@ -53,13 +58,13 @@ class Face(QWidget):
     gothic = False
     mode = 0
 
-    def __init__(self):
+    def __init__(self, place=HOME):
         super().__init__()
         self.setStyleSheet("background:transparent")
         self.img = dials.photo()
         if self.img.isNull():
             raise RuntimeError("Cannot load manes.jpg beside orloj.py")
-        self.base = layer(2000, dials.backdrop)
+        self.base = layer(2000, dials.backdrop, radians(place.lat))
         self.plate = layer(2400, dials.calendar, self.img)
         self.cache = {}
         self.s = state(datetime.now(CET))
@@ -219,7 +224,7 @@ class FeastDialog(QDialog):
         self.year.setValue(instant.year)
         row.addWidget(self.year)
         row.addStretch()
-        row.addWidget(QLabel(f"Keep {instant:%H:%M:%S} CET"))
+        row.addWidget(QLabel(f"Keep {instant:%H:%M:%S} {instant.tzname()}"))
         layout.addLayout(row)
         self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.buttons.accepted.connect(self.accept)
@@ -276,9 +281,16 @@ class Clock(QWidget):
         layout = QVBoxLayout(self)
         self.head = QLabel(objectName="time")
         self.info = QLabel()
+        self.info.setTextFormat(Qt.PlainText)
         self.info.setWordWrap(True)
         self.head.setWordWrap(True)
-        self.face = Face()
+        try:
+            self.place = Place(
+                **json.loads(self.settings.value("observer", HOME.encode()))
+            )
+        except (ValueError, TypeError, KeyError):
+            self.place = HOME
+        self.face = Face(self.place)
         for item in (self.head, self.face, self.info):
             layout.addWidget(item, 1 if item == self.face else 0)
             if item != self.face:
@@ -306,7 +318,8 @@ class Clock(QWidget):
             return c
 
         button("Now", self.live, "Return to live time (N)")
-        button("Date…", self.choose, "Set a date in fixed CET (D)")
+        button("Date…", self.choose, "Set the dial date and time (D)")
+        button("Location…", self.choose_location, "Change location (L)")
         button("Feast…", self.choose_feast, "Find a saint or feast (F)")
         button("−1 d", lambda: self.step(-1), "Previous day (Left)")
         button("+1 d", lambda: self.step(1), "Next day (Right)")
@@ -369,6 +382,7 @@ class Clock(QWidget):
             ("N", self.live),
             ("Space", self.pause),
             ("D", self.choose),
+            ("L", self.choose_location),
             ("F", self.choose_feast),
             ("Right", lambda: self.step(1)),
             ("Left", lambda: self.step(-1)),
@@ -455,7 +469,7 @@ class Clock(QWidget):
             return datetime.now(CET)
         elapsed = (time.monotonic() - self.start) * self.speed
         # A long delay at the fastest rate could exceed datetime.max.
-        limit = datetime(2200, 1, 1, tzinfo=CET)
+        limit = datetime(2200, 1, 2, tzinfo=CET)
         if elapsed >= (limit - self.anchor).total_seconds():
             return limit
         return self.anchor + timedelta(seconds=elapsed)
@@ -497,7 +511,7 @@ class Clock(QWidget):
 
     def freeze(self, t):
         self.rate.setCurrentIndex(1)
-        self.anchor = t
+        self.anchor = t.astimezone(CET)
         self.refresh()
 
     def step(self, d):
@@ -515,17 +529,33 @@ class Clock(QWidget):
         self.rate.setCurrentIndex(0)
         self.refresh()
 
+    def choose_location(self):
+        dialog = LocationDialog(self.ornament or self, self.place)
+        if dialog.exec():
+            self.set_place(dialog.place)
+        dialog.deleteLater()
+
+    def set_place(self, place):
+        if self.place.lat != place.lat:
+            self.face.base = layer(2000, dials.backdrop, radians(place.lat))
+            self.face.cache.clear()
+        self.place = place
+        self.settings.setValue("observer", place.encode())
+        self.refresh()
+        if self.ornament:
+            self.ornament.fit()
+
     def choose_feast(self):
-        dialog = FeastDialog(self, self.now())
+        dialog = FeastDialog(self, self.place.wall(self.now()))
         if dialog.exec() and dialog.results.currentRow() >= 0:
             self.freeze(dialog.selected_time())
         dialog.deleteLater()
 
     def choose(self):
         dialog = QDialog(self)
-        dialog.setWindowTitle("Date and time · CET (UTC+1)")
+        dialog.setWindowTitle(f"Date and time · {self.place.name} · {self.place.clock}")
         layout = QVBoxLayout(dialog)
-        t = self.now()
+        t = self.place.wall(self.now())
         edit = QDateTimeEdit()
         from PySide6.QtCore import QTimeZone
 
@@ -548,7 +578,7 @@ class Clock(QWidget):
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
         if dialog.exec():
-            self.freeze(edit.dateTime().toPython().replace(tzinfo=CET))
+            self.freeze(edit.dateTime().toPython().replace(tzinfo=self.place.clock))
 
     def full(self):
         if self.isFullScreen():
@@ -575,25 +605,39 @@ class Clock(QWidget):
         self.showNormal()
 
     def refresh(self):
-        t = self.now()
+        t = self.place.wall(self.now())
         if not 1800 <= t.year <= 2199:
             self.freeze(
-                datetime(1800, 1, 1, tzinfo=CET)
+                datetime(1800, 1, 1, tzinfo=self.place.clock)
                 if t.year < 1800
-                else datetime(2199, 12, 31, 23, 59, 59, tzinfo=CET)
+                else datetime(2199, 12, 31, 23, 59, 59, tzinfo=self.place.clock)
             )
             return
-        s = state(t, self.model.currentIndex() == 1)
+        s = state(t, self.model.currentIndex() == 1, self.place)
         self.face.s = s
         self.face.gothic = bool(self.numerals.currentIndex())
         self.face.horizontal = self.arrangement.currentIndex() == 0
         self.face.mode = self.view.currentIndex()
         self.face.update()
         self.head.setText(
-            f"PRAŽSKÝ ORLOJ     ·     {t:%d. %m. %Y}     ·     {t:%H:%M:%S} CET"
+            f"PRAŽSKÝ ORLOJ     ·     {t:%d. %m. %Y}     ·     {t:%H:%M:%S %Z}"
         )
         self.feast = entry(t.date())
-        self.daylight_text = f"Praha   {t.astimezone(PRAGUE):%H:%M %Z}     •     Sunrise   {s.rise:%H:%M} CET     •     Sunset   {s.setting:%H:%M} CET"
+        civil = t.astimezone(ZoneInfo(self.place.zone))
+        if civil.date() == t.date():
+            self.city_text = f"{self.place.name}   {civil:%H:%M %Z}"
+        else:
+            self.city_text = f"{self.place.name}   {civil:%d.%m. %H:%M %Z}"
+        self.rise_text = s.rise.strftime("%H:%M") if s.rise else "—"
+        self.set_text = s.setting.strftime("%H:%M") if s.setting else "—"
+        self.polar = (
+            polar_status(t.date(), self.place) if not (s.rise or s.setting) else ""
+        )
+        events = (
+            self.polar
+            or f"Sunrise   {self.rise_text}     •     Sunset   {self.set_text}"
+        )
+        self.daylight_text = f"{self.city_text}     •     {events}"
         self.info.setText(f"{self.daylight_text}     •     {self.feast}")
 
         if self.ornament and self.ornament.text:
