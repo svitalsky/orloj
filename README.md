@@ -61,7 +61,7 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `Ctrl+G` | Set the start date for **Gears**. | Normal window, full screen |
 | `D` | Open **Date…** and select a date and time on the dial. Confirming pauses the clock. | Normal window, full screen |
 | `L` | Choose **Location…** to change the observer or the time on the dial. | All modes |
-| `H` | **Home** restores your home location and its dial settings. | Normal window, full screen |
+| `H` | **Home** restores your home location and its dial settings. | All modes |
 | `F` | Open **Feast…** to find a date by saint or feast. | Normal window, full screen, Date dialogue |
 | `←` / `→` | The left and right cursor keys step back and forward by 24 hours and pause the clock. | Normal window, full screen |
 | `Space` | Pause or resume from the displayed time. | All modes except desktop ornament during **Live** playback |
@@ -128,7 +128,8 @@ the time zone, dial time and projection. You can close the dialogue with
 **Cancel** to keep viewing your current location. Editing or deleting
 a saved location leaves your home copy unchanged.
 
-Click **Home** or press `H` to return there. The button is disabled when
+Press `H` in any mode, click **Home** in the main window or choose **Home**
+from the ornament’s right-click menu. The Home action is disabled when
 the clock already matches your home settings. In the Location dialogue,
 **Return to home location** fills in the fields for you to review before
 pressing **OK**. Orloj still opens at the last location you used.

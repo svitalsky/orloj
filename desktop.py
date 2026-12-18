@@ -128,6 +128,7 @@ class Ornament(QWidget):
             ("Ctrl+Q", self.close),
             ("F1", clock.show_help),
             ("L", clock.choose_location),
+            ("H", clock.home_button.click),
             ("A", clock.cycle_layout),
             ("V", clock.cycle_view),
             ("G", clock.cycle_gothic),
@@ -433,6 +434,7 @@ class Ornament(QWidget):
         option(m, "All workspaces", self.toggle_every, self.every).setEnabled(self.x11)
         m.addSeparator()
         option(m, "Location…\tL", c.choose_location)
+        option(m, "Home\tH", c.home_button.click).setEnabled(c.home_button.isEnabled())
         option(m, "Help\tF1", c.show_help)
         option(m, "Quit\tCtrl+Q", self.close)
         m.exec(e.globalPos())

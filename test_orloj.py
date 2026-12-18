@@ -488,6 +488,16 @@ class Model(unittest.TestCase):
             self.assertEqual(w.place, custom)
             self.assertFalse(w.home_button.isEnabled())
             w.set_place(HOME)
+            w.toggle_desktop()
+            ornament = w.ornament
+            ornament.activateWindow()
+            app.processEvents()
+            QTest.keyClick(ornament, Qt.Key_H)
+            self.assertEqual(w.place, custom)
+            self.assertIs(w.ornament, ornament)
+            self.assertFalse(w.home_button.isEnabled())
+            w.toggle_desktop()
+            w.set_place(HOME)
             w.close()
 
     def test_location_country(self):
