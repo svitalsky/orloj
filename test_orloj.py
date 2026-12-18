@@ -720,7 +720,11 @@ class Model(unittest.TestCase):
         w = Clock()
         w.show()
         app.processEvents()
-        with patch("desktop.skip_taskbar") as request:
+        from PySide6.QtTest import QTest
+
+        with patch("desktop.set_wm_state") as request, patch(
+            "desktop.on_all_workspaces", return_value=True
+        ) as actual:
             w.toggle_desktop()
             d = w.ornament
             d.hide()
@@ -728,13 +732,49 @@ class Model(unittest.TestCase):
             with patch.object(d, "input_shape"):
                 d.show()
                 app.processEvents()
-                request.assert_called_with(int(d.winId()))
-                request.reset_mock()
-                d.toggle_below()
-                app.processEvents()
-                request.assert_called_with(int(d.winId()))
-                d.toggle_below()
-                app.processEvents()
+                wid = int(d.winId())
+                request.assert_called_with(wid, "_NET_WM_STATE_SKIP_TASKBAR", True)
+                original = d.below
+                with patch("desktop.set_workspaces") as desktops, patch.object(
+                    d, "setWindowFlag"
+                ) as flags:
+                    if not d.every:
+                        d.toggle_every()
+                    desktops.reset_mock()
+                    for every in (True, False):
+                        if not every:
+                            d.toggle_every()
+                            desktops.reset_mock()
+                        for below in (not original, original):
+                            request.reset_mock()
+                            desktops.reset_mock()
+                            actual.reset_mock()
+                            actual.return_value = below
+                            d.toggle_below()
+                            QTest.qWait(500)
+                            request.assert_called_once_with(
+                                wid, "_NET_WM_STATE_BELOW", below
+                            )
+                            self.assertEqual(d.below, below)
+                            self.assertEqual(d.every, every)
+                            self.assertEqual(int(d.winId()), wid)
+                            self.assertTrue(d.isVisible())
+                            flags.assert_not_called()
+                            if every:
+                                actual.assert_called_once_with(wid)
+                                self.assertEqual(desktops.call_count, 1 if below else 2)
+                                for args in desktops.call_args_list:
+                                    self.assertEqual(args.args, (wid, True))
+                            else:
+                                desktops.assert_not_called()
+                                actual.assert_not_called()
+                    d.toggle_every()
+                    d.toggle_below()
+                    desktops.reset_mock()
+                    d.toggle_every()
+                    QTest.qWait(450)
+                    desktops.assert_called_once_with(wid, False)
+                    d.toggle_below()
                 d.x11 = False
             request.reset_mock()
             w.toggle_desktop()

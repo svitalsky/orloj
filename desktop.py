@@ -14,18 +14,18 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QColor, QRegion
 
 
-def skip_taskbar(wid):
-    """Ask the X11 window manager to omit this mapped window from task lists."""
+def set_wm_state(wid, state, enabled):
+    """Change one EWMH state on a mapped X11 window."""
     from Xlib import X, display
     from Xlib.protocol import event
 
     d = display.Display()
     try:
-        # EWMH: ADD, first state, no second state, normal application, unused.
+        # EWMH: REMOVE (0) or ADD (1), first state, no second state, normal application, unused.
         msg = event.ClientMessage(
             window=wid,
             client_type=d.intern_atom("_NET_WM_STATE"),
-            data=(32, [1, d.intern_atom("_NET_WM_STATE_SKIP_TASKBAR"), 0, 1, 0]),
+            data=(32, [int(enabled), d.intern_atom(state), 0, 1, 0]),
         )
         d.screen().root.send_event(
             msg, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask
@@ -61,6 +61,21 @@ def set_workspaces(wid, every):
         d.close()
 
 
+def on_all_workspaces(wid):
+    """Read the workspace assignment published by the X11 window manager."""
+    from Xlib import Xatom, display
+
+    d = display.Display()
+    try:
+        window = d.create_resource_object("window", wid)
+        prop = window.get_full_property(
+            d.intern_atom("_NET_WM_DESKTOP"), Xatom.CARDINAL
+        )
+        return bool(prop and len(prop.value) and prop.value[0] == 0xFFFFFFFF)
+    finally:
+        d.close()
+
+
 class Ornament(QWidget):
     def __init__(self, clock):
         super().__init__(
@@ -77,6 +92,12 @@ class Ornament(QWidget):
         self.every = cfg.value("desktop/every", False, type=bool)
         self.x11 = QGuiApplication.platformName() == "xcb"
         self.drag = None
+        self.workspace_check = QTimer(self)
+        self.workspace_check.setSingleShot(True)
+        self.workspace_check.timeout.connect(self.check_workspaces)
+        self.workspace_timer = QTimer(self)
+        self.workspace_timer.setSingleShot(True)
+        self.workspace_timer.timeout.connect(self.restore_workspaces)
         self.shape_timer = QTimer(self)
         self.shape_timer.setSingleShot(True)
         self.shape_timer.timeout.connect(self.input_shape)
@@ -121,8 +142,7 @@ class Ornament(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
-        # Changing Keep below can recreate the native window. Wait until Qt
-        # has mapped it before sending the request on a separate connection.
+        # Wait for Qt to map the window before using another X11 connection.
         if self.x11:
             QTimer.singleShot(0, self.hide_from_panel)
 
@@ -130,7 +150,7 @@ class Ornament(QWidget):
         if self.isVisible():
             try:
                 QGuiApplication.sync()
-                skip_taskbar(int(self.winId()))
+                set_wm_state(int(self.winId()), "_NET_WM_STATE_SKIP_TASKBAR", True)
             except Exception as exc:
                 print(f"Taskbar request failed: {exc}", file=sys.stderr)
 
@@ -155,7 +175,7 @@ class Ornament(QWidget):
         self.activateWindow()
         self.shape_timer.start(100)
         if self.every:
-            QTimer.singleShot(100, self.apply_workspaces)
+            self.workspace_timer.start(100)
 
     def save(self):
         cfg = self.clock.settings
@@ -308,29 +328,57 @@ class Ornament(QWidget):
         self.text = not self.text
         self.fit()
 
-    def apply_workspaces(self):
+    def apply_workspaces(self, verify=True):
         if self.x11 and self.isVisible():
             try:
                 set_workspaces(int(self.winId()), self.every)
+                if self.every and verify:
+                    self.workspace_check.start(250)
             except Exception as exc:
                 print(f"Workspace request failed: {exc}", file=sys.stderr)
                 self.every = False
 
+    def restore_workspaces(self):
+        if self.every:
+            self.apply_workspaces()
+
+    def check_workspaces(self):
+        if self.x11 and self.every and self.isVisible():
+            try:
+                if not on_all_workspaces(int(self.winId())):
+                    self.apply_workspaces(verify=False)
+            except Exception as exc:
+                print(f"Workspace check failed: {exc}", file=sys.stderr)
+
     def toggle_every(self):
+        self.workspace_timer.stop()
+        self.workspace_check.stop()
         self.every = not self.every
         self.apply_workspaces()
         self.save()
 
     def toggle_below(self):
-        self.below = not self.below
+        below = not self.below
+        if self.x11:
+            # Remapping via setWindowFlag loses the taskbar and workspace hints.
+            try:
+                set_wm_state(int(self.winId()), "_NET_WM_STATE_BELOW", below)
+                # Marco can reset the workspace assignment while restacking.
+                # Repeat the same delayed request used on entry to ornament mode.
+                if self.every:
+                    self.workspace_check.stop()
+                    self.workspace_timer.start(100)
+            except Exception as exc:
+                print(f"Keep below request failed: {exc}", file=sys.stderr)
+                return
+        else:
+            pos = self.pos()
+            self.setWindowFlag(Qt.WindowStaysOnBottomHint, below)
+            self.move(pos)
+            self.show()
+            self.shape_timer.start(100)
+        self.below = below
         self.save()
-        pos = self.pos()
-        self.setWindowFlag(Qt.WindowStaysOnBottomHint, self.below)
-        self.move(pos)
-        self.show()
-        self.shape_timer.start(100)
-        if self.every:
-            QTimer.singleShot(100, self.apply_workspaces)
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
