@@ -542,6 +542,8 @@ class Clock(QWidget):
         self.freeze(self.now() + timedelta(days=d))
 
     def pause(self):
+        if self.ornament is not None and self.speed is None:
+            return
         if self.speed == 0:
             self.rate.setCurrentIndex(self.previous or 2)
         else:

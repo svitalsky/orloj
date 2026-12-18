@@ -64,7 +64,7 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `P` | **Prague** restores the original location and CET. | Normal window, full screen |
 | `F` | Open **Feast…** to find a date by saint or feast. | Normal window, full screen, Date dialogue |
 | `←` / `→` | The left and right cursor keys step back and forward by 24 hours and pause the clock. | Normal window, full screen |
-| `Space` | Pause or resume from the displayed time. | All modes |
+| `Space` | Pause or resume from the displayed time. | All modes except desktop ornament during **Live** playback |
 | `N` | Return to **Live**. The **Now** button is disabled while already live. | All modes |
 | Left-drag either dial | Move the ornament. | Ornament |
 | Scroll up, `+` or `=` | Enlarge the ornament. | Ornament |

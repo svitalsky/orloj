@@ -631,6 +631,38 @@ class Model(unittest.TestCase):
         self.assertIsNone(w.speed)
         w.hide()
 
+    def test_space_in_live_ornament(self):
+        from PySide6.QtTest import QTest
+        from PySide6.QtCore import Qt
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        for full in (False, True):
+            if full:
+                w.full()
+            w.activateWindow()
+            app.processEvents()
+            QTest.keyClick(w, Qt.Key_Space)
+            self.assertEqual(w.speed, 0)
+            w.live()
+        w.toggle_desktop()
+        d = w.ornament
+        d.activateWindow()
+        app.processEvents()
+        QTest.keyClick(d, Qt.Key_Space)
+        self.assertIsNone(w.speed)
+        w.rate.setCurrentText("× 60")
+        QTest.keyClick(d, Qt.Key_Space)
+        self.assertEqual(w.speed, 0)
+        QTest.keyClick(d, Qt.Key_Space)
+        self.assertEqual(w.speed, 60)
+        QTest.keyClick(d, Qt.Key_N)
+        QTest.keyClick(d, Qt.Key_Space)
+        self.assertIsNone(w.speed)
+        w.toggle_desktop()
+        w.close()
+
     def test_desktop(self):
         from PySide6.QtTest import QTest
         from PySide6.QtCore import Qt, QPoint
