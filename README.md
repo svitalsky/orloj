@@ -370,8 +370,7 @@ floor in August.
 
 Only one Orloj instance runs per user. On Linux the lock file is
 `/run/user/$UID/orloj-instance.lock`. Orloj removes it on normal exit.
-Preferences remain in `~/.config/Orloj/Praha.conf` by default. If the
-clock is running, launching it again exits silently and leaves the
+If the clock is running, launching it again exits silently and leaves the
 existing clock and its display mode unchanged. This applies to both
 `bash run.sh` and direct launches of `orloj.py`, including launches
 with `--window` or `--desktop`.
@@ -380,7 +379,8 @@ Gothic numerals are the default on first launch. The clock remembers the active 
 geometry. It also saves the ornament’s text visibility and window preferences.
 Quitting in ornament mode restores the ornament on the next launch.
 Otherwise the clock opens in the normal window. Each launch starts in
-**Live** and **Sky**. Qt stores these preferences under `Orloj/Praha`.
+**Live** and **Sky**. On Linux, Qt saves preferences in
+`~/.config/Orloj/orloj.conf` by default.
 
 Use `--window` or `--desktop` to override the saved startup mode.
 
@@ -598,3 +598,10 @@ recorded more than 750 principal parts without dismantling the clock.
 They used a periscopic lens to photograph hard-to-reach places and
 combined the photographs with historical drawings and measurements
 taken on site. The 3D viewer downloads about 250 MB of data.
+
+## How to read the astrolabe
+
+The YouTube video [The Prague Astronomical Clock](https://www.youtube.com/watch?v=vgV3yzS5R8o)
+offers an excellent introduction to the Orloj, especially its astrolabe.
+It explains how the dial was designed, what its lines, curves and numerals
+mean, and how to read the positions of the Sun, the Moon and the zodiac ring.

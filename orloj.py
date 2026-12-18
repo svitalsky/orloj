@@ -286,13 +286,47 @@ RATES = {
 }
 
 
+def migrate_preferences(directory):
+    old = directory / "Praha.conf"
+    new = directory / "orloj.conf"
+    if not old.is_file():
+        return
+    if not new.exists():
+        # A same-directory rename preserves all bytes and file permissions.
+        old.rename(new)
+        return
+
+    # Keep newer choices when both files exist.
+    source = QSettings(str(old), QSettings.NativeFormat)
+    target = QSettings(str(new), QSettings.NativeFormat)
+    source.setFallbacksEnabled(False)
+    target.setFallbacksEnabled(False)
+    keys = source.allKeys()
+    target.sync()
+    if source.status() != QSettings.NoError or target.status() != QSettings.NoError:
+        raise OSError("Cannot read preferences for migration")
+    for key in keys:
+        if not target.contains(key):
+            target.setValue(key, source.value(key))
+    target.sync()
+    if target.status() != QSettings.NoError:
+        raise OSError(f"Cannot save preferences to {new}")
+    old.unlink()
+
+
 class Clock(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Pražský orloj")
         self.help_window = None
         self.ornament = None
-        self.settings = QSettings("Orloj", "Praha")
+        if sys.platform.startswith("linux"):
+            root = QStandardPaths.writableLocation(QStandardPaths.GenericConfigLocation)
+            try:
+                migrate_preferences(Path(root) / "Orloj")
+            except OSError as exc:
+                print(f"Orloj: preferences migration failed: {exc}", file=sys.stderr)
+        self.settings = QSettings("Orloj", "orloj")
         self.setStyleSheet("""
         QWidget {background:#101820;color:#efdbb6;font:14px 'DejaVu Sans'}
         QLabel#time {font:bold 19px 'DejaVu Serif';color:#ffdc95}

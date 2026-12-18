@@ -174,13 +174,36 @@ class Model(unittest.TestCase):
                 self.assertFalse(host.isVisible())
                 w.timer.stop()
 
+    def test_preference_migration(self):
+        from pathlib import Path
+        from orloj import migrate_preferences
+        from PySide6.QtCore import QSettings
+
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            old = directory / "Praha.conf"
+            new = directory / "orloj.conf"
+            data = b"[General]\nlayout=2\n[desktop]\nevery=true\n"
+            old.write_bytes(data)
+            migrate_preferences(directory)
+            self.assertFalse(old.exists())
+            self.assertEqual(new.read_bytes(), data)
+            old.write_bytes(b"[General]\nlayout=1\nview=2\n")
+            migrate_preferences(directory)
+            self.assertFalse(old.exists())
+            migrate_preferences(directory)
+            settings = QSettings(str(new), QSettings.NativeFormat)
+            self.assertEqual(settings.value("layout", type=int), 2)
+            self.assertEqual(settings.value("view", type=int), 2)
+            self.assertTrue(settings.value("desktop/every", type=bool))
+
     def test_controls(self):
         from PySide6.QtCore import QSettings, Qt
         from PySide6.QtTest import QTest
         from unittest.mock import patch
 
         app = QApplication.instance() or QApplication([])
-        settings = QSettings("Orloj", "Praha")
+        settings = QSettings("Orloj", "orloj")
         settings.setValue("layout", 0)
         w = Clock()
         w.show()
