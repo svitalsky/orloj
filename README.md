@@ -55,9 +55,10 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `O` | Enter the desktop ornament. Press again to return to the normal window. | All modes |
 | `T` | Show or hide the upper and lower text together. | Full screen, ornament |
 | `V` | Cycle through **Both dials**, **Astrolabe** and **Calendar**. | All modes |
-| `A` | Cycle through **Auto**, **Horizontal** and **Vertical**. | All modes |
+| `A` | Switch between **Horizontal** and **Vertical**. | All modes |
 | `G` | Switch the outer 24-hour ring between Arabic and Gothic numerals. | All modes |
 | `D` | Open **Date…** and select a date and time in CET. Confirming pauses the clock. | Normal window, full screen |
+| `F` | Open **Feast…** to find a date by saint or feast. | Normal window, full screen |
 | `←` / `→` | Step back or forward by 24 hours and pause. | Normal window, full screen |
 | `Space` | Pause or resume from the displayed time. | All modes |
 | `N` | Return to **Live**, the equivalent of clicking **Now**. | All modes |
@@ -67,11 +68,9 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | Right-click a dial | Open the ornament menu, including layout, text and workspace options. | Ornament |
 | `Ctrl+Q` | Quit the application, including Help. | All modes and Help |
 
-**Auto** stacks the dials when the available area is taller than it is
-wide. Otherwise it places them side by side. In the normal window and full
-screen, the dial area determines the layout. The ornament uses the shape
-of the monitor’s available desktop. **Vertical** always puts the astrolabe
-above the calendar.
+**Horizontal** places the astrolabe to the left of the calendar.
+**Vertical** places it above the calendar. Resizing keeps your chosen
+arrangement.
 
 ### Time and playback
 
@@ -83,6 +82,28 @@ Use `N` to catch up with the current time.
 For accelerated playback, **× 60** advances a minute per second,
 **× 3 600** an hour per second, **Day / s** a day per second and
 **Year / min** 365 days per minute.
+
+For a custom speed, choose one of the following options, type a whole
+number from 1 to 86,400 in the **N** field and press `Enter`.
+
+| Speed | With N = 5 |
+| --- | --- |
+| **Day per N seconds** | One simulated day takes five seconds. |
+| **N days per second** | Five simulated days pass each second. |
+
+Each option remembers its own value for the session. Press `Space` to
+pause and again to resume at the same speed.
+
+### Finding a saint or feast
+
+Press `F` or click **Feast…** to search the 365 Czech inscriptions on
+the calendar plate. Capitalisation and accents are optional. Try
+`vaclav` to see three entries, then select **S.Václava muč.** for
+28 September. Press `↓` to move from the search box into the list.
+
+The year defaults to the displayed year. Change it if needed, then
+double-click an entry or press **OK**. The clock pauses on that date
+at the same CET time of day. Press `Esc` to cancel.
 
 ## Reading the clock
 

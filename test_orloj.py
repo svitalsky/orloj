@@ -140,6 +140,86 @@ class Model(unittest.TestCase):
                 self.assertFalse(host.isVisible())
                 w.timer.stop()
 
+    def test_controls(self):
+        from PySide6.QtCore import QSettings, Qt
+        from PySide6.QtTest import QTest
+        from unittest.mock import patch
+
+        app = QApplication.instance() or QApplication([])
+        settings = QSettings("Orloj", "Praha")
+        settings.setValue("layout", 0)
+        w = Clock()
+        w.show()
+        app.processEvents()
+        self.assertEqual(w.arrangement.count(), 2)
+        self.assertTrue(w.face.horizontal)
+        w.cycle_layout()
+        self.assertFalse(w.face.horizontal)
+        self.assertEqual(settings.value("layout", type=int), 2)
+        w.cycle_layout()
+        self.assertTrue(w.face.horizontal)
+        start = datetime(2026, 1, 1, 12, tzinfo=CET)
+        with patch("orloj.time.monotonic", return_value=0) as clock:
+            w.freeze(start)
+            for name, n, seconds in [
+                ("Day per N seconds", 4, 21600),
+                ("N days per second", 3, 259200),
+            ]:
+                w.rate.setCurrentText(name)
+                w.factor.selectAll()
+                QTest.keyClicks(w.factor, str(n))
+                QTest.keyClick(w.factor, Qt.Key_Return)
+                before = w.now()
+                clock.return_value += 1
+                self.assertEqual(w.now() - before, timedelta(seconds=seconds))
+                QTest.keyClick(w.factor, Qt.Key_Space)
+                self.assertEqual(w.speed, 0)
+                w.pause()
+                self.assertEqual(w.rate.currentText(), name)
+                self.assertEqual(w.speed, seconds)
+            w.rate.setCurrentText("Day per N seconds")
+            self.assertEqual(w.factor.value(), 4)
+            self.assertEqual(w.speed, 21600)
+        w.timer.stop()
+        w.close()
+
+    def test_feast_dialog(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from orloj import FeastDialog, QDialogButtonBox
+        from saints import entry
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        w.freeze(datetime(2024, 2, 29, 10, 35, 42, tzinfo=CET))
+        d = FeastDialog(w, w.now())
+        self.assertEqual(d.results.count(), 365)
+        for i in range(365):
+            d.results.setCurrentRow(i)
+            self.assertTrue(
+                d.results.item(i).text().endswith(entry(d.selected_time().date()))
+            )
+        d.search.setText("zzzz")
+        self.assertFalse(d.buttons.button(QDialogButtonBox.Ok).isEnabled())
+
+        def select():
+            picker = app.activeModalWidget()
+            QTest.keyClicks(picker.search, "vaclav")
+            picker.year.setValue(2028)
+            QTest.keyClick(picker.search, Qt.Key_Down)
+            QTest.keyClick(picker.results, Qt.Key_End)
+            QTest.keyClick(picker.results, Qt.Key_Return)
+            if picker.isVisible():
+                picker.reject()
+
+        QTimer.singleShot(20, select)
+        w.choose_feast()
+        self.assertEqual(w.now(), datetime(2028, 9, 28, 10, 35, 42, tzinfo=CET))
+        self.assertEqual(w.speed, 0)
+        w.timer.stop()
+        w.close()
+
     def test_ui(self):
         app = QApplication.instance() or QApplication([])
         app.setOrganizationName("Test")
@@ -217,7 +297,7 @@ class Model(unittest.TestCase):
         self.assertFalse(w.bar.isVisible())
         self.assertFalse(d.labels[0].isVisible())
         w.view.setCurrentIndex(0)
-        w.arrangement.setCurrentIndex(1)
+        w.arrangement.setCurrentText("Horizontal")
         app.processEvents()
         image = d.grab().toImage()
         self.assertEqual(image.width(), image.height() * 2)

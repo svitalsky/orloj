@@ -220,8 +220,7 @@ class Ornament(QWidget):
         screen = QGuiApplication.screenAt(self.pos()) or c.screen()
         area = screen.availableGeometry()
         both = c.view.currentIndex() == 0
-        # Auto follows the available monitor orientation in desktop mode.
-        across = c.across(area.width(), area.height())
+        across = c.face.horizontal
         cols, rows = (2, 1) if both and across else (1, 2) if both else (1, 1)
         self.diameter = max(
             160, min(self.diameter, area.width() // cols, area.height() // rows)

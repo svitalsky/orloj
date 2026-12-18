@@ -2,10 +2,11 @@
 """Pražský orloj, a desktop model."""
 
 import sys
+import unicodedata
 from pathlib import Path
 import time
 from datetime import datetime, timedelta
-from PySide6.QtCore import Qt, QTimer, QSettings, QRectF, QUrl
+from PySide6.QtCore import Qt, QTimer, QSettings, QRectF, QUrl, QSignalBlocker, QEvent
 from PySide6.QtGui import (
     QPainter,
     QImage,
@@ -24,12 +25,15 @@ from PySide6.QtWidgets import (
     QPushButton,
     QComboBox,
     QDateTimeEdit,
+    QLineEdit,
+    QListWidget,
+    QSpinBox,
     QDialog,
     QDialogButtonBox,
 )
 from model import state, index, CET, PRAGUE
 import dials
-from saints import entry
+from saints import ENTRIES, entry
 from desktop import Ornament
 
 
@@ -45,7 +49,7 @@ def layer(n, draw, *args):
 
 
 class Face(QWidget):
-    orientation = 0
+    horizontal = True
     gothic = False
     mode = 0
 
@@ -64,7 +68,7 @@ class Face(QWidget):
         w, h = self.width(), self.height()
         with QPainter(self) as p:
             p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-            across = self.orientation == 1 or (not self.orientation and w >= h)
+            across = self.horizontal
             n = (
                 min(w / (2 if across else 1), h / (1 if across else 2))
                 if not self.mode
@@ -186,6 +190,74 @@ class HelpWindow(QWidget):
             block = block.next()
 
 
+def search_key(text):
+    return "".join(
+        c
+        for c in unicodedata.normalize("NFD", text.casefold())
+        if not unicodedata.combining(c)
+    )
+
+
+class FeastDialog(QDialog):
+    def __init__(self, parent, instant):
+        super().__init__(parent)
+        self.setWindowTitle("Saints and feasts · Mánes calendar")
+        self.resize(420, 470)
+        self.instant = instant
+        layout = QVBoxLayout(self)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search by saint or feast…")
+        self.search.setClearButtonEnabled(True)
+        layout.addWidget(self.search)
+        self.results = QListWidget()
+        layout.addWidget(self.results)
+        self.keys = [search_key(name) for name in ENTRIES]
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Year"))
+        self.year = QSpinBox()
+        self.year.setRange(1800, 2199)
+        self.year.setValue(instant.year)
+        row.addWidget(self.year)
+        row.addStretch()
+        row.addWidget(QLabel(f"Keep {instant:%H:%M:%S} CET"))
+        layout.addLayout(row)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        self.results.itemActivated.connect(self.accept)
+        self.search.textChanged.connect(self.filter_entries)
+        layout.addWidget(self.buttons)
+        down = QShortcut(QKeySequence("Down"), self.search)
+        down.setContext(Qt.WidgetShortcut)
+        down.activated.connect(self.results.setFocus)
+        self.filter_entries("")
+        self.results.setCurrentRow(index(instant.date()))
+        self.results.scrollToItem(self.results.currentItem())
+        self.search.setFocus()
+
+    def filter_entries(self, query):
+        words = search_key(query).split()
+        self.results.clear()
+        # A common year keeps all 365 plate positions aligned after February.
+        for i, key in enumerate(self.keys):
+            if all(word in key for word in words):
+                day = datetime(2001, 1, 1) + timedelta(days=i)
+                self.results.addItem(f"{day:%d. %m.}    {ENTRIES[i]}")
+                self.results.item(self.results.count() - 1).setData(Qt.UserRole, i)
+        self.results.setCurrentRow(0)
+        self.buttons.button(QDialogButtonBox.Ok).setEnabled(bool(self.results.count()))
+
+    def selected_time(self):
+        i = self.results.currentItem().data(Qt.UserRole)
+        day = datetime(2001, 1, 1) + timedelta(days=i)
+        return self.instant.replace(
+            year=self.year.value(), month=day.month, day=day.day
+        )
+
+
+FIXED_RATES = [None, 0, 1, 60, 3600, 86400, 525600]
+
+
 class Clock(QWidget):
     def __init__(self):
         super().__init__()
@@ -196,7 +268,7 @@ class Clock(QWidget):
         self.setStyleSheet("""
         QWidget {background:#101820;color:#efdbb6;font:14px 'DejaVu Sans'}
         QLabel#time {font:bold 19px 'DejaVu Serif';color:#ffdc95}
-        QPushButton,QComboBox,QDateTimeEdit {border:1px solid #536069;
+        QPushButton,QComboBox,QDateTimeEdit,QSpinBox,QLineEdit {border:1px solid #536069;
           background:#20303b;padding:6px;border-radius:4px}
         QPushButton:hover,QComboBox:hover {background:#384956}
         QPushButton:checked {background:#874632}
@@ -235,20 +307,45 @@ class Clock(QWidget):
 
         button("Now", self.live, "Return to live time (N)")
         button("Date…", self.choose, "Set a date in fixed CET (D)")
+        button("Feast…", self.choose_feast, "Find a saint or feast (F)")
         button("−1 d", lambda: self.step(-1), "Previous day (Left)")
         button("+1 d", lambda: self.step(1), "Next day (Right)")
         button("Help", self.show_help, "Open README (F1)")
         button("Desktop", self.toggle_desktop, "Desktop ornament (O)")
-        self.arrangement = combo(["Auto", "Horizontal", "Vertical"])
+        self.arrangement = combo(["Horizontal", "Vertical"])
         self.arrangement.setToolTip("Dial arrangement (A)")
-        self.arrangement.setCurrentIndex(self.settings.value("layout", 0, type=int))
+        # Keep saved layout values 1 and 2. Legacy Auto defaults to horizontal.
+        self.arrangement.setCurrentIndex(
+            int(self.settings.value("layout", 1, type=int) == 2)
+        )
         row.addStretch()
         row = QHBoxLayout()
         rows.addLayout(row)
         row.addStretch()
         self.rate = combo(
-            ["Live", "Paused", "× 1", "× 60", "× 3 600", "Day / s", "Year / min"]
+            [
+                "Live",
+                "Paused",
+                "× 1",
+                "× 60",
+                "× 3 600",
+                "Day / s",
+                "Year / min",
+                "Day per N seconds",
+                "N days per second",
+            ]
         )
+        self.factor = QSpinBox()
+        self.factor.setRange(1, 86400)
+        for i in range(len(FIXED_RATES), self.rate.count()):
+            self.rate.setItemData(i, 5)
+        self.factor.setPrefix("N = ")
+        self.factor.setKeyboardTracking(False)
+        self.factor.setToolTip("Enter N and press Enter to apply")
+        self.factor.installEventFilter(self)
+        self.factor.hide()
+        row.addWidget(self.factor)
+        self.factor.valueChanged.connect(self.change_factor)
         self.model = combo(["Sky", "Gears"])
         self.view = combo(["Both dials", "Astrolabe", "Calendar"])
         self.view.setCurrentIndex(self.settings.value("view", 0, type=int))
@@ -272,6 +369,7 @@ class Clock(QWidget):
             ("N", self.live),
             ("Space", self.pause),
             ("D", self.choose),
+            ("F", self.choose_feast),
             ("Right", lambda: self.step(1)),
             ("Left", lambda: self.step(-1)),
             ("F11", self.full),
@@ -314,7 +412,7 @@ class Clock(QWidget):
         window.activateWindow()
 
     def cycle_layout(self):
-        self.arrangement.setCurrentIndex((self.arrangement.currentIndex() + 1) % 3)
+        self.arrangement.setCurrentIndex(1 - self.arrangement.currentIndex())
 
     def cycle_view(self):
         self.view.setCurrentIndex((self.view.currentIndex() + 1) % 3)
@@ -322,15 +420,10 @@ class Clock(QWidget):
     def cycle_gothic(self):
         self.numerals.setCurrentIndex(1 - self.numerals.currentIndex())
 
-    def across(self, width, height):
-        return self.arrangement.currentIndex() == 1 or (
-            self.arrangement.currentIndex() == 0 and width >= height
-        )
-
     def layout_changed(self):
-        self.settings.setValue("layout", self.arrangement.currentIndex())
+        self.settings.setValue("layout", self.arrangement.currentIndex() + 1)
         self.settings.setValue("view", self.view.currentIndex())
-        self.face.orientation = self.arrangement.currentIndex()
+        self.face.horizontal = self.arrangement.currentIndex() == 0
         self.face.mode = self.view.currentIndex()
         if self.ornament:
             self.ornament.fit()
@@ -360,16 +453,45 @@ class Clock(QWidget):
     def now(self):
         if self.speed is None:
             return datetime.now(CET)
-        return self.anchor + timedelta(
-            seconds=(time.monotonic() - self.start) * self.speed
-        )
+        elapsed = (time.monotonic() - self.start) * self.speed
+        # A long delay at the fastest rate could exceed datetime.max.
+        limit = datetime(2200, 1, 1, tzinfo=CET)
+        if elapsed >= (limit - self.anchor).total_seconds():
+            return limit
+        return self.anchor + timedelta(seconds=elapsed)
+
+    def eventFilter(self, obj, event):
+        # The spin box editor consumes Space before the window shortcut.
+        if (
+            obj is self.factor
+            and event.type() == QEvent.KeyPress
+            and event.key() == Qt.Key_Space
+        ):
+            self.factor.interpretText()
+            self.pause()
+            return True
+        return super().eventFilter(obj, event)
+
+    def change_factor(self, n):
+        i = self.rate.currentIndex()
+        if i >= len(FIXED_RATES):
+            self.rate.setItemData(i, n)
+            self.change(i)
 
     def change(self, i):
-        if i == 1:
-            self.previous = [None, 0, 1, 60, 3600, 86400, 525600].index(self.speed)
+        if i != 1:
+            self.previous = i
         self.anchor = self.now()
         self.start = time.monotonic()
-        self.speed = [None, 0, 1, 60, 3600, 86400, 525600][i]
+        custom = i >= len(FIXED_RATES)
+        self.factor.setVisible(custom)
+        if custom:
+            n = self.rate.itemData(i)
+            with QSignalBlocker(self.factor):
+                self.factor.setValue(n)
+            self.speed = 86400 / n if i == len(FIXED_RATES) else 86400 * n
+        else:
+            self.speed = FIXED_RATES[i]
         self.timer.start(1000 if i < 3 else 50)
         self.refresh()
 
@@ -392,6 +514,12 @@ class Clock(QWidget):
     def live(self):
         self.rate.setCurrentIndex(0)
         self.refresh()
+
+    def choose_feast(self):
+        dialog = FeastDialog(self, self.now())
+        if dialog.exec() and dialog.results.currentRow() >= 0:
+            self.freeze(dialog.selected_time())
+        dialog.deleteLater()
 
     def choose(self):
         dialog = QDialog(self)
@@ -458,7 +586,7 @@ class Clock(QWidget):
         s = state(t, self.model.currentIndex() == 1)
         self.face.s = s
         self.face.gothic = bool(self.numerals.currentIndex())
-        self.face.orientation = self.arrangement.currentIndex()
+        self.face.horizontal = self.arrangement.currentIndex() == 0
         self.face.mode = self.view.currentIndex()
         self.face.update()
         self.head.setText(
