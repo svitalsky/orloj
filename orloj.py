@@ -130,14 +130,18 @@ class HelpWindow(QWidget):
             doc = self.reader.document()
             doc.setBaseUrl(QUrl.fromLocalFile(str(guide)))
             self.reader.setMarkdown(guide.read_text(encoding="utf-8"))
-            for name in ("astrolabe", "calendar", "normal-window", "desktop-ornament"):
-                url = doc.baseUrl().resolved(QUrl(f"screenshots/{name}.png"))
-                image = QImage(url.toLocalFile())
-                if not image.isNull():
-                    preview = image.scaled(
-                        540, 440, Qt.KeepAspectRatio, Qt.SmoothTransformation
-                    )
-                    doc.addResource(QTextDocument.ImageResource, url, preview)
+            for folder in ("screenshots", "photos"):
+                for path in (guide.parent / folder).glob("*.png"):
+                    image = QImage(str(path))
+                    if not image.isNull():
+                        preview = image.scaled(
+                            540, 540, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                        )
+                        doc.addResource(
+                            QTextDocument.ImageResource,
+                            QUrl.fromLocalFile(str(path)),
+                            preview,
+                        )
             self.format_guide()
         except (OSError, UnicodeError) as exc:
             self.reader.setPlainText(
@@ -157,21 +161,21 @@ class HelpWindow(QWidget):
         block = self.reader.document().begin()
         while block.isValid():
             cursor = QTextCursor(block)
-            if cursor.currentTable() is None:
-                fmt = block.blockFormat()
-                # Qt's Markdown reader drops links around inline images.
-                if block.text() == "\ufffc":
-                    cursor.movePosition(
-                        QTextCursor.NextCharacter, QTextCursor.KeepAnchor
-                    )
-                    image = cursor.charFormat().toImageFormat()
-                    image.setAnchor(True)
-                    image.setAnchorHref(image.name())
-                    image.setMaximumWidth(
-                        QTextLength(QTextLength.PercentageLength, 100)
-                    )
-                    cursor.setCharFormat(image)
-                    fmt.setAlignment(Qt.AlignCenter)
+            table = cursor.currentTable()
+            fmt = block.blockFormat()
+            # Qt's Markdown reader drops links around inline images.
+            if block.text() == "\ufffc":
+                cursor.movePosition(QTextCursor.NextCharacter, QTextCursor.KeepAnchor)
+                image = cursor.charFormat().toImageFormat()
+                image.setAnchor(True)
+                image.setAnchorHref(image.name())
+                if table is not None:
+                    image.setWidth(254)
+                image.setMaximumWidth(QTextLength(QTextLength.PercentageLength, 100))
+                cursor.setCharFormat(image)
+                fmt.setAlignment(Qt.AlignCenter)
+                cursor.setBlockFormat(fmt)
+            if table is None:
                 level = fmt.headingLevel()
                 fmt.setTopMargin(16 if level > 1 else 0)
                 fmt.setBottomMargin(9)

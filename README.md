@@ -210,6 +210,70 @@ The Gothic numerals remain visible with the text and controls hidden.
 
 [![Vertical ornament with no text](screenshots/desktop-ornament.png)](screenshots/desktop-ornament.png)
 
+## How the app differs from the clock in Prague
+
+The two dials on the Old Town Hall are stacked vertically. Above
+them, the Apostles appear at the windows on the hour. The app leaves out
+the architecture, figures and chimes. To reproduce the arrangement of
+the dials, choose **Both dials**, **Vertical** and **Gothic**.
+
+[![The Orloj after the restoration, with the Apostles’ windows above the two dials](photos/orloj-after-2018.png)](photos/orloj-after-2018.png)
+
+**Calendar.** Look closely at the rim of the lower dial. On the tower,
+the days, letters, saints’ names and syllables of the *cisioján* occupy
+a narrow band. The app replaces that band with month names and a numbered
+scale, and shows the day’s saint or feast in the footer. Its medallions
+come from a photograph of Mánes’s original plate. The tower displays a copy.
+
+[![The restored astrolabe with its Gothic hour ring, gilded globe and red twilight band](photos/astrolabe-after-2018.png)](photos/astrolabe-after-2018.png)
+
+**Astrolabe.** On the tower, the Roman numerals sit directly on the
+coloured sky. The app gives them a separate dark ring, draws the Latin
+inscriptions in light lettering and adds fine spokes around the central
+globe. The outer ring can show modern Arabic numerals in place of the
+Gothic forms in the photograph.
+
+**Sun and hand.** On the tower the Sun slides along the golden hand.
+Choose **Gears** to see that constraint. In **Sky**, the hand keeps CET
+while the Sun follows its calculated position. The small gap that opens
+and closes between them over the year reflects the difference between
+Prague’s apparent solar time and CET.
+
+## The 2016–18 restoration
+
+Prague [sought a contractor in 2016](https://www.euro.cz/clanky/staromestska-radnice-projde-rekonstrukci-praha-hleda-zhotovitele-1307467/).
+[Work on the tower](https://www.avers.cz/vez-staromestska-radnice.html)
+began in February 2017. The clock was dismantled early in 2018 and
+resumed operation on 28 September, St Wenceslas Day.
+
+| Before the restoration | After the restoration |
+| --- | --- |
+| [![Old Town Hall clock before 2018](photos/orloj-before-2018.png)](photos/orloj-before-2018.png) | [![Old Town Hall clock after 2018](photos/orloj-after-2018.png)](photos/orloj-after-2018.png) |
+
+**Above the dials**, compare the pale underside of the canopy with the
+blue sky painted beneath it after restoration. The Apostles’ windows
+also received new stained glass. Behind the façade, the restorers set
+the medieval frame back on timber beams and replaced the post-war
+winding equipment with three wooden rope drums containing electric drives.
+
+| Astrolabe before 2018 | Astrolabe after 2018 |
+| --- | --- |
+| [![Earlier astrolabe with a painted map and ochre twilight](photos/astrolabe-before-2018.png)](photos/astrolabe-before-2018.png) | [![Later astrolabe with a gold globe and red twilight](photos/astrolabe-after-2018.png)](photos/astrolabe-after-2018.png) |
+
+**At the centre of the astrolabe**, a gilded globe replaced the painted
+map. The later photograph also shows a change made after the unveiling.
+The [clock keeper’s log](https://orloj.eu/download/orlojni_kniha.pdf#page=40)
+dates completion of the red twilight band to 29 May 2019.
+
+[![Calendar plate before 2018, showing the painted medallions and densely lettered rim](photos/calendar-desk-before-2018.png)](photos/calendar-desk-before-2018.png)
+
+**Below the astrolabe**, Stanislav Jirčík’s 2018 copy of the Mánes
+calendar replaced the post-war copy by Bohumír Číla shown here.
+Compare the figures in the twelve large medallions with those in the
+[lower dial of the later photograph](photos/orloj-after-2018.png).
+The different positions of the months simply reflect the dates on which
+the photographs were taken.
+
 ## Artwork and sources
 
 Ltosnar photographed Josef Mánes’s calendar plate on 2 January 2019.
@@ -218,6 +282,9 @@ is included as `manes.jpg`. The app crops the photograph, adds a date
 scale and keeps the central disc upright. The photograph and adapted
 calendar artwork are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
+The five photographs in `photos/` are separate from `manes.jpg`. The
+original WebP files accompany the PNG copies used in this guide.
+
 Further reading in Czech on [orloj.eu](https://www.orloj.eu/)
 
 - [Astrolabe gearing](https://www.orloj.eu/cs/zuby_kol_astrolabu.htm)
@@ -225,3 +292,6 @@ Further reading in Czech on [orloj.eu](https://www.orloj.eu/)
 - [Mánes’s calendar](https://www.orloj.eu/cs/orloj_manes_kalendar.htm)
 - [Comparison of the 1866 and 1946 plates (PDF)](https://www.orloj.eu/download/Desky_1866_1946+tabulka.pdf)
 - [Calendar simulator](https://www.orloj.eu/cs/simulator_kalendaria.htm)
+- [Restoration of the dial and mechanism in 2018](https://www.orloj.eu/cs/2018.htm)
+- [The 2018 calendar copy](https://www.novinky.cz/clanek/domaci-praha-necha-nahradit-kalendarium-z-orloje-40431586)
+- [Bohumír Číla and the post-war calendar copy](https://orloj.eu/cs/cila.htm)
