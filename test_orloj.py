@@ -663,20 +663,41 @@ class Model(unittest.TestCase):
         w.toggle_desktop()
         w.close()
 
+    def test_linux_lock_path(self):
+        import sys
+        from orloj import instance_lock_path
+
+        if not sys.platform.startswith("linux"):
+            self.skipTest("Linux runtime directory")
+        self.assertEqual(
+            str(instance_lock_path()), f"/run/user/{os.getuid()}/orloj-instance.lock"
+        )
+
     def test_single_instance(self):
         import subprocess
         import sys
         import time
         from pathlib import Path
 
-        script = str(Path(__file__).with_name("orloj.py").resolve())
+        # Isolate the subprocesses from any clock running on the user's desktop.
+        script = """
+import sys
+from pathlib import Path
+import orloj
+orloj.instance_lock_path = lambda: Path.cwd() / "orloj-instance.lock"
+sys.exit(orloj.main())
+"""
         with tempfile.TemporaryDirectory() as folder:
-            env = dict(os.environ, XDG_CONFIG_HOME=folder)
-            lock = Path(folder) / "Orloj" / "instance.lock"
+            lock = Path(folder) / "orloj-instance.lock"
 
             def launch(mode):
+                env = dict(
+                    os.environ,
+                    XDG_CONFIG_HOME=str(Path(folder) / mode),
+                    PYTHONPATH=str(Path(__file__).resolve().parent),
+                )
                 return subprocess.Popen(
-                    [sys.executable, script, mode], env=env, cwd=folder
+                    [sys.executable, "-c", script, mode], env=env, cwd=folder
                 )
 
             running = []

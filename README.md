@@ -368,7 +368,9 @@ floor in August.
 
 ## Startup and desktop settings
 
-Only one Orloj instance runs per user configuration directory. If the
+Only one Orloj instance runs per user. On Linux the lock file is
+`/run/user/$UID/orloj-instance.lock`. Orloj removes it on normal exit.
+Preferences remain in `~/.config/Orloj/Praha.conf` by default. If the
 clock is running, launching it again exits silently and leaves the
 existing clock and its display mode unchanged. This applies to both
 `bash run.sh` and direct launches of `orloj.py`, including launches

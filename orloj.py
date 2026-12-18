@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Pražský orloj, a desktop model."""
 
+import os
 import sys
 import sqlite3
 import json
@@ -759,14 +760,18 @@ class Clock(QWidget):
         event.accept()
 
 
-def instance_lock():
-    """Share one lock across installations using the same user settings."""
-    root = QStandardPaths.writableLocation(QStandardPaths.GenericConfigLocation)
+def instance_lock_path():
+    if sys.platform.startswith("linux"):
+        return Path("/run/user") / str(os.getuid()) / "orloj-instance.lock"
+    root = QStandardPaths.writableLocation(QStandardPaths.RuntimeLocation)
     if not root:
-        raise OSError("No user configuration directory available")
-    directory = Path(root) / "Orloj"
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / "instance.lock"
+        raise OSError("No user runtime directory available")
+    return Path(root) / "orloj-instance.lock"
+
+
+def instance_lock():
+    """Share one runtime lock across installations for this user."""
+    path = instance_lock_path()
     lock = QLockFile(str(path))
     # Ornaments can run for weeks. Only a dead owner makes the lock stale.
     lock.setStaleLockTime(0)
