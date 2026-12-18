@@ -12,6 +12,7 @@ from functools import cached_property
 
 ROOT = Path(__file__).resolve().parent / "locations"
 DATABASE = ROOT / "locations.sqlite3"
+PROJECTIONS = ("Automatic", "Northern (Prague)", "Southern")
 MODES = ("Standard time", "Civil time (DST)", "Local mean solar time")
 
 
@@ -28,6 +29,7 @@ class Place:
     zone: str
     minutes: int
     mode: int = 0
+    projection: int = 0
 
     def __post_init__(self):
         if (
@@ -37,6 +39,8 @@ class Place:
             or not isinstance(self.elevation, int)
             or not isinstance(self.minutes, int)
             or self.minutes % 15 != 0
+            or not isinstance(self.projection, int)
+            or self.projection not in range(len(PROJECTIONS))
             or not isinstance(self.mode, int)
             or not -90 <= self.lat <= 90
             or not -180 <= self.lon <= 180
@@ -48,6 +52,15 @@ class Place:
                 "Check the name, coordinates, elevation and time settings."
             )
         ZoneInfo(self.zone)
+
+    @property
+    def southern(self):
+        return self.lat < 0 if self.projection == 0 else self.projection == 2
+
+    @property
+    def dial_latitude(self):
+        # Reflect latitude together with declination to preserve solar altitude.
+        return -self.lat if self.southern else self.lat
 
     @cached_property
     def clock(self):
@@ -133,12 +146,17 @@ class Store:
             """)
             with self.db:
                 self.db.execute("BEGIN IMMEDIATE")
+                version = self.db.execute("PRAGMA user_version").fetchone()[0]
+                if version < 2:
+                    self.db.execute(
+                        "ALTER TABLE locations ADD COLUMN projection INTEGER NOT NULL DEFAULT 0 CHECK(projection BETWEEN 0 AND 2)"
+                    )
                 # Negative IDs are reserved for bundled cities. Keep favorites and memberships.
-                if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
+                if version == 0:
                     for p, r in CITIES:
                         self.db.execute(
-                            """INSERT INTO locations(id,name,lat,lon,elevation,zone,minutes,mode,country,region,code,aliases,categories)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                            """INSERT INTO locations(id,name,lat,lon,elevation,zone,minutes,mode,projection,country,region,code,aliases,categories)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                             (
                                 -r["id"],
                                 *asdict(p).values(),
@@ -156,7 +174,8 @@ class Store:
                             raise ValueError("Invalid custom.json")
                         for item in items:
                             self._insert(Place(**item))
-                    self.db.execute("PRAGMA user_version=1")
+                if version < 2:
+                    self.db.execute("PRAGMA user_version=2")
         except Exception:
             self.db.close()
             raise
@@ -184,6 +203,7 @@ class Store:
                         "zone",
                         "minutes",
                         "mode",
+                        "projection",
                     )
                 )
             ), dict(row)
@@ -195,7 +215,7 @@ class Store:
 
     def _insert(self, p):
         return self.db.execute(
-            "INSERT INTO locations(name,lat,lon,elevation,zone,minutes,mode,custom_key) VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO locations(name,lat,lon,elevation,zone,minutes,mode,projection,custom_key) VALUES(?,?,?,?,?,?,?,?,?)",
             (*asdict(p).values(), key(p.name)),
         ).lastrowid
 
@@ -204,7 +224,7 @@ class Store:
             if ident is None:
                 return self._insert(p)
             cur = self.db.execute(
-                "UPDATE locations SET name=?,lat=?,lon=?,elevation=?,zone=?,minutes=?,mode=?,custom_key=? WHERE id=? AND custom_key IS NOT NULL",
+                "UPDATE locations SET name=?,lat=?,lon=?,elevation=?,zone=?,minutes=?,mode=?,projection=?,custom_key=? WHERE id=? AND custom_key IS NOT NULL",
                 (*asdict(p).values(), key(p.name), ident),
             )
             if not cur.rowcount:

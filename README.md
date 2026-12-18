@@ -22,7 +22,8 @@ requires internet access. The launcher creates a virtual environment in
 `.venv`, installs PySide6 Essentials, PyEphem and, on Linux, python-xlib,
 and starts the clock. Subsequent launches work offline.
 
-For a quick tour, select **Day / s** to watch the Sun cross the dial,
+For a quick tour, select **Day per N seconds** with **N = 1** to watch
+the Sun complete a daily circuit in one second,
 then **Year / min** to see how its distance from the centre changes with
 the seasons. Press **N** to return to the present.
 
@@ -57,10 +58,11 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `V` | Cycle through **Both dials**, **Astrolabe** and **Calendar**. | All modes |
 | `A` | Switch between **Horizontal** and **Vertical**. | All modes |
 | `G` | Switch the outer 24-hour ring between Arabic and Gothic numerals. | All modes |
+| `Ctrl+G` | Set the start date for **Gears**. | Normal window, full screen |
 | `D` | Open **Date…** and select a date and time on the dial. Confirming pauses the clock. | Normal window, full screen |
 | `L` | Choose **Location…** to change the observer or the time on the dial. | All modes |
 | `P` | **Prague** restores the original location and CET. | Normal window, full screen |
-| `F` | Open **Feast…** to find a date by saint or feast. | Normal window, full screen |
+| `F` | Open **Feast…** to find a date by saint or feast. | Normal window, full screen, Date dialogue |
 | `←` / `→` | The left and right cursor keys step back and forward by 24 hours and pause the clock. | Normal window, full screen |
 | `Space` | Pause or resume from the displayed time. | All modes |
 | `N` | Return to **Live**. The **Now** button is disabled while already live. | All modes |
@@ -82,8 +84,8 @@ a live clock and resume with `Space`, it continues from the paused instant.
 Use `N` to catch up with the current time.
 
 For accelerated playback, **× 60** advances a minute per second,
-**× 3 600** an hour per second, **Day / s** a day per second and
-**Year / min** 365 days per minute.
+**× 3 600** an hour per second and **Year / min** 365 days per minute.
+For one day per second, use either custom speed with **N = 1**.
 
 For a custom speed, choose one of the following options, type a whole
 number from 1 to 86,400 in the **N** field and press `Enter`.
@@ -105,7 +107,7 @@ the calendar plate. Capitalisation and accents are optional. Try
 
 The year defaults to the displayed year. Change it if needed, then
 double-click an entry or press **OK**. With `F`, the clock pauses on
-that date at the same dial time. From **Date…**, the selected date
+that date at the same dial time. Inside **Date…**, press `F` or click **Feast…**. The selected date
 appears in the editor and the time stays as entered. Press **OK** there
 to apply the change or `Esc` to discard it.
 
@@ -119,7 +121,7 @@ button immediately restores the Prague coordinates and CET. It is
 disabled at the Prague coordinates. Inside the dialogue, use **Return
 to Prague** and then **OK** to restore the defaults.
 
-[![Location settings for Wellington](screenshots/location.png)](screenshots/location.png)
+[![Location settings for Buenos Aires](screenshots/location.png)](screenshots/location.png)
 
 The 288 presets include the 18 Czech cities above 50,000 inhabitants
 plus Karlovy Vary, the European capitals, national capitals worldwide
@@ -166,7 +168,9 @@ that file into `locations/` before opening the dialogue for the first time.
 
 For future moves, close the app and copy `locations/locations.sqlite3`.
 This file holds your locations, favorites and categories. The release
-archive contains only the starter catalogue.
+archive contains only the starter catalogue. The local
+`locations/.gitignore` excludes the personal database and its SQLite
+journal files from Git.
 
 ### Choosing the time on the dial
 
@@ -183,13 +187,35 @@ mode a 24-hour step can change the displayed hour across a DST boundary.
 A skipped hour entered in **Date…** rolls forward through the gap.
 For a repeated hour the date selector uses the first occurrence.
 
-### What changes with latitude
+### Choosing the projection
 
-Pause in **Sky** near the June solstice and switch between Prague and
-Wellington. The zodiac keeps its Prague orientation, so the Sun is
-farthest from the centre in June in both cities. The horizon changes
-shape. The Sun now takes the shorter winter route through Wellington’s
-blue daylight region. At the equator the horizon is a straight line.
+Press `L` and choose **Projection**. The clock remembers the active
+choice, and each saved location can have its own setting.
+
+| Projection | Outer tropic | Inner tropic |
+| --- | --- | --- |
+| Automatic | Cancer at or north of the equator, Capricorn south of it | The opposite tropic |
+| Northern (Prague) | Cancer (June solstice) | Capricorn (December solstice) |
+| Southern | Capricorn (December solstice) | Cancer (June solstice) |
+
+In **Sky**, select Buenos Aires and leave **Automatic** on. Compare the
+two solstices at 12:52 local standard time, close to solar noon. In June
+the Sun follows the short winter arc near the inner circle. In December
+it reaches the outer circle and spends more of the day above the horizon.
+
+[![Buenos Aires at the June and December solstices](screenshots/buenos-aires.png)](screenshots/buenos-aires.png)
+
+Switch to **Northern (Prague)** at the same instant to see Buenos Aires
+with the original geometry. The projection reverses the offset of the
+zodiac and changes the radial positions of the Sun and Moon. The horizon,
+twilight and unequal hours change with them. Noon stays at the top and
+the hands move clockwise. Sunrise and sunset times stay the same.
+
+Both projections preserve the 23.44° tilt of the ecliptic. In **Automatic**
+the projection switches as you cross the equator. The tropics stay
+separate even at the equator, where the horizon is a straight line.
+Distance from the pivot represents solar declination. To judge daylight,
+follow the Sun against the coloured background.
 
 Try Tromsø in June and December. The clock reports polar day or polar
 night when the Sun stays above or below the horizon. A dash marks an
@@ -273,13 +299,20 @@ daylight saving time.
 **Gears** keeps the Sun on the hand. It models the 366-, 365- and
 379-tooth wheels for the Sun, zodiac and Moon, with a separate 29.5-day
 lunar phase cycle. The zodiac and Moon start from calculated positions at
-local dial midnight on 1 January 2025. The mechanism then runs without manual
+midnight on the chosen start date, in dial time. The mechanism then runs without manual
 corrections, so its indications can drift away from those in Sky mode.
 Both models use the same sunset and calendar calculations.
 
-To compare them, pause the clock and switch between **Sky** and **Gears**
-in the normal window. Try 15 February 2028 at 08:00 CET, when the Moon
-appears on almost opposite sides of the dial in the two models.
+Select **Gears** and click **Start date…** beside the model selector,
+or press `Ctrl+G` in either model. Choose a date from 1800 to 2199.
+**Dial date** copies the currently displayed date. **Default** restores
+1 January 2025. Press **OK** to save the setting across sessions.
+The clock keeps its displayed instant and playback speed. Earlier
+dates are calculated by running the same gear ratios backwards.
+
+To compare the models, use Prague and the default start date. Pause
+at 15 February 2028 at 08:00 CET and switch between **Sky** and **Gears**.
+The Moon appears on almost opposite sides of the dial in the two models.
 
 ### Calendar and feast days
 

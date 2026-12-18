@@ -22,7 +22,17 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QDialogButtonBox,
 )
-from places import Store, HOME, DATABASE, MODES, Place, GROUPS, key, offset_label
+from places import (
+    Store,
+    HOME,
+    DATABASE,
+    MODES,
+    PROJECTIONS,
+    Place,
+    GROUPS,
+    key,
+    offset_label,
+)
 
 
 def coordinate(text, latitude):
@@ -154,7 +164,7 @@ class LocationDialog(QDialog):
         self.ident = None
         self.original = current
         self.setWindowTitle("Location · Pražský orloj")
-        self.resize(800, 475)
+        self.resize(800, 530)
         self.setStyleSheet(getattr(parent, "clock", parent).styleSheet())
         self.setCursor(Qt.ArrowCursor)
         self.setMinimumWidth(660)
@@ -202,6 +212,11 @@ class LocationDialog(QDialog):
             self.offset.addItem(offset_label(m), m)
         self.mode = QComboBox()
         self.mode.addItems(MODES)
+        self.projection = QComboBox()
+        self.projection.addItems(PROJECTIONS)
+        self.projection.setToolTip(
+            "Automatic uses Southern south of the equator and Northern elsewhere."
+        )
         for label, w in [
             ("Name", self.name),
             ("Latitude", self.lat),
@@ -210,6 +225,7 @@ class LocationDialog(QDialog):
             ("Time zone", self.zone),
             ("Standard offset", self.offset),
             ("Dial time", self.mode),
+            ("Projection", self.projection),
         ]:
             form.addRow(label, w)
         hint = QLabel(
@@ -378,6 +394,7 @@ class LocationDialog(QDialog):
         self.zone.setCurrentText(p.zone)
         self.offset.setCurrentIndex(self.offset.findData(p.minutes))
         self.mode.setCurrentIndex(p.mode)
+        self.projection.setCurrentIndex(p.projection)
 
     def read(self):
         try:
@@ -389,6 +406,7 @@ class LocationDialog(QDialog):
                 self.zone.currentText().strip(),
                 self.offset.currentData(),
                 self.mode.currentIndex(),
+                self.projection.currentIndex(),
             )
         except (ValueError, KeyError, TypeError) as exc:
             self.status.setText(str(exc))

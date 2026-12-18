@@ -22,6 +22,40 @@ class Model(unittest.TestCase):
         self.assertEqual(entry(date(2026, 12, 17)), "Moudrosti boží")
         self.assertEqual(entry(date(2026, 12, 29)), "Tobiáše bisk.")
 
+    def test_projection(self):
+        from places import HOME, CITIES
+        from dataclasses import replace
+        from dials import zodiac_point
+        from math import hypot
+        from model import EQ, RADIUS, OFFSET, ra
+
+        ba = next(p for p, r in CITIES if p.name == "Buenos Aires")
+        north = replace(ba, projection=1)
+        self.assertTrue(ba.southern)
+        self.assertFalse(replace(ba, lat=0).southern)
+        self.assertTrue(replace(HOME, projection=2).southern)
+        self.assertEqual(ba.dial_latitude, replace(ba, lat=-ba.lat).dial_latitude)
+        for month, expected in [(6, INNER), (12, OUTER)]:
+            instant = datetime(2026, month, 21, 12, tzinfo=ba.clock)
+            for gears in (False, True):
+                s = state(instant, gears, ba)
+                n = state(instant, gears, north)
+                self.assertEqual(replace(s, offset=OFFSET), n)
+                self.assertEqual(s.offset, -OFFSET)
+                for angle in (s.sun, s.moon):
+                    r = distance(angle - s.zodiac, s.offset)
+                    self.assertAlmostEqual(
+                        r * distance(angle - n.zodiac, n.offset), EQ**2
+                    )
+                if not gears:
+                    self.assertAlmostEqual(
+                        distance(s.sun - s.zodiac, s.offset), expected, delta=0.1
+                    )
+        for lon in range(0, 360, 5):
+            v = zodiac_point(lon, RADIUS, -OFFSET)
+            self.assertAlmostEqual(hypot(v.x() - OFFSET, v.y()), RADIUS)
+            self.assertAlmostEqual(hypot(v.x(), v.y()), distance(-ra(lon), -OFFSET))
+
     def test_zodiac_geometry(self):
         from math import hypot
         from dials import zodiac_point
@@ -183,6 +217,47 @@ class Model(unittest.TestCase):
         w.timer.stop()
         w.close()
 
+    def test_gear_setup(self):
+        from PySide6.QtWidgets import QDateEdit
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from places import HOME
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.set_place(HOME)
+        w.show()
+        w.activateWindow()
+        app.processEvents()
+        rates = [w.rate.itemText(i) for i in range(w.rate.count())]
+        self.assertNotIn("Day / s", rates)
+        self.assertEqual(rates[-1], "Year / min")
+        w.rate.setCurrentIndex(len(rates) - 1)
+        self.assertEqual(w.speed, 525600)
+        self.assertTrue(w.factor.isHidden())
+        instant = datetime(2032, 2, 29, tzinfo=CET)
+        w.freeze(instant)
+        sky = w.face.s
+        w.model.setCurrentText("Gears")
+        self.assertTrue(w.gear_button.isVisible())
+
+        def set_start():
+            d = app.activeModalWidget()
+            d.findChild(QDateEdit).setDate(instant.date())
+            d.accept()
+
+        QTimer.singleShot(20, set_start)
+        QTest.keyClick(w, Qt.Key_G, Qt.ControlModifier)
+        self.assertEqual(w.gear_date, instant.date())
+        self.assertEqual(w.now(), instant)
+        for field in ("zodiac", "moon", "phase"):
+            self.assertAlmostEqual(getattr(w.face.s, field), getattr(sky, field))
+        w.close()
+        restored = Clock()
+        self.assertEqual(restored.gear_date, instant.date())
+        restored.settings.remove("gearDate")
+        restored.close()
+
     def test_feast_dialog(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
@@ -278,12 +353,16 @@ class Model(unittest.TestCase):
             self.assertEqual(d.read().zone, "Pacific/Auckland")
             d.name.setText("Zkušební místo")
             d.mode.setCurrentIndex(1)
+            d.projection.setCurrentIndex(1)
             d.write("new")
             self.assertEqual([p for p, r in d.store.rows("custom")], [d.read()])
             self.assertEqual(d.search.text(), "wellington")
             self.assertEqual(d.category.currentIndex(), 0)
+            self.assertEqual(next(d.store.rows("custom"))[0].projection, 1)
+            d.projection.setCurrentIndex(2)
             d.lat.setText("0")
             d.write("update")
+            self.assertEqual(next(d.store.rows("custom"))[0].projection, 2)
             self.assertEqual([p for p, r in d.store.rows("custom")][0].lat, 0)
             with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
                 d.write("delete")
@@ -426,7 +505,11 @@ class Model(unittest.TestCase):
             field.setTime(QTime(14, 32, 1))
             feast = next(b for b in d.findChildren(QPushButton) if b.text() == "Feast…")
             QTimer.singleShot(10, pick)
-            feast.click()
+            if observed:
+                field.setFocus()
+                QTest.keyClick(field, Qt.Key_F)
+            else:
+                feast.click()
             observed.append(field.dateTime().toPython())
             if len(observed) == 1:
                 d.reject()

@@ -202,18 +202,18 @@ def backdrop(p, lat=LAT):
     p.restore()
 
 
-def zodiac_point(longitude, radius):
+def zodiac_point(longitude, radius, offset=OFFSET):
     """Intersect a ray from the dial pivot with a rim of the offset zodiac."""
     a = -ra(longitude)
-    projection = -OFFSET * sin(radians(a))
-    along = projection + sqrt(radius**2 - OFFSET**2 + projection**2)
+    projection = -offset * sin(radians(a))
+    along = projection + sqrt(radius**2 - offset**2 + projection**2)
     return pt(a, along)
 
 
-def zodiac(p):
+def zodiac(p, offset=OFFSET):
     # Equinox is at 12 o'clock in this local frame.
     p.save()
-    p.translate(-OFFSET, 0)
+    p.translate(-offset, 0)
     circle(p, RADIUS - 26, None, "#302219", 61)
     circle(p, RADIUS - 26, None, "#162334", 55)
     for r in (RADIUS + 3, RADIUS - 5, RADIUS - 52):
@@ -222,20 +222,26 @@ def zodiac(p):
 
     # Each axis spans the entire eccentric ring through the clock pivot.
     for lon in (0, 90):
-        start = zodiac_point(lon, RADIUS + 3)
-        end = zodiac_point(lon + 180, RADIUS + 3)
+        start = zodiac_point(lon, RADIUS + 3, offset)
+        end = zodiac_point(lon + 180, RADIUS + 3, offset)
         line(p, start, end, "#392818", 6)
         line(p, start, end, G, 4)
     for lon in range(0, 360, 5):
         if lon % 90 == 0:
             continue
         inner = RADIUS - (52 if lon % 30 == 0 else 5)
-        line(p, zodiac_point(lon, inner), zodiac_point(lon, RADIUS + 3), G, 2)
+        line(
+            p,
+            zodiac_point(lon, inner, offset),
+            zodiac_point(lon, RADIUS + 3, offset),
+            G,
+            2,
+        )
     for i, s in enumerate("♈♉♊♋♌♍♎♏♐♑♒♓"):
         p.save()
-        v = zodiac_point(i * 30 + 15, RADIUS - 29)
+        v = zodiac_point(i * 30 + 15, RADIUS - 29, offset)
         p.translate(v)
-        p.rotate(degrees(atan2(v.x() + OFFSET, -v.y())))
+        p.rotate(degrees(atan2(v.x() + offset, -v.y())))
         f = QFont("DejaVu Sans")
         f.setPixelSize(36)
         shape = QPainterPath()
@@ -336,7 +342,7 @@ def arms(p, s, gothic=False):
     p.restore()
     p.save()
     p.rotate(s.zodiac)
-    zodiac(p)
+    zodiac(p, s.offset)
     p.restore()
     p.save()
     p.rotate(s.hand)
@@ -366,7 +372,7 @@ def arms(p, s, gothic=False):
         line(p, QPointF(5, -y), QPointF(14, -y), B, 2)
     p.restore()
     p.save()
-    p.translate(pt(s.sun, distance(s.sun - s.zodiac)))
+    p.translate(pt(s.sun, distance(s.sun - s.zodiac, s.offset)))
     for i in range(16):
         a = i * 22.5
         poly(
@@ -378,7 +384,7 @@ def arms(p, s, gothic=False):
         )
     circle(p, 31, radial(31, L, "#ffcb49", "#c17b19"), L, 2)
     p.restore()
-    v = pt(s.moon, distance(s.moon - s.zodiac))
+    v = pt(s.moon, distance(s.moon - s.zodiac, s.offset))
     line(p, QPointF(), v, D, 9)
     line(p, QPointF(), v, G, 4)
     p.save()

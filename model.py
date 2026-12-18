@@ -130,9 +130,9 @@ def ra(longitude):
     return degrees(atan2(sin(a) * cos(TILT), cos(a)))
 
 
-def distance(angle):
+def distance(angle, offset=OFFSET):
     # Intersection of a radial arm with the eccentric ecliptic.
-    b = -OFFSET * sin(radians(angle))
+    b = -offset * sin(radians(angle))
     return b + sqrt(EQ**2 + b**2)
 
 
@@ -146,6 +146,7 @@ class State:
     phase: float
     rise: datetime | None
     setting: datetime | None
+    offset: float = OFFSET
 
 
 def sky(t, place=HOME):
@@ -161,21 +162,23 @@ def sky(t, place=HOME):
     return star, star - ra(s), star - ra(m), (m - s) % 360
 
 
+DEFAULT_GEAR_DATE = date(2025, 1, 1)
+
+
 @lru_cache(32)
-def reference(place=HOME):
-    return sky(datetime(2025, 1, 1, tzinfo=place.clock), place)
+def reference(place, gear_date):
+    start = datetime.combine(gear_date, datetime.min.time(), tzinfo=place.clock)
+    return start.astimezone(timezone.utc), sky(start, place)
 
 
-def state(t, gears=False, place=HOME):
+def state(t, gears=False, place=HOME, gear_date=DEFAULT_GEAR_DATE):
     if t.utcoffset() is None:
         raise ValueError("An aware datetime is required")
     t = place.wall(t)
     hand = (hour(t) - 12) * 15
     if gears:
-        d = (
-            t.astimezone(timezone.utc) - datetime(2025, 1, 1, tzinfo=place.clock)
-        ).total_seconds() / 86400
-        z, s, m, p = reference(place)
+        start, (z, _, m, p) = reference(place, gear_date)
+        d = (t.astimezone(timezone.utc) - start).total_seconds() / 86400
         star = z + 360 * d * 366 / 365
         sun = hand
         moon = m + 360 * d * 366 / 379
@@ -189,5 +192,6 @@ def state(t, gears=False, place=HOME):
         sun % 360,
         moon % 360,
         phase % 360,
-        *daylight(t.date(), place)
+        *daylight(t.date(), place),
+        -OFFSET if place.southern else OFFSET,
     )

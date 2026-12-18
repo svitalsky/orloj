@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 import unicodedata
 from pathlib import Path
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from PySide6.QtCore import Qt, QTimer, QSettings, QRectF, QUrl, QSignalBlocker, QEvent
 from PySide6.QtGui import (
     QPainter,
@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QComboBox,
+    QDateEdit,
     QDateTimeEdit,
     QLineEdit,
     QListWidget,
@@ -36,7 +37,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QMessageBox,
 )
-from model import state, index, CET, polar_status
+from model import DEFAULT_GEAR_DATE, state, index, CET, polar_status
 from places import HOME, Place
 from location_dialog import LocationDialog
 import dials
@@ -66,10 +67,10 @@ class Face(QWidget):
         self.img = dials.photo()
         if self.img.isNull():
             raise RuntimeError("Cannot load manes.jpg beside orloj.py")
-        self.base = layer(2000, dials.backdrop, radians(place.lat))
+        self.base = layer(2000, dials.backdrop, radians(place.dial_latitude))
         self.plate = layer(2400, dials.calendar, self.img)
         self.cache = {}
-        self.s = state(datetime.now(CET))
+        self.s = state(datetime.now(CET), place=place)
 
     def paintEvent(self, event):
         w, h = self.width(), self.height()
@@ -262,7 +263,16 @@ class FeastDialog(QDialog):
         )
 
 
-FIXED_RATES = [None, 0, 1, 60, 3600, 86400, 525600]
+RATES = {
+    "Live": None,
+    "Paused": 0,
+    "× 1": 1,
+    "× 60": 60,
+    "× 3 600": 3600,
+    "Day per N seconds": lambda n: 86400 / n,
+    "N days per second": lambda n: 86400 * n,
+    "Year / min": 365 * 86400 / 60,
+}
 
 
 class Clock(QWidget):
@@ -329,23 +339,12 @@ class Clock(QWidget):
         self.home_button.setEnabled(
             (self.place.lat, self.place.lon) != (HOME.lat, HOME.lon)
         )
-        self.rate = combo(
-            [
-                "Live",
-                "Paused",
-                "× 1",
-                "× 60",
-                "× 3 600",
-                "Day / s",
-                "Year / min",
-                "Day per N seconds",
-                "N days per second",
-            ]
-        )
+        self.rate = combo(list(RATES))
         self.factor = QSpinBox()
         self.factor.setRange(1, 86400)
-        for i in range(len(FIXED_RATES), self.rate.count()):
-            self.rate.setItemData(i, 5)
+        for i, rate in enumerate(RATES.values()):
+            if callable(rate):
+                self.rate.setItemData(i, 5)
         self.factor.setPrefix("N = ")
         self.factor.setKeyboardTracking(False)
         self.factor.setToolTip("Enter N and press Enter to apply")
@@ -354,6 +353,21 @@ class Clock(QWidget):
         row.addWidget(self.factor)
         self.factor.valueChanged.connect(self.change_factor)
         self.model = combo(["Sky", "Gears"])
+        try:
+            self.gear_date = date.fromisoformat(
+                self.settings.value("gearDate", DEFAULT_GEAR_DATE.isoformat())
+            )
+            if not 1800 <= self.gear_date.year <= 2199:
+                self.gear_date = DEFAULT_GEAR_DATE
+        except (ValueError, TypeError):
+            self.gear_date = DEFAULT_GEAR_DATE
+        self.gear_button = button(
+            "Start date…", self.choose_gear_date, "Set the Gears start date (Ctrl+G)"
+        )
+        self.gear_button.hide()
+        self.model.currentIndexChanged.connect(
+            lambda i: self.gear_button.setVisible(i == 1)
+        )
         row.addStretch()
         row = QHBoxLayout()
         rows.addLayout(row)
@@ -396,6 +410,7 @@ class Clock(QWidget):
             ("F11", self.full),
             ("T", self.toggle_text),
             ("G", self.cycle_gothic),
+            ("Ctrl+G", self.choose_gear_date),
             ("O", self.toggle_desktop),
             ("A", self.cycle_layout),
             ("Escape", self.normal),
@@ -495,7 +510,7 @@ class Clock(QWidget):
 
     def change_factor(self, n):
         i = self.rate.currentIndex()
-        if i >= len(FIXED_RATES):
+        if callable(RATES[self.rate.itemText(i)]):
             self.rate.setItemData(i, n)
             self.change(i)
 
@@ -505,15 +520,16 @@ class Clock(QWidget):
             self.previous = i
         self.anchor = self.now()
         self.start = time.monotonic()
-        custom = i >= len(FIXED_RATES)
+        rate = RATES[self.rate.itemText(i)]
+        custom = callable(rate)
         self.factor.setVisible(custom)
         if custom:
             n = self.rate.itemData(i)
             with QSignalBlocker(self.factor):
                 self.factor.setValue(n)
-            self.speed = 86400 / n if i == len(FIXED_RATES) else 86400 * n
+            self.speed = rate(n)
         else:
-            self.speed = FIXED_RATES[i]
+            self.speed = rate
         self.timer.start(1000 if i < 3 else 50)
         self.refresh()
 
@@ -552,8 +568,8 @@ class Clock(QWidget):
         dialog.deleteLater()
 
     def set_place(self, place):
-        if self.place.lat != place.lat:
-            self.face.base = layer(2000, dials.backdrop, radians(place.lat))
+        if self.place.dial_latitude != place.dial_latitude:
+            self.face.base = layer(2000, dials.backdrop, radians(place.dial_latitude))
             self.face.cache.clear()
         self.place = place
         self.home_button.setEnabled((place.lat, place.lon) != (HOME.lat, HOME.lon))
@@ -561,6 +577,39 @@ class Clock(QWidget):
         self.refresh()
         if self.ornament:
             self.ornament.fit()
+
+    def choose_gear_date(self):
+        from PySide6.QtCore import QDate
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Gears · Start date")
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(
+            QLabel(
+                "Set the zodiac and Moon to their Sky positions\nat midnight on this date, in dial time."
+            )
+        )
+        field = QDateEdit()
+        field.setDisplayFormat("dd.MM.yyyy")
+        field.setCalendarPopup(True)
+        field.setDateRange(QDate(1800, 1, 1), QDate(2199, 12, 31))
+        field.setDate(self.gear_date)
+        layout.addWidget(field)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.addButton("Dial date", QDialogButtonBox.ActionRole).clicked.connect(
+            lambda: field.setDate(self.face.s.time.date())
+        )
+        buttons.addButton("Default", QDialogButtonBox.ResetRole).clicked.connect(
+            lambda: field.setDate(DEFAULT_GEAR_DATE)
+        )
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec():
+            self.gear_date = field.date().toPython()
+            self.settings.setValue("gearDate", self.gear_date.isoformat())
+            self.refresh()
+        dialog.deleteLater()
 
     def pick_feast(self, parent, instant):
         dialog = FeastDialog(parent, instant)
@@ -580,7 +629,17 @@ class Clock(QWidget):
         dialog.setWindowTitle(f"Date and time · {self.place.name} · {self.place.clock}")
         layout = QVBoxLayout(dialog)
         t = self.place.wall(self.now())
-        edit = QDateTimeEdit()
+
+        class DialDateEdit(QDateTimeEdit):
+            def keyPressEvent(self, event):
+                # Qt's spin editor can consume letter shortcuts while editing.
+                if event.key() == Qt.Key_F and not event.modifiers():
+                    event.accept()
+                    from_feast()
+                    return
+                super().keyPressEvent(event)
+
+        edit = DialDateEdit()
         from PySide6.QtCore import QTimeZone
 
         edit.setTimeZone(QTimeZone.utc())
@@ -608,6 +667,7 @@ class Clock(QWidget):
         feast = buttons.addButton("Feast…", QDialogButtonBox.ActionRole)
         feast.setAutoDefault(False)
         feast.clicked.connect(from_feast)
+        QShortcut(QKeySequence("F"), dialog, activated=from_feast)
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
@@ -648,7 +708,7 @@ class Clock(QWidget):
                 else datetime(2199, 12, 31, 23, 59, 59, tzinfo=self.place.clock)
             )
             return
-        s = state(t, self.model.currentIndex() == 1, self.place)
+        s = state(t, self.model.currentIndex() == 1, self.place, self.gear_date)
         self.face.s = s
         self.face.gothic = bool(self.numerals.currentIndex())
         self.face.horizontal = self.arrangement.currentIndex() == 0
