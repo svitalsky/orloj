@@ -2,6 +2,7 @@
 """Pražský orloj, a desktop model."""
 
 import sys
+import sqlite3
 import json
 from math import radians
 from zoneinfo import ZoneInfo
@@ -33,6 +34,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QDialog,
     QDialogButtonBox,
+    QMessageBox,
 )
 from model import state, index, CET, polar_status
 from places import HOME, Place
@@ -276,6 +278,7 @@ class Clock(QWidget):
         QPushButton,QComboBox,QDateTimeEdit,QSpinBox,QLineEdit {border:1px solid #536069;
           background:#20303b;padding:6px;border-radius:4px}
         QPushButton:hover,QComboBox:hover {background:#384956}
+        QPushButton:disabled {color:#77858c;background:#18242b}
         QPushButton:checked {background:#874632}
         """)
         layout = QVBoxLayout(self)
@@ -320,6 +323,12 @@ class Clock(QWidget):
         button("Now", self.live, "Return to live time (N)")
         button("Date…", self.choose, "Set the dial date and time (D)")
         button("Location…", self.choose_location, "Change location (L)")
+        self.home_button = button(
+            "Return to Prague", lambda: self.set_place(HOME), "Restore Prague and CET"
+        )
+        self.home_button.setEnabled(
+            (self.place.lat, self.place.lon) != (HOME.lat, HOME.lon)
+        )
         button("Feast…", self.choose_feast, "Find a saint or feast (F)")
         button("−1 d", lambda: self.step(-1), "Previous day (Left)")
         button("+1 d", lambda: self.step(1), "Next day (Right)")
@@ -530,7 +539,15 @@ class Clock(QWidget):
         self.refresh()
 
     def choose_location(self):
-        dialog = LocationDialog(self.ornament or self, self.place)
+        try:
+            dialog = LocationDialog(self.ornament or self, self.place)
+        except (sqlite3.Error, OSError, ValueError, TypeError, KeyError) as exc:
+            QMessageBox.warning(
+                self.ornament or self,
+                "Cannot open locations",
+                f"Check the locations directory and any legacy custom.json file.\n{exc}",
+            )
+            return
         if dialog.exec():
             self.set_place(dialog.place)
         dialog.deleteLater()
@@ -540,6 +557,7 @@ class Clock(QWidget):
             self.face.base = layer(2000, dials.backdrop, radians(place.lat))
             self.face.cache.clear()
         self.place = place
+        self.home_button.setEnabled((place.lat, place.lon) != (HOME.lat, HOME.lon))
         self.settings.setValue("observer", place.encode())
         self.refresh()
         if self.ornament:

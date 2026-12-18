@@ -1,10 +1,10 @@
 """Location browser and observer editor."""
 
 import re
-import unicodedata
+import sqlite3
 from datetime import datetime
 from zoneinfo import ZoneInfo, available_timezones
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QSignalBlocker
 from PySide6.QtGui import QShortcut, QKeySequence
 from PySide6.QtWidgets import (
     QDialog,
@@ -16,35 +16,13 @@ from PySide6.QtWidgets import (
     QComboBox,
     QSpinBox,
     QListWidget,
+    QListWidgetItem,
+    QInputDialog,
     QPushButton,
     QMessageBox,
     QDialogButtonBox,
 )
-from places import (
-    CITIES,
-    HOME,
-    CUSTOM,
-    MODES,
-    Place,
-    load_custom,
-    store_custom,
-    offset_label,
-)
-
-
-def key(text):
-    return "".join(
-        c
-        for c in unicodedata.normalize(
-            "NFD",
-            text.casefold().translate(
-                str.maketrans(
-                    {"ø": "o", "ł": "l", "æ": "ae", "ð": "d", "þ": "th", "ı": "i"}
-                )
-            ),
-        )
-        if not unicodedata.combining(c)
-    )
+from places import Store, HOME, DATABASE, MODES, Place, GROUPS, key, offset_label
 
 
 def coordinate(text, latitude):
@@ -72,10 +50,109 @@ def coordinate(text, latitude):
     return -v if d.startswith("-") or direction in "SW" else v
 
 
-class LocationDialog(QDialog):
-    def __init__(self, parent, current, path=CUSTOM):
+class Categories(QDialog):
+    def __init__(self, parent):
         super().__init__(parent)
-        self.path = path
+        self.store = parent.store
+        self.ident = parent.ident
+        self.setWindowTitle("Custom categories")
+        self.resize(420, 340)
+        box = QVBoxLayout(self)
+        heading = QLabel(
+            "Check categories for " + parent.original.name
+            if self.ident
+            else "Select a location to assign categories."
+        )
+        heading.setTextFormat(Qt.PlainText)
+        box.addWidget(heading)
+        self.items = QListWidget()
+        box.addWidget(self.items)
+        row = QHBoxLayout()
+        box.addLayout(row)
+        self.new = QPushButton("New…")
+        self.rename = QPushButton("Rename…")
+        self.delete = QPushButton("Delete")
+        for b in self.new, self.rename, self.delete:
+            b.setAutoDefault(False)
+            row.addWidget(b)
+        self.new.clicked.connect(lambda: self.edit(False))
+        self.rename.clicked.connect(lambda: self.edit(True))
+        self.delete.clicked.connect(self.drop)
+        self.items.currentRowChanged.connect(self.buttons)
+        self.items.itemChanged.connect(self.assign)
+        self.hint = QLabel("Only empty categories can be deleted.")
+        box.addWidget(self.hint)
+        close = QDialogButtonBox(QDialogButtonBox.Close)
+        close.rejected.connect(self.accept)
+        box.addWidget(close)
+        self.reload(parent.category.currentData())
+
+    def reload(self, cid=None):
+        with QSignalBlocker(self.items):
+            self.items.clear()
+            self.rows = self.store.categories(self.ident)
+            selected = 0
+            for i, r in enumerate(self.rows):
+                item = QListWidgetItem(f"{r['name']}  ({r['size']})", self.items)
+                if self.ident:
+                    item.setCheckState(Qt.Checked if r["checked"] else Qt.Unchecked)
+                if r["id"] == cid:
+                    selected = i
+            self.items.setCurrentRow(selected)
+        self.buttons()
+
+    def buttons(self):
+        i = self.items.currentRow()
+        self.rename.setEnabled(i >= 0)
+        self.delete.setEnabled(i >= 0 and self.rows[i]["size"] == 0)
+
+    def assign(self, item):
+        cid = self.rows[self.items.row(item)]["id"]
+        try:
+            self.store.assign(self.ident, cid, item.checkState() == Qt.Checked)
+        except sqlite3.Error as exc:
+            self.hint.setText(str(exc))
+        self.reload(cid)
+
+    def edit(self, rename):
+        r = self.rows[self.items.currentRow()] if rename else None
+        name, ok = QInputDialog.getText(
+            self,
+            "Rename category" if rename else "New category",
+            "Name",
+            text=r["name"] if r else "",
+        )
+        if ok:
+            try:
+                self.reload(self.store.category(name, r["id"] if r else None))
+            except sqlite3.IntegrityError:
+                self.hint.setText("That category already exists.")
+            except (ValueError, sqlite3.Error) as exc:
+                self.hint.setText(str(exc))
+
+    def drop(self):
+        row = self.rows[self.items.currentRow()]
+        if row["size"]:
+            return
+        if (
+            QMessageBox.question(self, "Delete category", f"Delete {row['name']}?")
+            == QMessageBox.Yes
+        ):
+            try:
+                self.store.remove_category(row["id"])
+            except sqlite3.Error as exc:
+                self.hint.setText(str(exc))
+            self.reload()
+
+
+class LocationDialog(QDialog):
+    def __init__(self, parent, current, path=DATABASE):
+        super().__init__(parent)
+        self.store = Store(path)
+        self.finished.connect(lambda: self.store.db.close())
+        self.initial = current
+        self.ident = None
+        self.original = current
         self.setWindowTitle("Location · Pražský orloj")
         self.resize(800, 475)
         self.setStyleSheet(getattr(parent, "clock", parent).styleSheet())
@@ -87,22 +164,23 @@ class LocationDialog(QDialog):
         left = QVBoxLayout()
         body.addLayout(left, 1)
         self.category = QComboBox()
-        for code, title in [
-            ("", "All locations"),
-            ("custom", "Saved locations"),
-            ("czech", "Czech cities"),
-            ("europe", "European capitals"),
-            ("world", "World capitals and seats of government"),
-            ("state", "US state capitals"),
-            ("other", "Other locations"),
-        ]:
-            self.category.addItem(title, code)
+        self.groups()
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search city, country or state…")
         self.search.setClearButtonEnabled(True)
         self.list = QListWidget()
         for w in self.category, self.search, self.list:
             left.addWidget(w)
+        manage = QHBoxLayout()
+        left.addLayout(manage)
+        self.favorite = QPushButton("☆ Favorite")
+        self.favorite.setCheckable(True)
+        self.favorite.clicked.connect(self.toggle_favorite)
+        self.categories = QPushButton("Categories…")
+        self.categories.clicked.connect(self.manage)
+        for b in self.favorite, self.categories:
+            b.setAutoDefault(False)
+            manage.addWidget(b)
         right = QVBoxLayout()
         body.addLayout(right, 1)
         form = QFormLayout()
@@ -163,20 +241,13 @@ class LocationDialog(QDialog):
         buttons.accepted.connect(self.apply)
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)
-        try:
-            self.custom = load_custom(path)
-        except (ValueError, TypeError, KeyError, OSError) as exc:
-            self.custom = []
-            self.save.setEnabled(False)
-            self.status.setText(f"Could not read {path.name}. Saving disabled. {exc}")
         self.category.currentIndexChanged.connect(self.filter)
         self.search.textChanged.connect(self.filter)
         self.list.currentRowChanged.connect(self.pick)
         self.list.itemDoubleClicked.connect(self.apply)
         self.zone.currentTextChanged.connect(self.zone_changed)
         self.mode.currentIndexChanged.connect(lambda i: self.offset.setEnabled(i == 0))
-        self.filter()
-        self.fill(current, current in self.custom)
+        self.reload(prefer=current, detached=(current, None))
         down = QShortcut(QKeySequence("Down"), self.search)
         down.setContext(Qt.WidgetShortcut)
         down.activated.connect(self.list.setFocus)
@@ -189,8 +260,7 @@ class LocationDialog(QDialog):
     def reset_home(self):
         self.search.clear()
         self.category.setCurrentIndex(0)
-        self.list.setCurrentRow(-1)
-        self.fill(HOME)
+        self.reload(prefer=HOME)
 
     def zone_changed(self, name):
         try:
@@ -206,53 +276,101 @@ class LocationDialog(QDialog):
             minutes = 60
         self.offset.setCurrentIndex(self.offset.findData(minutes))
 
+    def groups(self):
+        active = self.category.currentData()
+        with QSignalBlocker(self.category):
+            self.category.clear()
+            for code, title in GROUPS.items():
+                self.category.addItem(title, code)
+            for row in self.store.categories():
+                self.category.addItem(row["name"], row["id"])
+            self.category.setCurrentIndex(max(0, self.category.findData(active)))
+
+    def manage(self):
+        dlg = Categories(self)
+        dlg.exec()
+        dlg.deleteLater()
+        self.groups()
+        self.refresh_membership()
+
+    def toggle_favorite(self, on):
+        try:
+            self.store.favorite(self.ident, on)
+        except sqlite3.Error as exc:
+            self.favorite.setChecked(not on)
+            self.status.setText(str(exc))
+            return
+        self.refresh_membership()
+
+    def refresh_membership(self):
+        # A newly saved location can be outside the current filter.
+        detached = None
+        if self.list.currentRow() < 0 and self.ident is not None:
+            detached = (self.original, self.store.record(self.ident))
+        self.reload(
+            self.ident, fallback=self.list.currentRow(), keep=True, detached=detached
+        )
+
     def filter(self):
+        self.reload()
+
+    def reload(self, prefer=None, fallback=None, keep=False, detached=None):
         words = key(self.search.text()).split()
         group = self.category.currentData()
-        self.list.clear()
-        self.matches = []
         results = []
-        self.update_button.setEnabled(False)
-        self.remove.setEnabled(False)
-        for p, r in [(p, {"categories": "custom"}) for p in self.custom] + CITIES:
-            tags = r["categories"].split(",")
-            if group and group not in tags:
-                continue
-            label = " · ".join(
-                filter(None, [p.name, r.get("region"), r.get("country", "Saved")])
-            )
-            haystack = key(" ".join([label, r.get("aliases", ""), r.get("code", "")]))
+        for p, r in self.store.rows(group):
+            label = " · ".join(filter(None, [p.name, r["region"], r["country"]]))
+            haystack = key(" ".join([label, r["aliases"], r["code"]]))
             if all(word in haystack for word in words):
-                names = [key(p.name), *key(r.get("aliases", "")).split("|")]
+                names = [key(p.name), *key(r["aliases"]).split("|")]
                 query = " ".join(words)
                 rank = (
                     0
                     if query in names
                     else 1 if any(n.startswith(query) for n in names) else 2
                 )
-                results.append((rank, label, p, "custom" in tags))
-        for _, label, p, saved in sorted(results, key=lambda row: row[0]):
-            self.list.addItem(label)
-            self.matches.append((p, saved))
-        if words and self.matches:
-            self.list.setCurrentRow(0)
-        elif words and self.save.isEnabled():
+                results.append((rank, label, p, r))
+        self.matches = []
+        selected = -1
+        with QSignalBlocker(self.list):
+            self.list.clear()
+            for _, label, p, r in sorted(results, key=lambda row: row[0]):
+                if prefer == r["id"] or prefer == p:
+                    selected = len(self.matches)
+                self.list.addItem(("★  " if r["favorite"] else "") + label)
+                self.matches.append((p, r))
+            if selected < 0 and self.matches and detached is None:
+                selected = min(max(0, fallback or 0), len(self.matches) - 1)
+            self.list.setCurrentRow(selected)
+        if selected >= 0:
+            p, r = self.matches[selected]
+            self.fill(p, r, keep and self.ident == r["id"])
+        elif detached:
+            self.fill(*detached, keep=keep)
+        else:
+            self.fill(self.initial, None)
+            self.name.clear()
             self.status.setText(
-                "No matches. Clear the search or enter a location on the right."
+                "No matches. Clear the search or choose another category."
             )
-        elif self.save.isEnabled():
-            self.status.clear()
 
     def pick(self, i):
         if i >= 0:
             self.fill(*self.matches[i])
 
-    def fill(self, p, saved=False):
-        if self.save.isEnabled():
-            self.status.clear()
-        self.original = p if saved else None
+    def fill(self, p, r=None, keep=False):
+        self.status.clear()
+        self.ident = r["id"] if r else None
+        self.original = p
+        saved = bool(r and r["custom_key"])
         self.update_button.setEnabled(saved)
         self.remove.setEnabled(saved)
+        self.favorite.setEnabled(bool(r))
+        favorite = bool(r and r["favorite"])
+        self.favorite.setChecked(favorite)
+        self.favorite.setText("★ Favorite" if favorite else "☆ Favorite")
+        if keep:
+            return
         self.name.setText(p.name)
         self.lat.setText(f"{p.lat:.10f}".rstrip("0").rstrip("."))
         self.lon.setText(f"{p.lon:.10f}".rstrip("0").rstrip("."))
@@ -281,43 +399,40 @@ class LocationDialog(QDialog):
             self.accept()
 
     def write(self, action):
-        items = self.custom.copy()
         p = self.original if action == "delete" else self.read()
         if not p:
             return
-        if (
-            action == "delete"
-            and QMessageBox.question(
-                self, "Delete location", f"Delete {p.name} from saved locations?"
-            )
-            != QMessageBox.Yes
-        ):
-            return
-        if action != "new":
-            items.remove(self.original)
-        if action != "delete":
-            if any(key(x.name) == key(p.name) for x in items):
-                self.status.setText(
-                    "That name is already saved. Select it and use Update or choose a new name."
-                )
-                return
-            items.append(p)
-        items.sort(key=lambda x: key(x.name))
+        i = self.list.currentRow()
         try:
-            store_custom(items, self.path)
-        except OSError as exc:
+            if action == "delete":
+                if (
+                    QMessageBox.question(
+                        self,
+                        "Delete location",
+                        f"Delete {p.name} from saved locations?",
+                    )
+                    != QMessageBox.Yes
+                ):
+                    return
+                self.store.delete(self.ident)
+                self.reload(fallback=i)
+                self.status.setText(
+                    "Deleted."
+                    if self.matches
+                    else "Deleted. No locations match this filter."
+                )
+            else:
+                ident = self.store.save(p, self.ident if action == "update" else None)
+                row = self.store.record(ident)
+                self.reload(ident, detached=(p, row))
+                self.status.setText(
+                    "Saved. Press OK to use this location."
+                    if self.list.currentRow() >= 0
+                    else "Saved outside this filter. Press OK to use this location."
+                )
+        except sqlite3.IntegrityError:
+            self.status.setText(
+                "That name is already saved. Use Update or choose a new name."
+            )
+        except (ValueError, sqlite3.Error) as exc:
             self.status.setText(str(exc))
-            return
-        self.custom = items
-        self.search.clear()
-        self.category.setCurrentIndex(1)
-        self.filter()
-        if action != "delete":
-            self.list.setCurrentRow(items.index(p))
-        else:
-            self.fill(HOME)
-        self.status.setText(
-            "Deleted."
-            if action == "delete"
-            else "Saved. Press OK to use this location."
-        )

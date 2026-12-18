@@ -111,8 +111,10 @@ at the same dial time. Press `Esc` to cancel.
 Press `L` in any display mode, or choose **Location…**. Select a group
 and search by city, country or US state. You can omit accents and use
 some alternative names, such as `Wien` or `Viden` for Vienna. Select a
-row and press **OK**, or double-click it. **Return to Prague** restores
-the original coordinates and CET when you confirm with **OK**.
+row and press **OK**, or double-click it. The main window’s **Return to Prague**
+button immediately restores the Prague coordinates and CET. It is
+disabled at the Prague coordinates. Inside the dialogue, use **Return
+to Prague** and then **OK** to restore the defaults.
 
 [![Location settings for Wellington](screenshots/location.png)](screenshots/location.png)
 
@@ -130,12 +132,38 @@ degrees, minutes and seconds such as `41° 17′ 12″ S`. North and east
 are positive. Check the time zone separately, especially near a border.
 Editing coordinates leaves the zone unchanged.
 
-**OK** uses the settings without adding a preset. **Save new** writes a
-named location, including its time settings, to `locations/custom.json`.
-Select it under **Saved locations** to update or delete it. These file
-changes take effect immediately, even if you later cancel the dialogue.
-Keep this file when moving to a fresh installation. The bundled
-`locations/cities.tsv` is separate and can be replaced during upgrades.
+**OK** applies the settings without saving a new location. **Save new**
+stores a named location and its time settings. Use **Update** to edit
+it or **Delete** to remove it. Your category and search stay in place.
+If a saved entry falls outside the filter, it remains in the editor.
+
+### Favorites and custom categories
+
+Select a preset or saved location and click **☆ Favorite** to mark it
+with a star. Click again to remove the star. Select **Favorites** in
+the category list to see your starred locations.
+
+Open **Categories…** and choose **New…** to create a category. Tick
+one or more boxes to assign the selected location. Untick a box to
+remove the location from that category. The number beside each name
+counts all members, including those outside the current search.
+You can rename a category at any time. To delete it, first remove
+all its members.
+
+Changes to saved locations, stars and categories take effect immediately.
+**Cancel** closes the dialogue without changing the clock’s location.
+
+### Location database
+
+The first time you open **Location…**, the app creates
+`locations/locations.sqlite3` from the bundled `locations/catalogue.sqlite3`.
+It imports any existing `locations/custom.json` once and leaves the file
+untouched. If moving from a JSON installation to a new directory, copy
+that file into `locations/` before opening the dialogue for the first time.
+
+For future moves, close the app and copy `locations/locations.sqlite3`.
+This file holds your locations, favorites and categories. The release
+archive contains only the starter catalogue.
 
 ### Choosing the time on the dial
 

@@ -259,7 +259,7 @@ class Model(unittest.TestCase):
 
     def test_location_editor(self):
         from pathlib import Path
-        from places import HOME, load_custom, CITIES
+        from places import HOME, CITIES
         from location_dialog import LocationDialog
         from PySide6.QtWidgets import QMessageBox
         from unittest.mock import patch
@@ -269,7 +269,7 @@ class Model(unittest.TestCase):
         w = Clock()
         w.show()
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "custom.json"
+            path = Path(folder) / "locations.sqlite3"
             d = LocationDialog(w, HOME, path)
             d.show()
             d.search.setText("viden")
@@ -279,23 +279,115 @@ class Model(unittest.TestCase):
             d.name.setText("Zkušební místo")
             d.mode.setCurrentIndex(1)
             d.write("new")
-            self.assertEqual(load_custom(path), [d.read()])
+            self.assertEqual([p for p, r in d.store.rows("custom")], [d.read()])
+            self.assertEqual(d.search.text(), "wellington")
+            self.assertEqual(d.category.currentIndex(), 0)
             d.lat.setText("0")
             d.write("update")
-            self.assertEqual(load_custom(path)[0].lat, 0)
+            self.assertEqual([p for p, r in d.store.rows("custom")][0].lat, 0)
             with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
                 d.write("delete")
-            self.assertEqual(load_custom(path), [])
+            self.assertEqual([p for p, r in d.store.rows("custom")], [])
             d.close()
         instant = datetime(2026, 12, 24, 16, 30, tzinfo=CET)
         w.freeze(instant)
         w.set_place(next(p for p, r in CITIES if p.name == "Wellington"))
         self.assertEqual(w.face.s.time.date(), date(2026, 12, 25))
         self.assertEqual(w.now(), instant)
+        self.assertTrue(w.home_button.isEnabled())
+        w.home_button.click()
+        self.assertEqual(w.place, HOME)
+        self.assertFalse(w.home_button.isEnabled())
+        self.assertEqual(w.now(), instant)
         for lat in (0, -18, -41, 90, -90):
             w.set_place(replace(HOME, lat=lat))
             self.assertFalse(w.face.grab().isNull())
         w.set_place(HOME)
+        w.close()
+
+    def test_sqlite_locations(self):
+        import json, sqlite3
+        from pathlib import Path
+        from places import HOME, Store
+        from dataclasses import replace, asdict
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "locations.sqlite3"
+            legacy = path.with_name("custom.json")
+            old = replace(HOME, name="Testovací místo", mode=2)
+            legacy.write_text(json.dumps([asdict(old)]))
+            store = Store(path)
+            [(imported, row)] = store.rows("custom")
+            self.assertEqual(imported, old)
+            ident = row["id"]
+            cid = store.category("Test")
+            store.favorite(ident, True)
+            store.assign(ident, cid, True)
+            store.save(replace(old, name="Renamed"), ident)
+            store.db.close()
+            store = Store(path)
+            self.assertEqual(len(list(store.rows("custom"))), 1)
+            self.assertEqual(list(store.rows(cid)), list(store.rows("favorites")))
+            self.assertEqual(next(store.rows(cid))[0].name, "Renamed")
+            with self.assertRaises(sqlite3.IntegrityError):
+                store.remove_category(cid)
+            store.delete(ident)
+            store.remove_category(cid)
+            store.db.close()
+            store = Store(path)
+            self.assertEqual(list(store.rows("custom")), [])
+            self.assertTrue(legacy.exists())
+            store.db.close()
+
+    def test_category_controls(self):
+        from pathlib import Path
+        from places import HOME
+        from location_dialog import LocationDialog, Categories
+        from PySide6.QtWidgets import QMessageBox
+        from PySide6.QtCore import Qt
+        from unittest.mock import patch
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        with tempfile.TemporaryDirectory() as folder:
+            d = LocationDialog(w, HOME, Path(folder) / "locations.sqlite3")
+            d.show()
+            d.category.setCurrentIndex(d.category.findData("europe"))
+            d.search.setText("wien")
+            d.favorite.click()
+            self.assertEqual(next(d.store.rows("favorites"))[0].name, "Vienna")
+            cid = d.store.category("Places to visit")
+            c = Categories(d)
+            c.show()
+            c.items.item(0).setCheckState(Qt.Checked)
+            self.assertFalse(c.delete.isEnabled())
+            self.assertEqual(next(d.store.rows(cid))[0].name, "Vienna")
+            c.items.item(0).setCheckState(Qt.Unchecked)
+            self.assertTrue(c.delete.isEnabled())
+            c.close()
+            d.name.setText("My Vienna")
+            d.write("new")
+            self.assertTrue(d.update_button.isEnabled())
+            d.name.setText("My Vienna II")
+            d.write("update")
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+                d.write("delete")
+            self.assertEqual(d.search.text(), "wien")
+            self.assertEqual(d.category.currentData(), "europe")
+            self.assertEqual(d.read().name, "Vienna")
+            d.category.setCurrentIndex(d.category.findData("custom"))
+            d.search.clear()
+            for name in ("One", "Two"):
+                d.name.setText(name)
+                d.write("new")
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+                d.write("delete")
+                self.assertEqual(d.read().name, "One")
+                d.write("delete")
+            self.assertEqual(d.category.currentData(), "custom")
+            self.assertFalse(d.remove.isEnabled())
+            self.assertEqual(d.list.count(), 0)
+            d.close()
         w.close()
 
     def test_ui(self):

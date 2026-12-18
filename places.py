@@ -1,9 +1,9 @@
 """Portable location catalogue and individual observer settings."""
 
-import csv
+import sqlite3
+import unicodedata
+from contextlib import closing
 import json
-import os
-import tempfile
 from dataclasses import dataclass, asdict
 from datetime import timezone, timedelta, datetime
 from pathlib import Path
@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from functools import cached_property
 
 ROOT = Path(__file__).resolve().parent / "locations"
-CUSTOM = ROOT / "custom.json"
+DATABASE = ROOT / "locations.sqlite3"
 MODES = ("Standard time", "Civil time (DST)", "Local mean solar time")
 
 
@@ -69,41 +69,194 @@ class Place:
         return json.dumps(asdict(self), ensure_ascii=False)
 
 
+def key(text):
+    return "".join(
+        c
+        for c in unicodedata.normalize(
+            "NFD",
+            text.casefold().translate(
+                str.maketrans(
+                    {"ø": "o", "ł": "l", "æ": "ae", "ð": "d", "þ": "th", "ı": "i"}
+                )
+            ),
+        )
+        if not unicodedata.combining(c)
+    )
+
+
 def catalogue():
-    with (ROOT / "cities.tsv").open(encoding="utf8") as f:
-        for r in csv.DictReader(f, delimiter="\t"):
-            p = Place(
-                r["name"],
-                float(r["lat"]),
-                float(r["lon"]),
-                int(r["elevation"]),
-                r["zone"],
-                int(r["minutes"]),
-            )
-            yield p, r
+    uri = (ROOT / "catalogue.sqlite3").as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        for row in db.execute("SELECT * FROM cities ORDER BY id"):
+            r = dict(row)
+            yield Place(
+                *(r[k] for k in ("name", "lat", "lon", "elevation", "zone", "minutes"))
+            ), r
 
 
 CITIES = list(catalogue())
 HOME = next(p for p, r in CITIES if p.name == "Praha")
+GROUPS = {
+    "": "All locations",
+    "favorites": "Favorites",
+    "custom": "Saved locations",
+    "czech": "Czech cities",
+    "europe": "European capitals",
+    "world": "World capitals and seats of government",
+    "state": "US state capitals",
+    "other": "Other locations",
+}
 
 
-def load_custom(path=CUSTOM):
-    if not path.exists():
-        return []
-    data = json.loads(path.read_text(encoding="utf8"))
-    if not isinstance(data, list):
-        raise ValueError("Expected a list of locations")
-    return [Place(**x) for x in data]
+class Store:
+    def __init__(self, path=DATABASE):
+        self.db = sqlite3.connect(path)
+        self.db.row_factory = sqlite3.Row
+        try:
+            self.db.execute("PRAGMA foreign_keys=ON")
+            self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS locations(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL,
+                elevation INTEGER NOT NULL, zone TEXT NOT NULL, minutes INTEGER NOT NULL, mode INTEGER NOT NULL,
+                custom_key TEXT UNIQUE, favorite INTEGER NOT NULL DEFAULT 0,
+                country TEXT DEFAULT 'Saved', region TEXT DEFAULT '', code TEXT DEFAULT '',
+                aliases TEXT DEFAULT '', categories TEXT DEFAULT 'custom');
+            CREATE TABLE IF NOT EXISTS categories(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, normalized TEXT NOT NULL UNIQUE);
+            CREATE TABLE IF NOT EXISTS memberships(
+                location INTEGER REFERENCES locations(id) ON DELETE CASCADE,
+                category INTEGER REFERENCES categories(id) ON DELETE RESTRICT,
+                PRIMARY KEY(location,category));
+            CREATE TRIGGER IF NOT EXISTS protect_category BEFORE DELETE ON categories
+            WHEN EXISTS(SELECT 1 FROM memberships WHERE category=OLD.id)
+            BEGIN SELECT RAISE(ABORT,'Remove all locations from the category first.'); END;
+            """)
+            with self.db:
+                self.db.execute("BEGIN IMMEDIATE")
+                # Negative IDs are reserved for bundled cities. Keep favorites and memberships.
+                if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
+                    for p, r in CITIES:
+                        self.db.execute(
+                            """INSERT INTO locations(id,name,lat,lon,elevation,zone,minutes,mode,country,region,code,aliases,categories)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                            (
+                                -r["id"],
+                                *asdict(p).values(),
+                                r["country"],
+                                r["region"],
+                                r["code"],
+                                r["aliases"],
+                                r["categories"],
+                            ),
+                        )
+                    legacy = Path(path).with_name("custom.json")
+                    if legacy.is_file():
+                        items = json.loads(legacy.read_text(encoding="utf8"))
+                        if not isinstance(items, list):
+                            raise ValueError("Invalid custom.json")
+                        for item in items:
+                            self._insert(Place(**item))
+                    self.db.execute("PRAGMA user_version=1")
+        except Exception:
+            self.db.close()
+            raise
 
+    def rows(self, group=""):
+        sql = "SELECT * FROM locations"
+        args = ()
+        if group == "favorites":
+            sql += " WHERE favorite=1"
+        elif isinstance(group, int):
+            sql += " WHERE id IN (SELECT location FROM memberships WHERE category=?)"
+            args = (group,)
+        elif group:
+            sql += " WHERE instr(','||categories||',', ','||?||',')>0"
+            args = (group,)
+        for row in self.db.execute(sql + " ORDER BY name COLLATE NOCASE", args):
+            yield Place(
+                *(
+                    row[k]
+                    for k in (
+                        "name",
+                        "lat",
+                        "lon",
+                        "elevation",
+                        "zone",
+                        "minutes",
+                        "mode",
+                    )
+                )
+            ), dict(row)
 
-def store_custom(items, path=CUSTOM):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        tmp = Path(f.name)
-    try:
-        tmp.write_text(
-            json.dumps([asdict(p) for p in items], ensure_ascii=False, indent=2) + "\n",
-            encoding="utf8",
+    def record(self, ident):
+        return dict(
+            self.db.execute("SELECT * FROM locations WHERE id=?", (ident,)).fetchone()
         )
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
+
+    def _insert(self, p):
+        return self.db.execute(
+            "INSERT INTO locations(name,lat,lon,elevation,zone,minutes,mode,custom_key) VALUES(?,?,?,?,?,?,?,?)",
+            (*asdict(p).values(), key(p.name)),
+        ).lastrowid
+
+    def save(self, p, ident=None):
+        with self.db:
+            if ident is None:
+                return self._insert(p)
+            cur = self.db.execute(
+                "UPDATE locations SET name=?,lat=?,lon=?,elevation=?,zone=?,minutes=?,mode=?,custom_key=? WHERE id=? AND custom_key IS NOT NULL",
+                (*asdict(p).values(), key(p.name), ident),
+            )
+            if not cur.rowcount:
+                raise ValueError("Select a saved location to update.")
+            return ident
+
+    def delete(self, ident):
+        with self.db:
+            self.db.execute(
+                "DELETE FROM locations WHERE id=? AND custom_key IS NOT NULL", (ident,)
+            )
+
+    def favorite(self, ident, on):
+        with self.db:
+            self.db.execute("UPDATE locations SET favorite=? WHERE id=?", (on, ident))
+
+    def categories(self, ident=None):
+        return list(
+            self.db.execute(
+                """SELECT c.id,c.name,count(m.location) AS size, count(CASE WHEN m.location=? THEN 1 END) AS checked
+            FROM categories c LEFT JOIN memberships m ON m.category=c.id GROUP BY c.id ORDER BY c.normalized""",
+                (ident,),
+            )
+        )
+
+    def category(self, name, cid=None):
+        name = name.strip()
+        if not name or key(name) in map(key, GROUPS.values()):
+            raise ValueError("Choose a distinct category name.")
+        with self.db:
+            if cid is None:
+                return self.db.execute(
+                    "INSERT INTO categories(name,normalized) VALUES(?,?)",
+                    (name, key(name)),
+                ).lastrowid
+            self.db.execute(
+                "UPDATE categories SET name=?,normalized=? WHERE id=?",
+                (name, key(name), cid),
+            )
+            return cid
+
+    def remove_category(self, cid):
+        with self.db:
+            self.db.execute("DELETE FROM categories WHERE id=?", (cid,))
+
+    def assign(self, ident, cid, on):
+        with self.db:
+            self.db.execute(
+                (
+                    "INSERT OR IGNORE INTO memberships(location,category) VALUES(?,?)"
+                    if on
+                    else "DELETE FROM memberships WHERE location=? AND category=?"
+                ),
+                (ident, cid),
+            )
