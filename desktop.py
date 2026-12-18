@@ -14,6 +14,27 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QColor, QRegion
 
 
+def skip_taskbar(wid):
+    """Ask the X11 window manager to omit this mapped window from task lists."""
+    from Xlib import X, display
+    from Xlib.protocol import event
+
+    d = display.Display()
+    try:
+        # EWMH: ADD, first state, no second state, normal application, unused.
+        msg = event.ClientMessage(
+            window=wid,
+            client_type=d.intern_atom("_NET_WM_STATE"),
+            data=(32, [1, d.intern_atom("_NET_WM_STATE_SKIP_TASKBAR"), 0, 1, 0]),
+        )
+        d.screen().root.send_event(
+            msg, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask
+        )
+        d.sync()
+    finally:
+        d.close()
+
+
 def set_workspaces(wid, every):
     """EWMH desktop request. Clearing the option moves to the current workspace."""
     from Xlib import X, display
@@ -97,6 +118,21 @@ class Ornament(QWidget):
             ("-", lambda: self.zoom(-1)),
         ]:
             QShortcut(QKeySequence(key), self, activated=fn)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # Changing Keep below can recreate the native window. Wait until Qt
+        # has mapped it before sending the request on a separate connection.
+        if self.x11:
+            QTimer.singleShot(0, self.hide_from_panel)
+
+    def hide_from_panel(self):
+        if self.isVisible():
+            try:
+                QGuiApplication.sync()
+                skip_taskbar(int(self.winId()))
+            except Exception as exc:
+                print(f"Taskbar request failed: {exc}", file=sys.stderr)
 
     def full(self):
         self.clock.toggle_desktop()

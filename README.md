@@ -387,6 +387,11 @@ bash run.sh --window
 bash run.sh --desktop
 ```
 
+On X11, the ornament asks the window manager to hide its taskbar button.
+To bring back the normal window, right-click a dial and choose **Normal
+window**, or focus the ornament and press `O` or `Esc`. The normal
+window and F1 Help keep their usual panel entries.
+
 The ornament menu offers **Keep below other windows** and **All workspaces**.
 Both start disabled. All workspaces requires X11 and a compatible window
 manager. On X11, use a compositor such as picom for transparency. With

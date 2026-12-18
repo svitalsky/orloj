@@ -713,6 +713,36 @@ class Model(unittest.TestCase):
                         p.kill()
                     p.wait(timeout=5)
 
+    def test_ornament_panel(self):
+        from unittest.mock import patch
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        app.processEvents()
+        with patch("desktop.skip_taskbar") as request:
+            w.toggle_desktop()
+            d = w.ornament
+            d.hide()
+            d.x11 = True
+            with patch.object(d, "input_shape"):
+                d.show()
+                app.processEvents()
+                request.assert_called_with(int(d.winId()))
+                request.reset_mock()
+                d.toggle_below()
+                app.processEvents()
+                request.assert_called_with(int(d.winId()))
+                d.toggle_below()
+                app.processEvents()
+                d.x11 = False
+            request.reset_mock()
+            w.toggle_desktop()
+            w.show_help()
+            app.processEvents()
+            request.assert_not_called()
+        w.close()
+
     def test_desktop(self):
         from PySide6.QtTest import QTest
         from PySide6.QtCore import Qt, QPoint
