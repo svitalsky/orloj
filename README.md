@@ -106,6 +106,44 @@ the other joins the solstices. In **Sky**, at the December solstice the Sun is
 closest to the centre, on the Tropic of Capricorn. At the June solstice
 it is farthest away, on the Tropic of Cancer.
 
+### The Sun in the zodiac
+
+Follow a line from the dial’s central pivot through the centre of the
+Sun. The two long gold divisions on either side enclose its sign. Each
+sign spans 30° of the Sun’s path along the ecliptic. The short marks
+divide it into six steps of 5° each.
+
+The table follows one circuit of the ring in **Sky**, from the March
+equinox of 2026 to the March equinox of 2027. Dates are in CET. On a
+shared date the Sun leaves one sign and enters the next during the day.
+The exact time varies from year to year, sometimes shifting the date by
+a day.
+
+| Sign | Czech name | Figure | Sun in the sign |
+| --- | --- | --- | --- |
+| ♈︎ Aries | Beran | Ram | 20 Mar – 20 Apr |
+| ♉︎ Taurus | Býk | Bull | 20 Apr – 21 May |
+| ♊︎ Gemini | Blíženci | Twins | 21 May – 21 Jun |
+| ♋︎ Cancer | Rak | Crab | 21 Jun – 22 Jul |
+| ♌︎ Leo | Lev | Lion | 22 Jul – 23 Aug |
+| ♍︎ Virgo | Panna | Maiden | 23 Aug – 23 Sep |
+| ♎︎ Libra | Váhy | Scales | 23 Sep – 23 Oct |
+| ♏︎ Scorpio | Štír | Scorpion | 23 Oct – 22 Nov |
+| ♐︎ Sagittarius | Střelec | Archer | 22 Nov – 21 Dec |
+| ♑︎ Capricorn | Kozoroh | Sea-goat | 21 Dec – 20 Jan |
+| ♒︎ Aquarius | Vodnář | Water bearer | 20 Jan – 18 Feb |
+| ♓︎ Pisces | Ryby | Fish | 18 Feb – 20 Mar |
+
+The four arms of the cross mark the beginnings of **Aries** (spring),
+**Cancer** (summer), **Libra** (autumn) and **Capricorn** (winter) in
+Prague. Try **Year / min** and watch the Sun cross each arm in turn.
+
+This is the *tropical zodiac*. Its starting point, 0° Aries, stays tied
+to the March equinox. The constellations of the same names occupy
+unequal stretches of sky. Over the centuries the slow wobble of Earth’s
+axis (*precession*) has shifted the equinox against the stars, so the
+Sun now lies in the constellation Pisces when it enters the sign Aries.
+
 ### Sky and Gears
 
 **Sky** calculates the positions of the Sun, Moon and zodiac for Prague
@@ -135,6 +173,34 @@ The Czech entries in `saints.py` follow the 1866 Mánes plate. Historical
 abbreviations and unusual spellings are intentional. The ellipsis on
 30 August marks an incomplete reading. Where the published transcriptions
 differ, the 1866 column of the comparison table takes precedence.
+
+### The twelve monthly pictures
+
+Press `D` and choose the 15th of a month to bring its picture upright
+near the top of the plate. The large medallions run anticlockwise.
+In the smaller circle just inside each one, Mánes painted a zodiac
+figure on a gold ground. Look for the two children who play the part
+of Gemini beneath May.
+
+Mánes drew on the medieval tradition of the *labours of the months*.
+The scenes follow a year in the Bohemian countryside. One task often
+explains the next, as when July’s cut grain turns up on the threshing
+floor in August.
+
+| Month | Scene and meaning |
+| --- | --- |
+| **January** (leden) | A family gathers to celebrate the birth of a child. The newborn personifies the New Year. |
+| **February** (únor) | A farmer warms his foot by the fire while a woman brings wood. The scene shows the work it takes to keep a household warm. |
+| **March** (březen) | A farmer guides a plough behind a team of oxen. The first furrows mark the return to work in the fields. |
+| **April** (duben) | A man and a boy tend a sapling. Tying it to a stake protects the young tree until it can stand on its own. |
+| **May** (květen) | A young woman picks flowers and a young man decorates his hat. Spring blossom and courtship go together. |
+| **June** (červen) | A mower swings a long scythe through meadow grass. Dried as hay, the grass will feed livestock through winter. |
+| **July** (červenec) | A reaper cuts ripe wheat with a short, curved sickle. The grain harvest follows the haymaking. |
+| **August** (srpen) | A flail swings over the harvested stalks. Threshing frees the grain from the ears. |
+| **September** (září) | A sower scatters seed by hand across the furrows. Even as one harvest ends, the next crop goes into the ground. |
+| **October** (říjen) | Grape pickers gather bunches in the vineyard. The wine harvest (*vinobraní*) extends the season of plenty into autumn. |
+| **November** (listopad) | A woodcutter fells an oak. The work of laying in fuel for winter brings us back to February’s fire. |
+| **December** (prosinec) | The household slaughters a pig. The traditional *zabijačka* brings people together and provides meat and fat for winter. |
 
 ## Startup and desktop settings
 
@@ -317,6 +383,9 @@ calendar artwork are licensed under [CC BY-SA 4.0](https://creativecommons.org/l
 The five photographs in `photos/` are separate from `manes.jpg` and are
 included as supplied in PNG format.
 
+For the distinction between signs and constellations, see the entry on
+the [zodiac in the Cambridge Illustrated Dictionary of Astronomy](https://www.cambridge.org/core/books/abs/cambridge-illustrated-dictionary-of-astronomy/z/DDDAB9A4FC15632848A42C989785741B).
+
 Further reading in Czech on [orloj.eu](https://www.orloj.eu/)
 
 - [Astrolabe gearing](https://www.orloj.eu/cs/zuby_kol_astrolabu.htm)
@@ -327,3 +396,17 @@ Further reading in Czech on [orloj.eu](https://www.orloj.eu/)
 - [Restoration of the dial and mechanism in 2018](https://www.orloj.eu/cs/2018.htm)
 - [The 2018 calendar copy](https://www.novinky.cz/clanek/domaci-praha-necha-nahradit-kalendarium-z-orloje-40431586)
 - [Bohumír Číla and the post-war calendar copy](https://orloj.eu/cs/cila.htm)
+
+## Inside the Orloj in 3D
+
+[CESNET’s interactive 3D model](https://orloj.cesnet.cz/app/) lets you
+look behind the two dials and watch the entire clock in motion, from
+Romuald Božek’s chronometer and the winding mechanism to the procession
+of the Apostles. Set a date and time, zoom in on individual gears or
+speed up the clock to follow their movement.
+
+The [project website](https://orloj.cesnet.cz/) explains how the team
+recorded more than 750 principal parts without dismantling the clock.
+They used a periscopic lens to photograph hard-to-reach places and
+combined the photographs with historical drawings and measurements
+taken on site. The 3D viewer downloads about 250 MB of data.
