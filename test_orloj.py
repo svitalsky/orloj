@@ -1060,11 +1060,17 @@ class Model(unittest.TestCase):
         self.assertEqual(b.location.text(), "Praha, Czechia")
         self.assertEqual(value("GPS"), "50°05′13″ N   ·   14°25′16″ E")
         self.assertEqual(value("Altitude"), "195 m")
+        self.assertEqual(value("Projection"), "Northern (Prague)")
         from dataclasses import replace
 
         w.set_place(replace(HOME, lat=-0.5, lon=-179.99999, elevation=-42))
         self.assertEqual(value("GPS"), "0°30′00″ S   ·   180°00′00″ W")
         self.assertEqual(value("Altitude"), "-42 m")
+        self.assertEqual(value("Projection"), "Southern")
+        w.set_place(replace(HOME, lat=-45, projection=1))
+        self.assertEqual(value("Projection"), "Northern (Prague)")
+        w.set_place(replace(HOME, projection=2))
+        self.assertEqual(value("Projection"), "Southern")
         w.set_place(HOME)
         self.assertEqual(value("Civil time"), w.civil_text)
         self.assertNotIn("Praha", value("Civil time"))

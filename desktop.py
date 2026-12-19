@@ -2,6 +2,7 @@
 
 import sys
 from saints import ENTRIES
+from places import PROJECTIONS
 from PySide6.QtCore import Qt, QTimer, QPoint, QEvent, QRect
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication
 from PySide6.QtWidgets import (
@@ -144,6 +145,7 @@ class InfoBubble(QWidget):
                 "Daylight",
                 "Calendar",
                 "Playback",
+                "Projection",
                 "Model",
             ),
             4,
@@ -172,6 +174,7 @@ class InfoBubble(QWidget):
         elif rate == "N days per second":
             rate = f"{n} day" + ("s" if n != 1 else "") + " per second"
         self.fields["Playback"][1].setText(rate)
+        self.fields["Projection"][1].setText(PROJECTIONS[2 if c.place.southern else 1])
         model = c.model.currentText()
         if c.model.currentIndex() == 1:
             model += f"   ·   Start {c.gear_date:%d. %m. %Y}"

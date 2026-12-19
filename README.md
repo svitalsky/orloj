@@ -477,7 +477,9 @@ minutes and seconds (for example, 50°05′13″ N). **Altitude** is the
 location’s elevation in metres above sea level.
 
 The bubble updates while the clock runs. **Playback** shows **Live**,
-**Paused** or the selected speed. **Model** shows **Sky** or **Gears**
+**Paused** or the selected speed. **Projection** shows
+**Northern (Prague)** or **Southern**, even when the location is set
+to **Automatic**. **Model** shows **Sky** or **Gears**
 and includes the start date for **Gears**.
 The default timeout is ten seconds. Press `I` again or `Esc` to dismiss the bubble. The `T` setting stays unchanged.
 
