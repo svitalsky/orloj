@@ -611,7 +611,10 @@ to **Automatic**. **Model** shows **Sky** or **Gears**
 and includes the start date for **Gears**.
 The default timeout is ten seconds. Press `I` again or `Esc` to dismiss the bubble. The `T` setting stays unchanged.
 
-On X11, the ornament asks the window manager to hide its taskbar button.
+On X11, the ornament asks the window manager to hide its taskbar button
+and disable minimization. If a keyboard shortcut still minimizes the
+ornament, Orloj restores it automatically when Qt reports the change.
+The standard window and Help can still be minimized.
 To bring back the normal window, right-click a dial and choose **Normal
 window**, or focus the ornament and press `O`. `Esc` leaves the ornament in place. The normal
 window and F1 Help keep their usual panel entries.

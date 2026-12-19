@@ -39,6 +39,31 @@ def set_wm_state(wid, state, enabled):
         d.close()
 
 
+def disable_minimize(wid):
+    """Remove only Minimize from the X11 Motif window functions."""
+    from Xlib import display
+
+    d = display.Display()
+    try:
+        window = d.create_resource_object("window", wid)
+        atom = d.intern_atom("_MOTIF_WM_HINTS")
+        prop = window.get_full_property(atom, atom)
+        hints = list(prop.value) if prop and len(prop.value) >= 5 else [0] * 5
+        functions, all_except, minimize = 1, 1, 8
+        if not hints[0] & functions:
+            hints[0] |= functions
+            hints[1] = all_except
+        # With MWM_FUNC_ALL, individual bits mean exclusions.
+        if hints[1] & all_except:
+            hints[1] |= minimize
+        else:
+            hints[1] &= ~minimize
+        window.change_property(atom, atom, 32, hints)
+        d.sync()
+    finally:
+        d.close()
+
+
 def set_workspaces(wid, every):
     """EWMH desktop request. Clearing the option moves to the current workspace."""
     from Xlib import X, display
@@ -313,7 +338,11 @@ class InfoBubble(QWidget):
 class Ornament(QWidget):
     def __init__(self, clock):
         super().__init__(
-            None, Qt.Window | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
+            None,
+            Qt.Window
+            | Qt.CustomizeWindowHint
+            | Qt.FramelessWindowHint
+            | Qt.NoDropShadowWindowHint,
         )
         self.clock = clock
         self.bubble = InfoBubble(self)
@@ -327,6 +356,9 @@ class Ornament(QWidget):
         self.every = cfg.value("desktop/every", False, type=bool)
         self.x11 = QGuiApplication.platformName() == "xcb"
         self.drag = None
+        self.restore_timer = QTimer(self)
+        self.restore_timer.setSingleShot(True)
+        self.restore_timer.timeout.connect(self.restore_ornament)
         self.workspace_check = QTimer(self)
         self.workspace_check.setSingleShot(True)
         self.workspace_check.timeout.connect(self.check_workspaces)
@@ -392,6 +424,17 @@ class Ornament(QWidget):
             self.bubble.reposition()
         return super().event(event)
 
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange and self.isMinimized():
+            # Let Qt finish processing the WM's minimize event before undoing it.
+            self.restore_timer.start(0)
+
+    def restore_ornament(self):
+        if self.clock.ornament is self and self.isVisible() and self.isMinimized():
+            self.setWindowState(self.windowState() & ~Qt.WindowMinimized)
+            self.schedule_workspace_restore()
+
     def schedule_workspace_restore(self):
         if self.x11 and self.every and self.isVisible():
             self.workspace_check.stop()
@@ -410,6 +453,10 @@ class Ornament(QWidget):
                 set_wm_state(int(self.winId()), "_NET_WM_STATE_SKIP_TASKBAR", True)
             except Exception as exc:
                 print(f"Taskbar request failed: {exc}", file=sys.stderr)
+            try:
+                disable_minimize(int(self.winId()))
+            except Exception as exc:
+                print(f"Minimize hint failed: {exc}", file=sys.stderr)
 
     def full(self):
         self.clock.toggle_desktop()

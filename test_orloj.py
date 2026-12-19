@@ -1635,6 +1635,57 @@ sys.exit(orloj.main())
         w.toggle_desktop()
         w.close()
 
+    def test_ornament_minimize(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        w.toggle_desktop()
+        d = w.ornament
+        app.processEvents()
+        self.assertFalse(d.windowFlags() & Qt.WindowMinimizeButtonHint)
+        geometry = d.geometry()
+        wid = int(d.winId())
+        for _ in range(2):
+            d.showMinimized()
+            QTest.qWait(50)
+            self.assertFalse(d.isMinimized())
+            self.assertTrue(d.isVisible())
+            self.assertEqual(d.geometry(), geometry)
+            self.assertEqual(int(d.winId()), wid)
+        d.showMinimized()
+        w.toggle_desktop()
+        w.showMinimized()
+        QTest.qWait(50)
+        self.assertIsNone(w.ornament)
+        self.assertTrue(w.isMinimized())
+        w.showNormal()
+        w.close()
+
+    @unittest.skipUnless(os.sys.platform == "linux", "X11")
+    def test_ornament_motif_hint(self):
+        from unittest.mock import patch, Mock
+        from desktop import disable_minimize
+
+        with patch("Xlib.display.Display") as connect:
+            d = connect.return_value
+            window = d.create_resource_object.return_value
+            d.intern_atom.return_value = 123
+            for before, after in [
+                (None, [1, 9, 0, 0, 0]),
+                ([2, 0, 0, 0, 0], [3, 9, 0, 0, 0]),
+                ([3, 5, 0, 0, 0], [3, 13, 0, 0, 0]),
+                ([3, 44, 0, 0, 0], [3, 36, 0, 0, 0]),
+            ]:
+                window.get_full_property.return_value = (
+                    Mock(value=before) if before else None
+                )
+                disable_minimize(77)
+                d.intern_atom.assert_called_with("_MOTIF_WM_HINTS")
+                window.change_property.assert_called_with(123, 123, 32, after)
+
     def test_ornament_panel(self):
         from unittest.mock import patch
 
@@ -1644,9 +1695,9 @@ sys.exit(orloj.main())
         app.processEvents()
         from PySide6.QtTest import QTest
 
-        with patch("desktop.set_wm_state") as request, patch(
-            "desktop.on_all_workspaces", return_value=True
-        ) as actual:
+        with patch("desktop.disable_minimize") as minimize, patch(
+            "desktop.set_wm_state"
+        ) as request, patch("desktop.on_all_workspaces", return_value=True) as actual:
             w.toggle_desktop()
             d = w.ornament
             d.hide()
@@ -1656,6 +1707,7 @@ sys.exit(orloj.main())
                 app.processEvents()
                 wid = int(d.winId())
                 request.assert_called_with(wid, "_NET_WM_STATE_SKIP_TASKBAR", True)
+                minimize.assert_called_with(wid)
                 original = d.below
                 with patch("desktop.set_workspaces") as desktops, patch.object(
                     d, "setWindowFlag"
