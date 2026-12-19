@@ -175,11 +175,24 @@ pressing **OK**. Orloj still opens at the last location you used.
 
 [![Location settings for Buenos Aires](screenshots/location.png)](screenshots/location.png)
 
-The 288 presets include the 18 Czech cities above 50,000 inhabitants
+The 301 presets include the 18 Czech cities above 50,000 inhabitants
 plus Karlovy Vary, the European capitals, national capitals worldwide
 (including countries below 100,000), several additional seats of
 government and all 50 US state capitals. A city can belong to several
-groups. The **Other locations** group includes Tromsø and Longyearbyen.
+groups. **Other locations** includes Tromsø and Longyearbyen in the north
+and a selection of places in the Southern Hemisphere.
+
+- North of 55° S, try Hobart, Port Stanley, Punta Arenas, Río Grande or Puerto Williams.
+- Just south of 55° S, compare Puerto Toro with Cape Horn.
+- Search for **Antarctica** to find J. G. Mendel, Rothera, Mawson, Davis,
+  McMurdo and Amundsen–Scott South Pole Station.
+
+For a striking comparison, select the South Pole and switch between
+21 June (polar night) and 21 December (polar day). All meridians meet
+there, so the model uses 0° as its reference longitude and New Zealand
+standard time for the clock. For the Czech J. G. Mendel Station on James
+Ross Island, the preset assumes UTC−03:00. You can adjust the offset
+to match an expedition’s schedule.
 
 ### Your own locations
 
@@ -236,7 +249,9 @@ Changes to saved locations, stars and categories take effect immediately.
 
 The first time you open **Location…**, the app creates
 `locations/locations.sqlite3` from the bundled `locations/catalogue.sqlite3`.
-It imports any existing `locations/custom.json` once and leaves the file
+Opening **Location…** after an upgrade adds missing presets while preserving
+your saved locations, favorites and category assignments.
+On first setup, the app imports any existing `locations/custom.json` once and leaves the file
 untouched. If moving from a JSON installation to a new directory, copy
 that file into `locations/` before opening the dialogue for the first time.
 
@@ -637,8 +652,14 @@ from [GeoNames](https://www.geonames.org/about.html) via
 [geonamescache](https://pypi.org/project/geonamescache/3.0.2/).
 GeoNames data are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The selection, aliases, categories and fixed offsets are specific to
-this app. Elevations are approximate city values. The observer model
+this app. Elevations are approximate. The observer model
 uses elevation, but assumes a level horizon without local terrain.
+Southern references include the Chilean weather stations at
+[Puerto Toro](https://climatologia.meteochile.gob.cl/application/informacion/fichaDeEstacion/550003)
+and [Cape Horn](https://climatologia.meteochile.gob.cl/application/informacion/fichaDeEstacion/550002),
+the [British Antarctic Survey station list](https://legacy.bas.ac.uk/met/READER/surface/stationpt.html)
+and [NOAA’s South Pole site](https://gml.noaa.gov/grad/antuv/SouthPole.jsp).
+
 The [Czech city selection](https://en.wikipedia.org/wiki/Czech_Republic#Largest_cities)
 uses municipal populations at 1 January 2026.
 

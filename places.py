@@ -207,8 +207,12 @@ class Store:
                                 (row["id"],),
                             )
                 # Negative IDs are reserved for bundled cities. Keep favorites and memberships.
-                if version == 0:
-                    for p, r in CITIES:
+                existing = {
+                    row[0]
+                    for row in self.db.execute("SELECT id FROM locations WHERE id < 0")
+                }
+                for p, r in CITIES:
+                    if -r["id"] not in existing:
                         self.db.execute(
                             """INSERT INTO locations(id,name,lat,lon,elevation,zone,minutes,mode,projection,offset_override,country,region,code,aliases,categories)
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
@@ -221,6 +225,7 @@ class Store:
                                 r["categories"],
                             ),
                         )
+                if version == 0:
                     legacy = Path(path).with_name("custom.json")
                     if legacy.is_file():
                         items = json.loads(legacy.read_text(encoding="utf8"))

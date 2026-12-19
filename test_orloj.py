@@ -689,6 +689,34 @@ class Model(unittest.TestCase):
             store.db.close()
         w.close()
 
+    def test_southern_catalogue_upgrade(self):
+        from pathlib import Path
+        from places import Store, CITIES
+        from model import polar_status
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "locations.sqlite3"
+            store = Store(path)
+            ident = next(r["id"] for p, r in store.rows() if p.name == "Ushuaia")
+            group = store.category("Voyage")
+            store.favorite(ident, True)
+            store.assign(ident, group, True)
+            with store.db:
+                store.db.execute("DELETE FROM locations WHERE id < -288")
+            store.db.close()
+            store = Store(path)
+            self.addCleanup(store.db.close)
+            self.assertEqual(len(list(store.rows())), len(CITIES))
+            self.assertEqual([p.name for p, r in store.rows(group)], ["Ushuaia"])
+            self.assertEqual([p.name for p, r in store.rows("favorites")], ["Ushuaia"])
+            other = {p.name: p for p, r in store.rows("other")}
+            self.assertIn("Port Stanley", other)
+            self.assertLess(other["Puerto Toro"].lat, -55)
+            pole = other["Amundsen–Scott South Pole Station"]
+            self.assertEqual(pole.lat, -90)
+            self.assertEqual(polar_status(date(2026, 6, 21), pole), "Polar night")
+            self.assertEqual(polar_status(date(2026, 12, 21), pole), "Polar day")
+
     def test_sqlite_locations(self):
         import json, sqlite3
         from pathlib import Path
