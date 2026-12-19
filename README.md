@@ -63,6 +63,7 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `Esc` | Return to the normal window with all controls visible. | Full screen, ornament |
 | `F11` | Enter full screen. Press again to return to the normal window. | All modes |
 | `O` | Enter the desktop ornament. Press again to return to the normal window. | All modes |
+| `I` | Show or dismiss the information bubble. | Ornament |
 | `T` | Show or hide the upper and lower text together. | Full screen, ornament |
 | `V` | Cycle through **Both dials**, **Astrolabe** and **Calendar**. | All modes |
 | `A` | Switch between **Horizontal** and **Vertical**. | All modes |
@@ -426,6 +427,13 @@ Use `--window` or `--desktop` to override the saved startup mode.
 bash run.sh --window
 bash run.sh --desktop
 ```
+
+Press `I` or choose **Information** from the ornament’s right-click menu
+for a ten-second view of the dial date and time, local civil time,
+sunrise and sunset (or polar day or night), and the day’s saint or feast.
+The bubble updates while the clock runs. It shows the playback speed
+unless paused, and the active model with its start date for **Gears**.
+Press `I` again to dismiss it early. The `T` setting stays unchanged.
 
 On X11, the ornament asks the window manager to hide its taskbar button.
 To bring back the normal window, right-click a dial and choose **Normal

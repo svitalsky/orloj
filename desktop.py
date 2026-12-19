@@ -2,12 +2,13 @@
 
 import sys
 from saints import ENTRIES
-from PySide6.QtCore import Qt, QTimer, QPoint, QEvent
+from PySide6.QtCore import Qt, QTimer, QPoint, QEvent, QRect
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication
 from PySide6.QtWidgets import (
     QWidget,
     QMenu,
     QVBoxLayout,
+    QGridLayout,
     QLabel,
     QGraphicsDropShadowEffect,
 )
@@ -76,12 +77,132 @@ def on_all_workspaces(wid):
         d.close()
 
 
+class InfoBubble(QWidget):
+    """Short-lived, non-interactive companion to the ornament."""
+
+    def __init__(self, host):
+        super().__init__(
+            host,
+            Qt.ToolTip
+            | Qt.FramelessWindowHint
+            | Qt.WindowDoesNotAcceptFocus
+            | Qt.WindowTransparentForInput,
+        )
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.timeout = QTimer(self)
+        self.timeout.setSingleShot(True)
+        self.timeout.timeout.connect(self.hide)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        card = QWidget()
+        card.setObjectName("card")
+        card.setStyleSheet("""
+            #card {background:#101f2a; border:1px solid #bd9754; border-radius:14px}
+            QLabel {font:14px 'DejaVu Sans'; color:#fff1d2; background:transparent}
+            QLabel#title {font:bold 12px 'DejaVu Sans'; color:#e7bc70; letter-spacing:2px}
+            QLabel#dial {font:bold 18px 'DejaVu Serif'; color:#ffdf9a}
+            QLabel#key {color:#b4cad3; font-size:13px}
+        """)
+        box.addWidget(card)
+        grid = QGridLayout(card)
+        grid.setContentsMargins(18, 15, 18, 16)
+        grid.setHorizontalSpacing(16)
+        grid.setVerticalSpacing(8)
+        grid.setColumnStretch(1, 1)
+
+        def label(role, row, col=0, span=1, text=""):
+            field = QLabel(objectName=role)
+            field.setTextFormat(Qt.PlainText)
+            field.setText(text)
+            field.setWordWrap(role != "key")
+            field.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+            grid.addWidget(field, row, col, 1, span)
+            return field
+
+        label("title", 0, 0, 2, "PRAŽSKÝ ORLOJ")
+        self.dial = label("dial", 1, 0, 2)
+        rule = QWidget()
+        rule.setFixedHeight(1)
+        rule.setStyleSheet("background:#475457")
+        grid.addWidget(rule, 2, 0, 1, 2)
+        self.fields = {}
+        for row, name in enumerate(
+            ("Civil time", "Daylight", "Calendar", "Playback", "Model"), 3
+        ):
+            self.fields[name] = (label("key", row, text=name), label("value", row, 1))
+
+    def refresh(self):
+        host = self.parentWidget()
+        c = host.clock
+        t = c.face.s.time
+        self.dial.setText(f"{t:%d. %m. %Y}   ·   {t:%H:%M:%S %Z}")
+        self.fields["Civil time"][1].setText(c.city_text)
+        self.fields["Daylight"][1].setText(
+            c.polar or f"Sunrise {c.rise_text}   ·   Sunset {c.set_text}"
+        )
+        self.fields["Calendar"][1].setText(c.feast)
+        rate = c.rate.currentText()
+        n = c.factor.value()
+        if rate == "Day per N seconds":
+            rate = f"1 day per {n} second" + ("s" if n != 1 else "")
+        elif rate == "N days per second":
+            rate = f"{n} day" + ("s" if n != 1 else "") + " per second"
+        for field in self.fields["Playback"]:
+            field.setVisible(c.speed != 0)
+        self.fields["Playback"][1].setText(rate if c.speed != 0 else "")
+        model = c.model.currentText()
+        if c.model.currentIndex() == 1:
+            model += f"   ·   Start {c.gear_date:%d. %m. %Y}"
+        self.fields["Model"][1].setText(model)
+        area = host.screen().availableGeometry()
+        width = min(390, area.width())
+        self.setFixedWidth(width)
+        self.layout().invalidate()
+        self.resize(width, self.layout().totalHeightForWidth(width))
+        self.reposition()
+
+    def reposition(self):
+        host = self.parentWidget()
+        area = host.screen().availableGeometry()
+        rect = host.frameGeometry()
+        w, h = self.width(), self.height()
+        x, y = rect.center().x() - w // 2, rect.center().y() - h // 2
+
+        def clamp(left, top):
+            return QPoint(
+                max(area.left(), min(left, area.right() - w + 1)),
+                max(area.top(), min(top, area.bottom() - h + 1)),
+            )
+
+        for left, top in (
+            (rect.right() + 12, y),
+            (rect.left() - w - 12, y),
+            (x, rect.bottom() + 12),
+            (x, rect.top() - h - 12),
+        ):
+            point = clamp(left, top)
+            if not QRect(point, self.size()).intersects(rect):
+                self.move(point)
+                return
+        self.move(clamp(x, y))
+
+    def toggle(self):
+        if self.isVisible():
+            self.hide()
+        else:
+            self.refresh()
+            self.show()
+            self.timeout.start(10000)
+
+
 class Ornament(QWidget):
     def __init__(self, clock):
         super().__init__(
             None, Qt.Window | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
         )
         self.clock = clock
+        self.bubble = InfoBubble(self)
         self.setWindowTitle("Pražský orloj · Desktop")
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setCursor(Qt.OpenHandCursor)
@@ -121,6 +242,8 @@ class Ornament(QWidget):
             self.labels.append(label)
             self.box.addWidget(label)
         self.setWindowFlag(Qt.WindowStaysOnBottomHint, self.below)
+        info = QShortcut(QKeySequence("I"), self, activated=self.bubble.toggle)
+        info.setAutoRepeat(False)
         for key, fn in [
             ("O", clock.toggle_desktop),
             ("Escape", clock.toggle_desktop),
@@ -147,6 +270,10 @@ class Ornament(QWidget):
         # Wait for the window manager to finish mapping or dismissing it.
         if event.type() in (QEvent.WindowBlocked, QEvent.WindowUnblocked):
             self.schedule_workspace_restore()
+        if event.type() in (QEvent.Hide, QEvent.WindowBlocked):
+            self.bubble.hide()
+        elif event.type() in (QEvent.Move, QEvent.Resize) and self.bubble.isVisible():
+            self.bubble.reposition()
         return super().event(event)
 
     def schedule_workspace_restore(self):
@@ -433,6 +560,7 @@ class Ornament(QWidget):
                     lambda i=i, ctrl=control: ctrl.setCurrentIndex(i),
                     i == control.currentIndex(),
                 )
+        option(m, "Information\tI", self.bubble.toggle)
         option(m, "Show text\tT", self.toggle_text, self.text)
         option(m, "Gothic numerals\tG", c.cycle_gothic, c.face.gothic)
         option(m, "Larger\t+", lambda: self.zoom(1))

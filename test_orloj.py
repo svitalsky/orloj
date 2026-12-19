@@ -802,6 +802,66 @@ class Model(unittest.TestCase):
         self.assertIsNone(w.speed)
         w.close()
 
+    def test_ornament_info(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from places import HOME, CITIES
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.set_place(HOME)
+        w.show()
+        w.toggle_desktop()
+        d = w.ornament
+        d.activateWindow()
+        app.processEvents()
+        text = d.text
+        b = d.bubble
+        QTest.keyClick(d, Qt.Key_I)
+        app.processEvents()
+        self.assertTrue(b.isVisible())
+        self.assertTrue(d.isActiveWindow())
+        self.assertEqual(b.timeout.interval(), 10000)
+
+        def value(key):
+            return b.fields[key][1].text()
+
+        self.assertEqual(value("Playback"), "Live")
+        self.assertEqual(value("Model"), "Sky")
+        self.assertEqual(value("Civil time"), w.city_text)
+        self.assertIn(w.rise_text, value("Daylight"))
+        self.assertIn(w.set_text, value("Daylight"))
+        w.freeze(datetime(2026, 6, 21, 12, 30, 45, tzinfo=CET))
+        self.assertIn("12:30:45 CET", b.dial.text())
+        self.assertEqual(value("Calendar"), w.feast)
+        self.assertTrue(all(not field.isVisible() for field in b.fields["Playback"]))
+        w.gear_date = date(2027, 3, 14)
+        w.model.setCurrentText("Gears")
+        self.assertIn("14. 03. 2027", value("Model"))
+        w.set_place(next(p for p, r in CITIES if p.name == "Tromsø"))
+        self.assertEqual(value("Daylight"), "Polar day")
+        for rate in ("Day per N seconds", "N days per second"):
+            w.rate.setCurrentText(rate)
+            w.factor.setValue(17)
+            self.assertIn("17", value("Playback"))
+            self.assertTrue(b.fields["Playback"][1].isVisible())
+        area = d.screen().availableGeometry()
+        d.move(area.bottomRight() - d.rect().bottomRight())
+        app.processEvents()
+        self.assertTrue(area.contains(b.geometry()))
+        QTest.keyClick(d, Qt.Key_I)
+        self.assertFalse(b.isVisible())
+        QTest.keyClick(d, Qt.Key_I)
+        b.timeout.start(20)
+        QTest.qWait(80)
+        self.assertFalse(b.isVisible())
+        self.assertEqual(d.text, text)
+        QTest.keyClick(d, Qt.Key_I)
+        w.toggle_desktop()
+        self.assertFalse(b.isVisible())
+        w.set_place(HOME)
+        w.close()
+
     def test_ornament_date(self):
         from PySide6.QtCore import Qt, QDate, QTime
         from PySide6.QtWidgets import QDateTimeEdit

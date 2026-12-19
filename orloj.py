@@ -803,8 +803,10 @@ class Clock(QWidget):
         self.daylight_text = f"{self.city_text}     •     {events}"
         self.info.setText(f"{self.daylight_text}     •     {self.feast}")
 
-        if self.ornament and self.ornament.text:
+        if self.ornament:
             self.ornament.update_text()
+            if self.ornament.bubble.isVisible():
+                self.ornament.bubble.refresh()
 
     def closeEvent(self, event):
         if self.help_window:
