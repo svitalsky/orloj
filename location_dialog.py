@@ -4,7 +4,6 @@ import re
 import sqlite3
 from zoneinfo import available_timezones
 from PySide6.QtCore import Qt, QSignalBlocker
-from PySide6.QtGui import QShortcut, QKeySequence
 from PySide6.QtWidgets import (
     QDialog,
     QFormLayout,
@@ -22,6 +21,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QDialogButtonBox,
 )
+from list_navigation import connect_search_arrows
 from places import (
     Store,
     DATABASE,
@@ -299,9 +299,7 @@ class LocationDialog(QDialog):
         self.mode.currentIndexChanged.connect(self.offset_controls)
         self.override.toggled.connect(self.offset_controls)
         self.reload(prefer=current, detached=(current, None))
-        down = QShortcut(QKeySequence("Down"), self.search)
-        down.setContext(Qt.WidgetShortcut)
-        down.activated.connect(self.list.setFocus)
+        connect_search_arrows(self.search, self.list)
         self.search.setFocus()
         self.setStyleSheet(
             self.styleSheet()

@@ -322,6 +322,45 @@ class Model(unittest.TestCase):
         w.timer.stop()
         w.close()
 
+    def test_search_arrows(self):
+        from orloj import FeastDialog
+        from location_dialog import LocationDialog
+        from places import HOME
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        feast = FeastDialog(w, datetime(2026, 6, 21, tzinfo=CET))
+        location = LocationDialog(w, HOME, ":memory:")
+        for dialog, results in ((feast, feast.results), (location, location.list)):
+            dialog.show()
+            dialog.activateWindow()
+            app.processEvents()
+            start = results.currentRow()
+            self.assertGreater(start, 0)
+            for key, step in ((Qt.Key_Up, -1), (Qt.Key_Down, 1)):
+                results.setCurrentRow(start)
+                dialog.search.setFocus()
+                QTest.keyClick(dialog.search, key)
+                self.assertEqual(results.currentRow(), start + step)
+                self.assertTrue(results.hasFocus())
+                QTest.keyClick(results, key)
+                self.assertEqual(results.currentRow(), start + 2 * step)
+                edge = 0 if step < 0 else results.count() - 1
+                results.setCurrentRow(edge)
+                dialog.search.setFocus()
+                QTest.keyClick(dialog.search, key)
+                self.assertEqual(results.currentRow(), edge)
+            dialog.search.setFocus()
+            dialog.search.setText("zzzzzzzz")
+            for key in (Qt.Key_Up, Qt.Key_Down):
+                QTest.keyClick(dialog.search, key)
+                self.assertTrue(dialog.search.hasFocus())
+                self.assertEqual(results.currentRow(), -1)
+            dialog.close()
+        w.close()
+
     def test_locations(self):
         from places import CITIES, HOME, Place
         from model import daylight, polar_status

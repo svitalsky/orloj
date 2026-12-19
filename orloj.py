@@ -48,6 +48,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
 )
 from model import DEFAULT_GEAR_DATE, state, index, CET, polar_status
+from list_navigation import connect_search_arrows
 from places import HOME, Place
 from location_dialog import LocationDialog
 import dials
@@ -259,9 +260,7 @@ class FeastDialog(QDialog):
         self.results.itemActivated.connect(self.accept)
         self.search.textChanged.connect(self.filter_entries)
         layout.addWidget(self.buttons)
-        down = QShortcut(QKeySequence("Down"), self.search)
-        down.setContext(Qt.WidgetShortcut)
-        down.activated.connect(self.results.setFocus)
+        connect_search_arrows(self.search, self.results)
         self.filter_entries("")
         self.results.setCurrentRow(index(instant.date()))
         self.results.scrollToItem(self.results.currentItem())

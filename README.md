@@ -112,7 +112,8 @@ pause and again to resume at the same speed.
 Press `F` or choose **Date… → Feast…** to search the 365 Czech inscriptions on
 the calendar plate. Capitalisation and accents are optional. Try
 `vaclav` to see three entries, then select **S.Václava muč.** for
-28 September. Press `↓` to move from the search box into the list.
+28 September. From the search box, press `↑` or `↓` to move directly
+to the previous or next result. The same keys work in **Location…**.
 
 The year defaults to the displayed year. Change it if needed, then
 double-click an entry or press **OK**. With `F`, the clock pauses on
