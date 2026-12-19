@@ -4,6 +4,8 @@
 import os
 import sys
 import sqlite3
+from dataclasses import replace
+import chronology
 from math import radians
 from zoneinfo import ZoneInfo
 import unicodedata
@@ -40,6 +42,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QComboBox,
+    QCheckBox,
     QDateEdit,
     QDateTimeEdit,
     QLineEdit,
@@ -84,6 +87,7 @@ class Face(QWidget):
         self.plate = layer(2400, dials.calendar, self.img)
         self.cache = {}
         self.s = state(datetime.now(CET), place=place)
+        self.plate_day = self.s.time.date()
 
     def paintEvent(self, event):
         w, h = self.width(), self.height()
@@ -121,7 +125,7 @@ class Face(QWidget):
                 else:
                     dials.frame(p)
                     p.save()
-                    p.rotate(index(self.s.time.date()) * 360 / 365)
+                    p.rotate(index(self.plate_day) * 360 / 365)
                     p.drawImage(box, self.cache[side][1])
                     p.restore()
                     dials.pointer(p, self.img)
@@ -310,11 +314,13 @@ def search_key(text):
 
 
 class FeastDialog(QDialog):
-    def __init__(self, parent, instant):
+    def __init__(self, parent, instant, clock=None):
         super().__init__(parent)
         self.setWindowTitle("Saints and feasts · Mánes calendar")
         self.resize(420, 470)
         self.instant = instant
+        self.clock = clock or parent
+        current = self.clock.calendar.label(instant.date())
         layout = QVBoxLayout(self)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search by saint or feast…")
@@ -326,21 +332,26 @@ class FeastDialog(QDialog):
         row = QHBoxLayout()
         row.addWidget(QLabel("Year"))
         self.year = QSpinBox()
-        self.year.setRange(1800, 2199)
-        self.year.setValue(instant.year)
+        self.year.setRange(1400, 3000)
+        self.year.setValue(current.year)
         row.addWidget(self.year)
         row.addStretch()
-        row.addWidget(QLabel(f"Keep {instant:%H:%M:%S} {instant.tzname()}"))
+        self.status = QLabel()
+        row.addWidget(self.status)
         layout.addLayout(row)
         self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
-        self.results.itemActivated.connect(self.accept)
+        self.results.itemActivated.connect(
+            lambda: self.accept() if self.selected_time() else None
+        )
+        self.year.valueChanged.connect(self.validate_day)
+        self.results.currentRowChanged.connect(self.validate_day)
         self.search.textChanged.connect(self.filter_entries)
         layout.addWidget(self.buttons)
         connect_search_arrows(self.search, self.results)
         self.filter_entries("")
-        self.results.setCurrentRow(index(instant.date()))
+        self.results.setCurrentRow(index(current))
         self.results.scrollToItem(self.results.currentItem())
         self.search.setFocus()
 
@@ -354,14 +365,29 @@ class FeastDialog(QDialog):
                 self.results.addItem(f"{day:%d. %m.}    {ENTRIES[i]}")
                 self.results.item(self.results.count() - 1).setData(Qt.UserRole, i)
         self.results.setCurrentRow(0)
-        self.buttons.button(QDialogButtonBox.Ok).setEnabled(bool(self.results.count()))
+        self.validate_day()
+
+    def validate_day(self):
+        chosen = self.selected_time()
+        self.buttons.button(QDialogButtonBox.Ok).setEnabled(chosen is not None)
+        if chosen:
+            calendar = self.clock.calendar.system(chosen.date()).name()
+            self.status.setText(f"{calendar} · Keep {chosen:%H:%M:%S %Z}")
+        else:
+            self.status.setText(
+                "Date skipped at reform" if self.results.currentItem() else ""
+            )
 
     def selected_time(self):
+        if not self.results.currentItem():
+            return None
         i = self.results.currentItem().data(Qt.UserRole)
-        day = datetime(2001, 1, 1) + timedelta(days=i)
-        return self.instant.replace(
-            year=self.year.value(), month=day.month, day=day.day
-        )
+        day = date(2001, 1, 1) + timedelta(days=i)
+        actual = self.clock.calendar.resolve(self.year.value(), day.month, day.day)
+        if actual:
+            return datetime.combine(
+                actual, self.instant.time(), tzinfo=self.clock.dial_place(actual).clock
+            )
 
 
 RATES = {
@@ -491,7 +517,11 @@ class Clock(QWidget):
             self.gear_date = date.fromisoformat(
                 self.settings.value("gearDate", DEFAULT_GEAR_DATE.isoformat())
             )
-            if not 1800 <= self.gear_date.year <= 2199:
+            if (
+                not date(1400, 1, 1)
+                <= self.gear_date
+                <= chronology.Calendar(HOME, "Julian").last
+            ):
                 self.gear_date = DEFAULT_GEAR_DATE
         except (ValueError, TypeError):
             self.gear_date = DEFAULT_GEAR_DATE
@@ -533,6 +563,38 @@ class Clock(QWidget):
         models.addWidget(self.model, 1)
         models.addWidget(self.gear_button)
         form.addRow("Model", models)
+        self.calendar_mode = combo(chronology.MODES)
+        self.calendar_mode.setCurrentText(
+            self.settings.value("calendarMode", "Automatic")
+        )
+        form.addRow("Calendar", self.calendar_mode)
+        self.reform_date = QDateEdit()
+        self.reform_date.setDisplayFormat("dd.MM.yyyy")
+        self.reform_date.setCalendarPopup(True)
+        self.reform_date.setDateRange(date(1401, 1, 1), date(3000, 12, 31))
+        try:
+            reform = date.fromisoformat(
+                self.settings.value("firstGregorian", "1582-10-15")
+            )
+        except (ValueError, TypeError):
+            reform = date(1582, 10, 15)
+        self.reform_date.setDate(reform)
+        form.addRow("First Gregorian day", self.reform_date)
+        self.reform_note = QLabel()
+        self.reform_note.setStyleSheet("color:#b4cbd0;font-size:12px")
+        form.addRow(self.reform_note)
+        self.auto_time = QCheckBox("Automatic Dial time")
+        self.auto_time.setChecked(
+            self.settings.value("automaticDialTime", False, type=bool)
+        )
+        self.auto_time.setToolTip(
+            "Use local mean solar time before 1880 and the location’s Dial time from 1880 onwards."
+        )
+        form.addRow(self.auto_time)
+        self.calendar_mode.currentTextChanged.connect(self.history_changed)
+        self.reform_date.dateChanged.connect(self.history_changed)
+        self.auto_time.toggled.connect(self.history_changed)
+        self.configure_history()
         form.addRow("Window mode", self.window_mode)
         form.addRow("View dials", self.view)
         form.addRow("Arrangement", self.arrangement)
@@ -594,6 +656,36 @@ class Clock(QWidget):
         if self.settings.contains("geometry"):
             self.restoreGeometry(self.settings.value("geometry"))
         self.change(0)
+
+    def configure_history(self):
+        mode = self.calendar_mode.currentText()
+        self.calendar = chronology.Calendar(
+            self.place, mode, self.reform_date.date().toPython()
+        )
+        self.preferences.layout().setRowVisible(
+            self.reform_date, mode == "Custom reform"
+        )
+        self.reform_note.setText(self.calendar.transition())
+        self.solar_place = replace(self.place, mode=2)
+
+    def history_changed(self):
+        self.settings.setValue("calendarMode", self.calendar_mode.currentText())
+        self.settings.setValue(
+            "firstGregorian", self.reform_date.date().toPython().isoformat()
+        )
+        self.settings.setValue("automaticDialTime", self.auto_time.isChecked())
+        self.configure_history()
+        self.refresh()
+
+    def dial_place(self, day):
+        if self.auto_time.isChecked() and day < self.calendar.standard_from:
+            return self.solar_place
+        return self.place
+
+    def dial_now(self):
+        t = self.place.wall(self.now())
+        dial = self.dial_place(t.date())
+        return dial, dial.wall(t)
 
     def select_window_mode(self, index):
         if index != int(self.ornament is not None):
@@ -683,7 +775,7 @@ class Clock(QWidget):
             return datetime.now(CET)
         elapsed = (time.monotonic() - self.start) * self.speed
         # A long delay at the fastest rate could exceed datetime.max.
-        limit = datetime(2200, 1, 2, tzinfo=CET)
+        limit = datetime(3001, 2, 1, tzinfo=CET)
         if elapsed >= (limit - self.anchor).total_seconds():
             return limit
         return self.anchor + timedelta(seconds=elapsed)
@@ -824,6 +916,7 @@ class Clock(QWidget):
             self.face.base = layer(2000, dials.backdrop, radians(place.dial_latitude))
             self.face.cache.clear()
         self.place = place
+        self.configure_history()
         self.refresh_home_button()
         self.settings.setValue("observer", place.encode())
         self.refresh()
@@ -831,7 +924,6 @@ class Clock(QWidget):
             self.ornament.fit()
 
     def choose_gear_date(self):
-        from PySide6.QtCore import QDate
 
         dialog = QDialog(self.preferences if self.preferences.isVisible() else self)
         dialog.setWindowTitle("Gears · Start date")
@@ -843,16 +935,23 @@ class Clock(QWidget):
         )
         field = QDateEdit()
         field.setDisplayFormat("dd.MM.yyyy")
-        field.setCalendarPopup(True)
-        field.setDateRange(QDate(1800, 1, 1), QDate(2199, 12, 31))
-        field.setDate(self.gear_date)
         layout.addWidget(field)
+        status = QLabel()
+        layout.addWidget(status)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        dates = chronology.DateField(
+            field,
+            self.calendar,
+            status,
+            buttons.button(QDialogButtonBox.Ok),
+            lambda day: self.dial_place(day).clock,
+        )
+        dates.set(self.gear_date)
         buttons.addButton("Dial date", QDialogButtonBox.ActionRole).clicked.connect(
-            lambda: field.setDate(self.face.s.time.date())
+            lambda: dates.set(self.face.s.time.date())
         )
         buttons.addButton("Default", QDialogButtonBox.ResetRole).clicked.connect(
-            lambda: field.setDate(DEFAULT_GEAR_DATE)
+            lambda: dates.set(DEFAULT_GEAR_DATE)
         )
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
@@ -864,7 +963,7 @@ class Clock(QWidget):
         dialog.deleteLater()
 
     def pick_feast(self, parent, instant):
-        dialog = FeastDialog(parent, instant)
+        dialog = FeastDialog(parent, instant, self)
         try:
             if dialog.exec() and dialog.results.currentRow() >= 0:
                 return dialog.selected_time()
@@ -872,15 +971,15 @@ class Clock(QWidget):
             dialog.deleteLater()
 
     def choose_feast(self):
-        chosen = self.pick_feast(self, self.place.wall(self.now()))
+        chosen = self.pick_feast(self, self.dial_now()[1])
         if chosen is not None:
             self.freeze(chosen)
 
     def choose(self):
         dialog = QDialog(self.ornament or self)
-        dialog.setWindowTitle(f"Date and time · {self.place.name} · {self.place.clock}")
+        dialog.setWindowTitle(f"Date and time · {self.place.name}")
         layout = QVBoxLayout(dialog)
-        t = self.place.wall(self.now())
+        _, t = self.dial_now()
 
         class DialDateEdit(QDateTimeEdit):
             def keyPressEvent(self, event):
@@ -892,30 +991,37 @@ class Clock(QWidget):
                 super().keyPressEvent(event)
 
         edit = DialDateEdit()
-        from PySide6.QtCore import QTimeZone
-
-        edit.setTimeZone(QTimeZone.utc())
-        from PySide6.QtCore import QDateTime, QDate, QTime
+        from PySide6.QtCore import QTime
 
         edit.setDisplayFormat("dd.MM.yyyy   HH:mm:ss")
-        edit.setDateRange(QDate(1800, 1, 1), QDate(2199, 12, 31))
-        edit.setDateTime(
-            QDateTime(
-                QDate(t.year, t.month, t.day),
-                QTime(t.hour, t.minute, t.second),
-                QTimeZone.utc(),
-            )
-        )
-        edit.setCalendarPopup(True)
         layout.addWidget(edit)
+        status = QLabel()
+        layout.addWidget(status)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        dates = chronology.DateField(
+            edit,
+            self.calendar,
+            status,
+            buttons.button(QDialogButtonBox.Ok),
+            lambda day: self.dial_place(day).clock,
+        )
+        dates.set(t.date())
+        edit.setTime(QTime(t.hour, t.minute, t.second))
+
+        def selected():
+            day = edit.date().toPython()
+            return datetime.combine(
+                day, edit.time().toPython(), tzinfo=self.dial_place(day).clock
+            )
 
         def from_feast():
-            instant = edit.dateTime().toPython().replace(tzinfo=self.place.clock)
-            chosen = self.pick_feast(dialog, instant)
+            edit.interpretText()
+            if not buttons.button(QDialogButtonBox.Ok).isEnabled():
+                return
+            chosen = self.pick_feast(dialog, selected())
             if chosen is not None:
-                edit.setDate(QDate(chosen.year, chosen.month, chosen.day))
+                dates.set(chosen.date())
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         feast = buttons.addButton("Feast…", QDialogButtonBox.ActionRole)
         feast.setAutoDefault(False)
         feast.clicked.connect(from_feast)
@@ -924,7 +1030,7 @@ class Clock(QWidget):
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
         if dialog.exec():
-            self.freeze(edit.dateTime().toPython().replace(tzinfo=self.place.clock))
+            self.freeze(selected())
         dialog.deleteLater()
         if self.ornament:
             self.ornament.activateWindow()
@@ -954,15 +1060,33 @@ class Clock(QWidget):
         self.showNormal()
 
     def refresh(self):
-        t = self.place.wall(self.now())
-        if not 1800 <= t.year <= 2199:
+        dial, t = self.dial_now()
+        calendar = self.calendar
+        if not calendar.first <= t.date() <= calendar.last:
+            early = t.date() < calendar.first
+            day = calendar.first if early else calendar.last
+            clock = self.dial_place(day).clock
             self.freeze(
-                datetime(1800, 1, 1, tzinfo=self.place.clock)
-                if t.year < 1800
-                else datetime(2199, 12, 31, 23, 59, 59, tzinfo=self.place.clock)
+                datetime.combine(
+                    day,
+                    (
+                        datetime.min.time()
+                        if early
+                        else datetime.max.time().replace(microsecond=0)
+                    ),
+                    tzinfo=clock,
+                )
             )
             return
-        s = state(t, self.model.currentIndex() == 1, self.place, self.gear_date)
+        s = state(
+            t,
+            self.model.currentIndex() == 1,
+            dial,
+            self.gear_date,
+            self.dial_place(self.gear_date),
+        )
+        self.face.plate_day = calendar.label(t.date())
+        self.date_text = self.face.plate_day.text()
         self.face.s = s
         self.face.gothic = bool(self.numerals.currentIndex())
         self.face.horizontal = self.arrangement.currentIndex() == 0
@@ -972,19 +1096,19 @@ class Clock(QWidget):
             filter(None, (self.place.name, self.place.country))
         )
         self.head.setText(
-            f"PRAŽSKÝ ORLOJ\n{self.location_text}     ·     {t:%d. %m. %Y}     ·     {t:%H:%M:%S %Z}"
+            f"PRAŽSKÝ ORLOJ\n{self.location_text}     ·     {self.date_text}     ·     {t:%H:%M:%S %Z}"
         )
-        self.feast = entry(t.date())
+        self.feast = entry(self.face.plate_day)
         civil = t.astimezone(ZoneInfo(self.place.zone))
         if civil.date() == t.date():
             self.civil_text = f"{civil:%H:%M %Z}"
         else:
-            self.civil_text = f"{civil:%d.%m. %H:%M %Z}"
+            self.civil_text = (
+                f"{calendar.label(civil.date()).text(short=True)} {civil:%H:%M %Z}"
+            )
         self.rise_text = s.rise.strftime("%H:%M") if s.rise else "—"
         self.set_text = s.setting.strftime("%H:%M") if s.setting else "—"
-        self.polar = (
-            polar_status(t.date(), self.place) if not (s.rise or s.setting) else ""
-        )
+        self.polar = polar_status(t.date(), dial) if not (s.rise or s.setting) else ""
         events = (
             self.polar
             or f"Sunrise   {self.rise_text}     •     Sunset   {self.set_text}"

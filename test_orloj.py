@@ -12,6 +12,148 @@ from orloj import QApplication, Clock, QTimer
 
 
 class Model(unittest.TestCase):
+    def test_calendar_reforms(self):
+        from chronology import Calendar
+        from places import HOME, CITIES
+        from dataclasses import replace
+
+        for city, last, first in [
+            ("Praha", (1584, 1, 6), (1584, 1, 17)),
+            ("Brno", (1584, 10, 3), (1584, 10, 14)),
+            ("Opava", (1584, 1, 12), (1584, 1, 23)),
+            ("London", (1752, 9, 2), (1752, 9, 14)),
+            ("Moscow", (1918, 1, 31), (1918, 2, 14)),
+            ("Rome", (1582, 10, 4), (1582, 10, 15)),
+        ]:
+            with self.subTest(city=city):
+                rules = Calendar(next(p for p, r in CITIES if p.name == city))
+                self.assertEqual(rules.resolve(*last) + timedelta(days=1), date(*first))
+                self.assertTrue(rules.label(rules.resolve(*last)).julian)
+                self.assertFalse(rules.label(date(*first)).julian)
+                self.assertIsNone(
+                    rules.resolve(*((date(*first) - timedelta(days=1)).timetuple()[:3]))
+                )
+        julian = Calendar(HOME, "Julian")
+        self.assertEqual(julian.resolve(1500, 2, 29), date(1500, 3, 10))
+        self.assertIsNone(Calendar(HOME, "Gregorian").resolve(1500, 2, 29))
+        self.assertEqual(julian.resolve(2026, 1, 1), date(2026, 1, 14))
+        self.assertEqual(
+            Calendar(replace(HOME, country="Česko")).reform, date(1584, 1, 17)
+        )
+        for mode in ("Automatic", "Gregorian", "Julian", "Custom reform"):
+            rules = Calendar(HOME, mode, date(1752, 9, 14))
+            for actual in [
+                rules.first,
+                rules.last,
+                date(1500, 3, 10),
+                date(1582, 10, 10),
+                date(1880, 1, 1),
+            ]:
+                self.assertEqual(rules.resolve(*rules.label(actual)[:3]), actual)
+
+    def test_early_ephemeris(self):
+        from model import ephem_day, daylight
+        import ephem
+
+        # The day before the first Gregorian day in Rome was Julian 4 October.
+        self.assertEqual(
+            ephem_day(datetime(1582, 10, 14)), float(ephem.Date("1582/10/4"))
+        )
+        for d in [
+            date(1400, 1, 9),
+            date(1500, 3, 10),
+            date(1582, 10, 6),
+            date(3001, 1, 20),
+        ]:
+            for event in daylight(d):
+                self.assertEqual(event.date(), d)
+
+    def test_historical_clock(self):
+        from places import HOME
+        from dataclasses import replace
+        from orloj import FeastDialog, QDateTimeEdit, QDialogButtonBox
+        from PySide6.QtCore import QDate
+        from saints import ENTRIES
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.set_place(HOME)
+        w.show()
+        for option in ("calendarMode", "firstGregorian", "automaticDialTime"):
+            self.addCleanup(w.settings.remove, option)
+        w.auto_time.setChecked(True)
+        w.freeze(datetime(1584, 1, 16, 12, tzinfo=CET))
+        self.assertEqual(w.date_text, "06. 01. 1584 (Julian)")
+        self.assertEqual(w.feast, ENTRIES[5])
+        self.assertEqual(w.face.s.time.tzname(), "LMT")
+        w.step(1)
+        self.assertEqual(w.date_text, "17. 01. 1584")
+        self.assertEqual(w.feast, ENTRIES[16])
+        f = FeastDialog(w, w.face.s.time)
+        f.results.setCurrentRow(8)
+        self.assertFalse(f.buttons.button(QDialogButtonBox.Ok).isEnabled())
+        f.results.setCurrentRow(5)
+        self.assertEqual(f.selected_time().date(), date(1584, 1, 16))
+        f.close()
+        inputs = []
+
+        def change():
+            dialog = app.activeModalWidget()
+            edit = dialog.findChild(QDateTimeEdit)
+            original_time = edit.time()
+            edit.setDate(QDate(1400, 1, 1))
+            inputs.append(edit.time() == original_time)
+            inputs.append(edit.minimumTime().toString("HH:mm:ss"))
+            inputs.append(edit.maximumTime().toString("HH:mm:ss"))
+            edit.setDate(QDate(1600, 1, 1))
+            edit.setDate(QDate(1584, 1, 10))
+            inputs.append(
+                dialog.findChild(QDialogButtonBox)
+                .button(QDialogButtonBox.Ok)
+                .isEnabled()
+            )
+            edit.setDate(QDate(1500, 2, 28))
+            edit.setDate(edit.date().addDays(1))
+            inputs.append(edit.text()[:10])
+            dialog.accept()
+
+        QTimer.singleShot(20, change)
+        w.choose()
+        self.assertEqual(inputs, [True, "00:00:00", "23:59:59", False, "29.02.1500"])
+        self.assertEqual(w.face.s.time.date(), date(1500, 3, 10))
+        self.assertEqual(w.feast, ENTRIES[58])
+        sun = w.face.s.sun
+        w.calendar_mode.setCurrentText("Gregorian")
+        self.assertEqual(w.date_text, "10. 03. 1500")
+        self.assertEqual(w.face.s.sun, sun)
+        w.calendar_mode.setCurrentText("Custom reform")
+        w.reform_date.setDate(QDate(1752, 9, 14))
+        w.freeze(datetime(1752, 9, 13, 12, tzinfo=CET))
+        self.assertEqual(w.date_text, "02. 09. 1752 (Julian)")
+        for mode in (0, 1, 2):
+            w.set_place(replace(HOME, mode=mode))
+            w.freeze(datetime(1879, 12, 31, 12, tzinfo=CET))
+            self.assertEqual(w.face.s.time.tzname(), "LMT")
+            w.step(1)
+            self.assertEqual(w.face.s.time.tzinfo, w.place.clock)
+            w.step(-1)
+            self.assertEqual(w.face.s.time.tzname(), "LMT")
+            self.assertEqual(w.place.mode, mode)
+        w.set_place(HOME)
+        w.auto_time.setChecked(False)
+        self.assertEqual(w.face.s.time.tzname(), "CET")
+        w.auto_time.setChecked(True)
+        w.close()
+        w = Clock()
+        self.assertTrue(w.auto_time.isChecked())
+        self.assertEqual(w.calendar.reform, date(1752, 9, 14))
+        w.calendar_mode.setCurrentText("Julian")
+        w.freeze(datetime(1399, 12, 31, tzinfo=CET))
+        self.assertEqual(w.date_text, "01. 01. 1400 (Julian)")
+        w.freeze(datetime(3001, 2, 1, tzinfo=CET))
+        self.assertEqual(w.date_text, "31. 12. 3000 (Julian)")
+        w.close()
+
     def test_feasts(self):
         from saints import entry, ENTRIES
 

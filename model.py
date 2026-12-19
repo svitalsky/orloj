@@ -19,6 +19,15 @@ OUTER = RADIUS + OFFSET
 INNER = RADIUS - OFFSET
 
 
+# PyEphem parses pre-reform tuples as Julian. Use its continuous day count
+# in both directions so our Gregorian storage never passes through that switch.
+EPHEM_ZERO = datetime(1899, 12, 31, 12)
+
+
+def ephem_day(utc):
+    return (utc - EPHEM_ZERO).total_seconds() / 86400
+
+
 def observer(place=HOME):
     o = ephem.Observer()
     o.lat, o.lon, o.elevation = radians(place.lat), radians(place.lon), place.elevation
@@ -36,7 +45,7 @@ def high_latitude_events(o, start, end, place):
     sun = ephem.Sun()
 
     def height(seconds):
-        o.date = start + timedelta(seconds=seconds)
+        o.date = ephem_day(start) + seconds / 86400
         sun.compute(o)
         return sun.alt + sun.radius - o.horizon
 
@@ -95,9 +104,11 @@ def daylight(day, place=HOME):
         return high_latitude_events(o, start, end, place)
 
     def event(method):
-        o.date = start
+        o.date = ephem_day(start)
         try:
-            t = method(ephem.Sun()).datetime().replace(tzinfo=timezone.utc)
+            t = (EPHEM_ZERO + timedelta(days=float(method(ephem.Sun())))).replace(
+                tzinfo=timezone.utc
+            )
         except (ephem.AlwaysUpError, ephem.NeverUpError):
             return None
         local = place.wall(t)
@@ -109,7 +120,7 @@ def daylight(day, place=HOME):
 @lru_cache(128)
 def polar_status(day, place):
     o = observer(place)
-    o.date = (
+    o.date = ephem_day(
         datetime.combine(day, datetime.min.time(), tzinfo=place.clock)
         .astimezone(timezone.utc)
         .replace(tzinfo=None)
@@ -151,7 +162,7 @@ class State:
 
 def sky(t, place=HOME):
     o = observer(place)
-    o.date = t.astimezone(timezone.utc).replace(tzinfo=None)
+    o.date = ephem_day(t.astimezone(timezone.utc).replace(tzinfo=None))
     sun, moon = ephem.Sun(o), ephem.Moon(o)
     star = degrees(o.sidereal_time())
 
@@ -171,13 +182,13 @@ def reference(place, gear_date):
     return start.astimezone(timezone.utc), sky(start, place)
 
 
-def state(t, gears=False, place=HOME, gear_date=DEFAULT_GEAR_DATE):
+def state(t, gears=False, place=HOME, gear_date=DEFAULT_GEAR_DATE, gear_place=None):
     if t.utcoffset() is None:
         raise ValueError("An aware datetime is required")
     t = place.wall(t)
     hand = (hour(t) - 12) * 15
     if gears:
-        start, (z, _, m, p) = reference(place, gear_date)
+        start, (z, _, m, p) = reference(gear_place or place, gear_date)
         d = (t.astimezone(timezone.utc) - start).total_seconds() / 86400
         star = z + 360 * d * 366 / 365
         sun = hand

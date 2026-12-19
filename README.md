@@ -10,6 +10,7 @@ in a minute. You can display either dial on its own or both together.
 ## Contents
 
 - [Getting started](#getting-started) · [Display modes](#display-modes) · [Controls and shortcuts](#controls-and-shortcuts)
+- [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic Dial time](#automatic-dial-time)
 - [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
 - [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Zodiac](#the-sun-in-the-zodiac) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
 - [Startup and desktop settings](#startup-and-desktop-settings) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
@@ -65,7 +66,8 @@ Press `S` in any mode to open **Settings**. You can also click the gear
 at the right end of the normal window’s control row or choose **Settings…**
 from the ornament’s right-click menu. Under **Window mode**, choosing
 **Desktop** or **Standard** switches modes and closes the dialogue.
-The other settings control the model, dial arrangement, visible dials,
+The other settings control the model, calendar, automatic dial time,
+dial arrangement, visible dials,
 outer numerals and information bubble.
 Changes take effect immediately. **Info bubble timeout** sets how long
 the ornament’s information bubble stays open. Choose 1 to 3,600 seconds
@@ -112,7 +114,7 @@ Select a mode and enter **N** if the field appears. Press **OK** to apply
 the selection or `Esc` to leave playback unchanged. The normal window
 and the ornament share the same playback settings.
 
-The date selector covers 1800–2199. **Live** follows the system clock.
+The date selector covers 1400–3000. **Live** follows the system clock.
 **× 1** advances from the displayed time at ordinary speed. If you pause
 a live clock and resume with `Space`, it continues from the paused instant.
 Use `N` to catch up with the current time.
@@ -131,6 +133,85 @@ number from 1 to 86,400 in the **N** field and press `Enter`.
 
 Each option remembers its own value for the session. Press `Space` to
 pause and again to resume at the same speed.
+
+### Historical dates
+
+The date range is **1 January 1400 to 31 December 3000**, inclusive,
+in the calendar shown on the dial. Playback pauses at either end.
+Press `S` to open **Settings**. Both the calendar and the automatic
+time option apply to all locations and are remembered between sessions.
+
+| Calendar | How Orloj reads and displays dates |
+| --- | --- |
+| **Automatic** (default) | Use the location’s reform date. Settings shows the last Julian and first Gregorian day, or “Gregorian throughout” if there is no rule. |
+| **Gregorian** | Use Gregorian dates throughout, even before the reform. |
+| **Julian** | Use Julian dates throughout. Every fourth year is a leap year, including 1500, 1700 and 1900. |
+| **Custom reform** | Enter the **First Gregorian day** as a Gregorian date. The preceding day is Julian. This override stays in effect when you change location until you choose another mode. |
+
+**Try the Prague reform.** With **Automatic** selected, choose Prague
+and enter 6 January 1584 at noon in **Date…**. Press `→` once. The date
+changes to 17 January, and `←` takes you back to the 6th. One day has
+elapsed. The calendar plate skips ten inscriptions while the Sun and
+Moon continue along their paths.
+
+Julian dates carry a **(Julian)** label. The date and Gears editors
+show the active calendar below the field. When entering a Julian leap
+day, set the year first. Dates skipped by a reform cannot be confirmed
+in the date, feast or Gears dialogues. The calendar pointer and feast
+follow the displayed date. A calendar change keeps the same instant
+and the same Gears reference day wherever the date range permits.
+
+#### How Automatic chooses the calendar
+
+Orloj uses the location’s country and, for selected regional exceptions,
+the city name. If the country is blank, it tries the time zone of a
+known location. The following examples give the dates on either side
+of the change.
+
+| Location | Last Julian day | First Gregorian day |
+| --- | --- | --- |
+| Rome, Madrid, Lisbon, Warsaw | 4 October 1582 | 15 October 1582 |
+| Prague and the Czech default | 6 January 1584 | 17 January 1584 |
+| Opava and Havířov | 12 January 1584 | 23 January 1584 |
+| Brno, Olomouc and Zlín | 3 October 1584 | 14 October 1584 |
+| London and Dublin | 2 September 1752 | 14 September 1752 |
+| Moscow | 31 January 1918 | 14 February 1918 |
+| Athens | 15 February 1923 | 1 March 1923 |
+
+These are regional approximations. The rules cover much of Europe and
+use the British reform for the United States and Canada. A modern
+country or city may span several historical jurisdictions. For example,
+the Ostrava preset uses the Moravian date and Frýdek-Místek uses the
+Silesian one. For a different locality, use **Custom reform**.
+The [Czech calendar reform table](https://kalendar.beda.cz/data-prijeti-gregorianskeho-kalendare-v-ruznych-zemich)
+and the [international adoption list](https://en.wikipedia.org/wiki/List_of_adoption_dates_of_the_Gregorian_calendar_by_country)
+give further regional details.
+
+Places without a rule use Gregorian dates throughout. Orloj models
+one Julian-to-Gregorian change, with the year beginning on 1 January.
+It does not reproduce other historical calendars, temporary reversals
+or changes to the feast list over the centuries.
+
+#### Automatic Dial time
+
+Tick **Automatic Dial time** in **Settings** to use **Local mean solar
+time** (LMT) before 1880. From 1 January 1880 in the chosen calendar,
+the clock resumes whichever **Dial time** you selected in **Location…**.
+The checkbox starts unchecked. Clearing it restores the location’s
+choice for every date. No saved location is modified.
+
+For example, with Prague set to standard time, the hand follows LMT
+in 1879 and CET in 1880. LMT comes from longitude, so the hand can
+jump at the changeover. The threshold is evaluated at midnight in the
+location’s selected time mode. It is a common simulation rule, not a
+claim that every country adopted standard time in 1880.
+
+The date and feast selectors, sunrise and sunset use the effective
+dial time. Gears uses the rule separately at midnight on its start date.
+**Civil time** continues to follow the selected IANA zone. Early zone
+data can be approximate. The model also keeps a fixed ecliptic tilt,
+so the extended range is intended for exploration rather than precise
+historical observations.
 
 ### Finding a saint or feast
 
@@ -269,7 +350,9 @@ journal files from Git.
 | Civil time (DST) | Local wall time according to the selected IANA zone, including seasonal clock changes. |
 | Local mean solar time | UTC plus four minutes per degree east, or minus four minutes per degree west, rounded to the nearest second. |
 
-Changing location preserves the instant and playback speed. The date,
+With [Automatic Dial time](#automatic-dial-time) enabled, local mean solar
+time takes precedence before 1880. Changing location normally preserves
+the instant and playback speed. The date,
 calendar pointer, feast, sunrise and sunset follow the selected dial
 time. Beneath **Pražský orloj**, the next line shows the location,
 country (if set), dial date and time. **Civil time** below the dials
@@ -395,7 +478,7 @@ corrections, so its indications can drift away from those in Sky mode.
 Both models use the same sunset and calendar calculations.
 
 In **Settings**, select **Gears** and click **Start date…** beside the model selector,
-or press `Ctrl+G` in either model. Choose a date from 1800 to 2199.
+or press `Ctrl+G` in either model. Choose a date from 1400 to 3000.
 **Dial date** copies the currently displayed date. **Default** restores
 1 January 2025. Press **OK** to save the setting across sessions.
 The clock keeps its displayed instant and playback speed. Earlier

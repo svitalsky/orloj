@@ -157,7 +157,7 @@ class InfoBubble(QWidget):
         c = host.clock
         t = c.face.s.time
         self.location.setText(c.location_text)
-        self.dial.setText(f"{t:%d. %m. %Y}   ·   {t:%H:%M:%S %Z}")
+        self.dial.setText(f"{c.date_text}   ·   {t:%H:%M:%S %Z}")
         lat = format_dms(c.place.lat, "NS")
         lon = format_dms(c.place.lon, "EW")
         self.fields["GPS"][1].setText(f"{lat}   ·   {lon}")
@@ -177,7 +177,7 @@ class InfoBubble(QWidget):
         self.fields["Projection"][1].setText(PROJECTIONS[2 if c.place.southern else 1])
         model = c.model.currentText()
         if c.model.currentIndex() == 1:
-            model += f"   ·   Start {c.gear_date:%d. %m. %Y}"
+            model += f"   ·   Start {c.calendar.label(c.gear_date).text()}"
         self.fields["Model"][1].setText(model)
         area = host.screen().availableGeometry()
         width = min(390, area.width())
@@ -364,9 +364,9 @@ class Ornament(QWidget):
             return c.head.text()
         t = c.face.s.time
         location = self.wrap_entry(c.location_text, width, self.labels[0])
-        dial = f"{t:%d. %m. %Y}   {t:%H:%M:%S %Z}"
+        dial = f"{c.date_text}   {t:%H:%M:%S %Z}"
         if fm.horizontalAdvance(dial) > width - 8:
-            dial = f"{t:%d. %m. %Y}\n{t:%H:%M:%S %Z}"
+            dial = f"{c.date_text}\n{t:%H:%M:%S %Z}"
         return f"PRAŽSKÝ ORLOJ\n{location}\n{dial}"
 
     def update_text(self):
