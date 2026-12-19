@@ -270,7 +270,8 @@ class Ornament(QWidget):
         info.setAutoRepeat(False)
         for key, fn in [
             ("O", clock.toggle_desktop),
-            ("Escape", clock.toggle_desktop),
+            ("Escape", self.bubble.hide),
+            ("S", clock.show_settings),
             ("T", self.toggle_text),
             ("Ctrl+Q", self.close),
             ("F1", clock.show_help),
@@ -609,6 +610,7 @@ class Ornament(QWidget):
         option(m, "Date…\tD", c.choose)
         option(m, "Location…\tL", c.choose_location)
         option(m, "Home\tH", c.home_button.click).setEnabled(c.home_button.isEnabled())
+        option(m, "Settings…\tS", c.show_settings)
         option(m, "Help\tF1", c.show_help)
         option(m, "Quit\tCtrl+Q", self.close)
         m.exec(e.globalPos())

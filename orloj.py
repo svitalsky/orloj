@@ -516,7 +516,6 @@ class Clock(QWidget):
             int(self.settings.value("gothic", True, type=bool))
         )
         self.numerals.currentIndexChanged.connect(self.change_numerals)
-        button("Desktop", self.toggle_desktop, "Desktop ornament (O)")
         button("Help", self.show_help, "Open README (F1)")
         self.preferences = QDialog(self)
         self.preferences.setWindowTitle("Settings · Pražský orloj")
@@ -525,12 +524,18 @@ class Clock(QWidget):
         form.setContentsMargins(18, 18, 18, 16)
         form.setSpacing(12)
         form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        self.window_mode = combo(["Standard", "Desktop"])
+        self.window_mode.setToolTip(
+            "Switch between the standard window and desktop ornament (O)"
+        )
+        self.window_mode.activated.connect(self.select_window_mode)
         models = QHBoxLayout()
         models.addWidget(self.model, 1)
         models.addWidget(self.gear_button)
         form.addRow("Model", models)
-        form.addRow("Arrangement", self.arrangement)
+        form.addRow("Window mode", self.window_mode)
         form.addRow("View dials", self.view)
+        form.addRow("Arrangement", self.arrangement)
         form.addRow("Outer numerals", self.numerals)
         self.info_timeout = QSpinBox()
         self.info_timeout.setRange(0, 3600)
@@ -547,7 +552,7 @@ class Clock(QWidget):
         close = QDialogButtonBox(QDialogButtonBox.Close)
         close.rejected.connect(self.preferences.close)
         form.addRow(close)
-        self.settings_button = button("⚙", self.preferences.exec, "Settings")
+        self.settings_button = button("⚙", self.show_settings, "Settings (S)")
         self.settings_button.setAccessibleName("Settings")
         self.settings_button.setStyleSheet(
             "QPushButton {font: 23px 'DejaVu Sans'; padding: 1px 9px}"
@@ -577,6 +582,7 @@ class Clock(QWidget):
             ("G", self.cycle_gothic),
             ("Ctrl+G", self.choose_gear_date),
             ("O", self.toggle_desktop),
+            ("S", self.show_settings),
             ("A", self.cycle_layout),
             ("Escape", self.normal),
             ("Ctrl+Q", self.close),
@@ -588,6 +594,27 @@ class Clock(QWidget):
         if self.settings.contains("geometry"):
             self.restoreGeometry(self.settings.value("geometry"))
         self.change(0)
+
+    def select_window_mode(self, index):
+        if index != int(self.ornament is not None):
+            self.preferences.accept()
+
+    def show_settings(self):
+        owner = self.ornament or self
+        dialog = self.preferences
+        self.window_mode.setCurrentIndex(int(self.ornament is not None))
+        if owner is not self:
+            dialog.setParent(owner, dialog.windowFlags())
+            dialog.setStyleSheet(self.styleSheet())
+        result = dialog.exec()
+        # The ornament is destroyed when returning to the standard window.
+        if owner is not self:
+            dialog.setParent(self, dialog.windowFlags())
+            dialog.setStyleSheet("")
+        if result and self.window_mode.currentIndex() != int(self.ornament is not None):
+            self.toggle_desktop()
+        else:
+            owner.activateWindow()
 
     def quit_clock(self):
         (self.ornament or self).close()

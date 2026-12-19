@@ -40,13 +40,13 @@ the seasons. Press **N** to return to the present.
 
 | Mode | What you see | How to enter |
 | --- | --- | --- |
-| Normal window | A resizable window with the title, location and dial time above the dials, daily information below and one row of controls. | Press `Esc` from either of the other modes. |
+| Normal window | A resizable window with the title, location and dial time above the dials, daily information below and one row of controls. | Press `Esc` in full screen or `O` in ornament mode. |
 | Full screen | The dials fill the available screen. The controls stay hidden. The text starts hidden each time. | Press `F11` from the window or ornament. |
-| Desktop ornament | A movable, borderless window with a transparent background. The controls stay hidden. The ornament remembers whether to show the text. | Choose **Desktop** or press `O` from the window or full screen. |
+| Desktop ornament | A movable, borderless window with a transparent background. The controls stay hidden. The ornament remembers whether to show the text. | Choose **Desktop** in **Settings** or press `O` from the window or full screen. |
 
 Switching modes preserves the displayed time, playback speed and astronomical
 model. In ornament mode, press `P` to change the speed. To choose **Sky**
-or **Gears**, open **Settings** in the normal window. The ornament and normal window keep separate sizes and positions.
+or **Gears**, press `S` in any mode. The ornament and normal window keep separate sizes and positions.
 
 ## Controls and shortcuts
 
@@ -61,8 +61,12 @@ an accent, the spelling must match, so `Mánes` finds only *Mánes*.
 Use **Next** or `Enter` to move forward and **Previous** or `Shift+Enter`
 to move back. `F3` and `Shift+F3` also work. The search wraps at either end.
 
-Click **⚙ Settings** at the right end of the normal window’s control row
-to choose the model, dial arrangement, visible dials and outer numerals.
+Press `S` in any mode to open **Settings**. You can also click the gear
+at the right end of the normal window’s control row or choose **Settings…**
+from the ornament’s right-click menu. Under **Window mode**, choosing
+**Desktop** or **Standard** switches modes and closes the dialogue.
+The other settings control the model, dial arrangement, visible dials,
+outer numerals and information bubble.
 Changes take effect immediately. **Info bubble timeout** sets how long
 the ornament’s information bubble stays open. Choose 1 to 3,600 seconds
 or set it to 0 for **Until dismissed**. Orloj remembers your choice.
@@ -72,11 +76,13 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | Key or gesture | Action | Available in |
 | --- | --- | --- |
 | `F1` | Open Help or bring it to the front. | All modes |
-| `Esc` | Return to the normal window with its control row visible. | Full screen, ornament |
+| `S` | Open **Settings**. | All modes |
+| `Esc` | Leave full screen. | Full screen |
 | `F11` | Enter full screen. Press again to return to the normal window. | All modes |
 | `O` | Enter the desktop ornament. Press again to return to the normal window. | All modes |
 | `P` | Open **Playback…** to select a mode and set **N** for custom speeds. | Ornament |
 | `I` | Show or dismiss the information bubble. | Ornament |
+| `Esc` | Dismiss the information bubble without leaving ornament mode. | Ornament |
 | `T` | Show or hide the upper and lower text together. | Full screen, ornament |
 | `V` | Cycle through **Both dials**, **Astrolabe** and **Calendar**. | All modes |
 | `A` | Switch between **Horizontal** and **Vertical**. | All modes |
@@ -458,11 +464,11 @@ location’s elevation in metres above sea level.
 The bubble updates while the clock runs. **Playback** shows **Live**,
 **Paused** or the selected speed. **Model** shows **Sky** or **Gears**
 and includes the start date for **Gears**.
-The default timeout is ten seconds. Press `I` again to dismiss the bubble. The `T` setting stays unchanged.
+The default timeout is ten seconds. Press `I` again or `Esc` to dismiss the bubble. The `T` setting stays unchanged.
 
 On X11, the ornament asks the window manager to hide its taskbar button.
 To bring back the normal window, right-click a dial and choose **Normal
-window**, or focus the ornament and press `O` or `Esc`. The normal
+window**, or focus the ornament and press `O`. `Esc` leaves the ornament in place. The normal
 window and F1 Help keep their usual panel entries.
 
 The ornament menu offers **Keep below other windows** and **All workspaces**.

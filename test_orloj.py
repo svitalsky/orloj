@@ -201,6 +201,44 @@ class Model(unittest.TestCase):
             self.assertEqual(settings.value("view", type=int), 2)
             self.assertTrue(settings.value("desktop/every", type=bool))
 
+    def test_settings_window_mode(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        observed = []
+
+        def select():
+            observed.append(
+                (app.activeModalWidget() is w.preferences, w.window_mode.currentText())
+            )
+            if key == Qt.Key_Escape:
+                QTest.keyClick(w.preferences, key)
+            else:
+                QTest.keyClick(w.window_mode, key)
+            if w.preferences.isVisible():
+                w.preferences.reject()
+
+        for key, desktop in [
+            (Qt.Key_Down, True),
+            (Qt.Key_Escape, True),
+            (Qt.Key_Up, False),
+        ]:
+            host = w.ornament or w
+            host.activateWindow()
+            app.processEvents()
+            QTimer.singleShot(30, select)
+            QTest.keyClick(host, Qt.Key_S)
+            app.processEvents()
+            self.assertEqual(w.ornament is not None, desktop)
+            self.assertIs(w.preferences.parentWidget(), w)
+        self.assertEqual(
+            observed, [(True, "Standard"), (True, "Desktop"), (True, "Desktop")]
+        )
+        w.close()
+
     def test_settings_dialog(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
@@ -978,6 +1016,13 @@ class Model(unittest.TestCase):
         self.assertTrue(b.isVisible())
         self.assertTrue(d.isActiveWindow())
         self.assertEqual(b.timeout.interval(), 10000)
+        for _ in range(2):
+            QTest.keyClick(d, Qt.Key_Escape)
+            self.assertFalse(b.isVisible())
+            self.assertIs(w.ornament, d)
+            self.assertTrue(d.isVisible())
+        QTest.keyClick(d, Qt.Key_I)
+        self.assertTrue(b.isVisible())
 
         def value(key):
             return b.fields[key][1].text()
@@ -1411,6 +1456,9 @@ sys.exit(orloj.main())
         d.activateWindow()
         app.processEvents()
         QTest.keyClick(d, Qt.Key_Escape)
+        app.processEvents()
+        self.assertIs(w.ornament, d)
+        QTest.keyClick(d, Qt.Key_O)
         app.processEvents()
         self.assertTrue(w.bar.isVisible())
         self.assertEqual(old, w.size())
