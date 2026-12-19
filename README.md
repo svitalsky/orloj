@@ -479,15 +479,15 @@ The small burgundy pointer above the August medallion marks the date.
 
 ### Normal window
 
-Both dials appear side by side, with Gothic numerals on the astrolabe
-and the controls below.
+In this horizontal layout, the two dials sit side by side above the
+two rows of controls.
 
 [![Normal window with a horizontal layout](screenshots/normal-window.png)](screenshots/normal-window.png)
 
 ### Desktop ornament
 
-The astrolabe sits above the calendar on a transparent background.
-The Gothic numerals remain visible with the text and controls hidden.
+This vertically arranged ornament shows the astrolabe above the calendar
+on a transparent background. The text and controls are hidden.
 
 [![Vertical ornament with no text](screenshots/desktop-ornament.png)](screenshots/desktop-ornament.png)
 
@@ -512,13 +512,13 @@ come from a photograph of Mánes’s original plate. The tower displays a copy.
 
 ### Reading the astrolabe
 
-[![The restored astrolabe with its Gothic hour ring, gilded globe and red twilight band](photos/astrolabe-after-2018.png)](photos/astrolabe-after-2018.png)
-
 On the tower, the Roman numerals sit directly on the
 coloured sky. The app gives them a separate dark ring, draws the Latin
 inscriptions in light lettering and adds fine spokes around the central
 globe. The outer ring can show modern Arabic numerals in place of the
 Gothic forms in the photograph.
+
+[![The restored astrolabe with its Gothic hour ring, gilded globe and red twilight band](photos/astrolabe-after-2018.png)](photos/astrolabe-after-2018.png)
 
 **Where to read the Sun.** In the photograph above, look for the narrow
 ladder of gold graduations around the zodiac. The centre of the gilded

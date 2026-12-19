@@ -2,7 +2,7 @@
 
 import sys
 from saints import ENTRIES
-from PySide6.QtCore import Qt, QTimer, QPoint
+from PySide6.QtCore import Qt, QTimer, QPoint, QEvent
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication
 from PySide6.QtWidgets import (
     QWidget,
@@ -142,6 +142,18 @@ class Ornament(QWidget):
         ]:
             QShortcut(QKeySequence(key), self, activated=fn)
 
+    def event(self, event):
+        # A modal window can move the ornament onto just the current workspace.
+        # Wait for the window manager to finish mapping or dismissing it.
+        if event.type() in (QEvent.WindowBlocked, QEvent.WindowUnblocked):
+            self.schedule_workspace_restore()
+        return super().event(event)
+
+    def schedule_workspace_restore(self):
+        if self.x11 and self.every and self.isVisible():
+            self.workspace_check.stop()
+            self.workspace_timer.start(100)
+
     def showEvent(self, event):
         super().showEvent(event)
         # Wait for Qt to map the window before using another X11 connection.
@@ -176,8 +188,7 @@ class Ornament(QWidget):
         self.show()
         self.activateWindow()
         self.shape_timer.start(100)
-        if self.every:
-            self.workspace_timer.start(100)
+        self.schedule_workspace_restore()
 
     def save(self):
         cfg = self.clock.settings
@@ -365,11 +376,7 @@ class Ornament(QWidget):
             # Remapping via setWindowFlag loses the taskbar and workspace hints.
             try:
                 set_wm_state(int(self.winId()), "_NET_WM_STATE_BELOW", below)
-                # Marco can reset the workspace assignment while restacking.
-                # Repeat the same delayed request used on entry to ornament mode.
-                if self.every:
-                    self.workspace_check.stop()
-                    self.workspace_timer.start(100)
+                self.schedule_workspace_restore()
             except Exception as exc:
                 print(f"Keep below request failed: {exc}", file=sys.stderr)
                 return

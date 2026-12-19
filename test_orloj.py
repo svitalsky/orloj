@@ -1005,6 +1005,61 @@ sys.exit(orloj.main())
                         p.kill()
                     p.wait(timeout=5)
 
+    def test_ornament_dialog_workspaces(self):
+        from unittest.mock import patch
+        from PySide6.QtTest import QTest
+        from location_dialog import LocationDialog
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        w.toggle_desktop()
+        d = w.ornament
+        app.processEvents()
+        wid = int(d.winId())
+        d.shape_timer.stop()
+        d.shape_timer.timeout.disconnect()
+        d.x11 = True
+
+        def finish():
+            dialog = app.activeModalWidget()
+            opened.append(requests.called)
+            requests.reset_mock()
+            if not accept:
+                dialog.reject()
+            elif isinstance(dialog, LocationDialog):
+                dialog.search.setText("Wellington")
+                dialog.apply()
+            else:
+                dialog.accept()
+
+        with patch(
+            "orloj.LocationDialog",
+            side_effect=lambda parent, place: LocationDialog(parent, place, ":memory:"),
+        ), patch("desktop.set_workspaces") as requests, patch(
+            "desktop.on_all_workspaces", return_value=True
+        ) as actual:
+            for choose in (w.choose, w.choose_location):
+                for every, accept in ((True, True), (True, False), (False, False)):
+                    d.every = every
+                    opened = []
+                    requests.reset_mock()
+                    QTimer.singleShot(220, finish)
+                    choose()
+                    actual.reset_mock()
+                    QTest.qWait(500)
+                    self.assertEqual(opened, [every])
+                    self.assertEqual(d.every, every)
+                    if every:
+                        requests.assert_called_once_with(wid, True)
+                        actual.assert_called_once_with(wid)
+                    else:
+                        requests.assert_not_called()
+                        actual.assert_not_called()
+        d.x11 = False
+        w.toggle_desktop()
+        w.close()
+
     def test_ornament_panel(self):
         from unittest.mock import patch
 
