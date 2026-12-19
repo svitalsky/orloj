@@ -143,6 +143,10 @@ class Model(unittest.TestCase):
                 self.assertFalse(help_win.isFullScreen())
                 self.assertFalse(help_win.windowFlags() & Qt.FramelessWindowHint)
                 self.assertTrue(help_win.isWindow())
+                from PySide6.QtCore import QUrl
+
+                help_win.open_link(QUrl("#moving-the-clock"))
+                self.assertGreater(help_win.reader.verticalScrollBar().value(), 0)
                 self.assertIn("Ctrl+Q", help_win.reader.toPlainText())
                 self.assertIn("Artwork and sources", help_win.reader.toPlainText())
                 self.assertEqual(w.isFullScreen(), mode == "full")
@@ -569,6 +573,47 @@ class Model(unittest.TestCase):
             self.assertEqual(list(store.rows("custom")), [])
             self.assertTrue(legacy.exists())
             store.db.close()
+
+    def test_builtins_and_sort_order(self):
+        from pathlib import Path
+        from places import HOME, Store, key
+        from location_dialog import LocationDialog, Categories
+        from PySide6.QtCore import Qt
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "locations.sqlite3"
+            d = LocationDialog(w, HOME, path)
+            for query in ("", "ateny", "  "):
+                d.search.setText(query)
+                names = [p.name for p, r in d.matches]
+                if query.strip():
+                    self.assertEqual(names[0], "Athens")
+                else:
+                    self.assertEqual(names, sorted(names, key=key))
+                    self.assertLess(names.index("Athens"), names.index("Zagreb"))
+                    self.assertLess(
+                        names.index("České Budějovice"), names.index("Zagreb")
+                    )
+            d.name.setText("Český Krumlov")
+            d.write("new")
+            ident = d.ident
+            c = Categories(d)
+            i = next(i for i, row in enumerate(c.rows) if row["id"] == "czech")
+            c.items.setCurrentRow(i)
+            self.assertFalse(c.rename.isEnabled())
+            self.assertFalse(c.delete.isEnabled())
+            c.items.item(i).setCheckState(Qt.Checked)
+            c.close()
+            d.close()
+            store = Store(path)
+            self.assertIn(ident, [r["id"] for _, r in store.rows("czech")])
+            store.assign(ident, "czech", False)
+            self.assertNotIn(ident, [r["id"] for _, r in store.rows("czech")])
+            self.assertEqual(next(store.rows("custom"))[1]["id"], ident)
+            store.db.close()
+        w.close()
 
     def test_category_selection(self):
         from pathlib import Path

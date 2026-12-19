@@ -74,8 +74,8 @@ class Categories(QDialog):
         super().__init__(parent)
         self.store = parent.store
         self.ident = parent.ident
-        self.setWindowTitle("Custom categories")
-        self.resize(420, 340)
+        self.setWindowTitle("Categories")
+        self.resize(500, 400)
         box = QVBoxLayout(self)
         heading = QLabel(
             "Check categories for " + parent.original.name
@@ -99,7 +99,10 @@ class Categories(QDialog):
         self.delete.clicked.connect(self.drop)
         self.items.currentRowChanged.connect(self.buttons)
         self.items.itemChanged.connect(self.assign)
-        self.hint = QLabel("Only empty categories can be deleted.")
+        self.hint = QLabel(
+            "Only custom categories can be renamed or deleted. Empty them before deletion."
+        )
+        self.hint.setWordWrap(True)
         box.addWidget(self.hint)
         close = QDialogButtonBox(QDialogButtonBox.Close)
         close.rejected.connect(self.accept)
@@ -109,7 +112,9 @@ class Categories(QDialog):
     def reload(self, cid=None):
         with QSignalBlocker(self.items):
             self.items.clear()
-            self.rows = self.store.categories(self.ident)
+            self.rows = self.store.categories(
+                self.ident
+            ) + self.store.builtin_categories(self.ident)
             selected = 0
             for i, r in enumerate(self.rows):
                 item = QListWidgetItem(f"{r['name']}  ({r['size']})", self.items)
@@ -122,8 +127,9 @@ class Categories(QDialog):
 
     def buttons(self):
         i = self.items.currentRow()
-        self.rename.setEnabled(i >= 0)
-        self.delete.setEnabled(i >= 0 and self.rows[i]["size"] == 0)
+        custom = i >= 0 and isinstance(self.rows[i]["id"], int)
+        self.rename.setEnabled(custom)
+        self.delete.setEnabled(custom and self.rows[i]["size"] == 0)
 
     def assign(self, item):
         cid = self.rows[self.items.row(item)]["id"]
@@ -373,20 +379,20 @@ class LocationDialog(QDialog):
 
     def reload(self, prefer=None, fallback=None, keep=False, detached=None):
         words = key(self.search.text()).split()
+        query = " ".join(words)
         group = self.category.currentData()
         results = []
         for p, r in self.store.rows(group):
             label = " · ".join(filter(None, [p.name, r["region"], r["country"]]))
-            haystack = key(" ".join([label, r["aliases"], r["code"]]))
-            if all(word in haystack for word in words):
+            rank = 0
+            if query:
+                haystack = key(" ".join([label, r["aliases"], r["code"]]))
+                if not all(word in haystack for word in words):
+                    continue
                 names = [key(p.name), *key(r["aliases"]).split("|")]
-                query = " ".join(words)
-                rank = (
-                    0
-                    if query in names
-                    else 1 if any(n.startswith(query) for n in names) else 2
-                )
-                results.append((rank, label, p, r))
+                if query not in names:
+                    rank = 1 if any(n.startswith(query) for n in names) else 2
+            results.append((rank, label, p, r))
         self.matches = []
         selected = -1
         with QSignalBlocker(self.list):

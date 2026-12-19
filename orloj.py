@@ -134,6 +134,7 @@ class HelpWindow(QWidget):
         self.resize(850, 680)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        self.headings = {}
         self.reader = QTextBrowser()
         self.reader.setOpenLinks(False)
         self.reader.anchorClicked.connect(self.open_link)
@@ -172,6 +173,14 @@ class HelpWindow(QWidget):
 
     def open_link(self, link):
         url = self.reader.document().baseUrl().resolved(link)
+        if (
+            url.fragment() in self.headings
+            and url.toLocalFile() == self.reader.document().baseUrl().toLocalFile()
+        ):
+            block = self.headings[url.fragment()]
+            top = self.reader.document().documentLayout().blockBoundingRect(block).top()
+            self.reader.verticalScrollBar().setValue(max(0, int(top) - 12))
+            return
         if url.scheme() in ("http", "https") or (
             url.isLocalFile() and url.toLocalFile().endswith(".png")
         ):
@@ -199,6 +208,11 @@ class HelpWindow(QWidget):
                 cursor.setBlockFormat(fmt)
             if table is None:
                 level = fmt.headingLevel()
+                if level:
+                    slug = "".join(
+                        c for c in block.text().lower() if c.isalnum() or c in " -_"
+                    ).replace(" ", "-")
+                    self.headings.setdefault(slug, block)
                 fmt.setTopMargin(16 if level > 1 else 0)
                 fmt.setBottomMargin(9)
                 if fmt.hasProperty(QTextFormat.BlockCodeLanguage):

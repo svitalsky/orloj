@@ -7,6 +7,15 @@ in a minute. You can display either dial on its own or both together.
 [Astrolabe](screenshots/astrolabe.png) · [Calendar](screenshots/calendar.png) ·
 [Normal window](screenshots/normal-window.png) · [Desktop ornament](screenshots/desktop-ornament.png)
 
+## Contents
+
+- [Getting started](#getting-started) · [Display modes](#display-modes) · [Controls and shortcuts](#controls-and-shortcuts)
+- [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
+- [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Zodiac](#the-sun-in-the-zodiac) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
+- [Startup and desktop settings](#startup-and-desktop-settings) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
+- [The app and the Prague clock](#how-the-app-differs-from-the-clock-in-prague) · [The 2016–18 restoration](#the-201618-restoration)
+- [Artwork and sources](#artwork-and-sources) · [The Orloj in 3D](#inside-the-orloj-in-3d) · [Astrolabe video](#how-to-read-the-astrolabe)
+
 ## Getting started
 
 Extract the archive into a writable directory. Open a terminal in the
@@ -120,6 +129,10 @@ row and press **OK**, or double-click it. When you change categories,
 the selected location and any edits stay in place if the location still
 appears in the filtered list.
 
+Locations are sorted by name, ignoring case and accents. A search puts
+exact name or alias matches first, followed by names or aliases beginning
+with the search text, then other matches.
+
 ### Home location
 
 Prague is your initial home. Select a location or enter your own details
@@ -171,18 +184,24 @@ stores a named location and its time settings. Use **Update** to edit
 it or **Delete** to remove it. Your category and search stay in place.
 If a saved entry falls outside the filter, it remains in the editor.
 
-### Favorites and custom categories
+### Favorites and categories
 
 Select a preset or saved location and click **☆ Favorite** to mark it
 with a star. Click again to remove the star. Select **Favorites** in
 the category list to see your starred locations.
 
-Open **Categories…** and choose **New…** to create a category. Tick
+Open **Categories…** to assign a preset or saved location to any of
+the five built-in geographic categories or to a custom category.
+For example, save Kashgar and tick **Other locations**, or add Český
+Krumlov to **Czech cities**. **All locations** includes every entry,
+and **Saved locations** automatically includes your own entries.
+
+Choose **New…** to create a custom category. Tick
 one or more boxes to assign the selected location. Untick a box to
 remove the location from that category. The number beside each name
 counts all members, including those outside the current search.
-You can rename a category at any time. To delete it, first remove
-all its members.
+Only custom categories can be renamed or deleted. To delete one,
+first remove all its members.
 
 Changes to saved locations, stars and categories take effect immediately.
 **Cancel** closes the dialogue without changing the clock’s location.
@@ -447,9 +466,9 @@ the full-resolution PNG.
 
 ### Astrolabe
 
-The outer ring shows Old Czech time in Arabic numerals.
+The outer ring shows Old Czech time in Gothic numerals, the default on first launch.
 
-[![Astrolabe with Arabic numerals on the outer ring](screenshots/astrolabe.png)](screenshots/astrolabe.png)
+[![Astrolabe with Gothic numerals on the outer ring](screenshots/astrolabe.png)](screenshots/astrolabe.png)
 
 ### Calendar plate
 
@@ -480,15 +499,19 @@ the dials, choose **Both dials**, **Vertical** and **Gothic**.
 
 [![The Orloj after the restoration, with the Apostles’ windows above the two dials](photos/orloj-after-2018.png)](photos/orloj-after-2018.png)
 
-**Calendar.** Look closely at the rim of the lower dial. On the tower,
+### Calendar on the tower
+
+Look closely at the rim of the lower dial. On the tower,
 the days, letters, saints’ names and syllables of the *cisioján* occupy
 a narrow band. The app replaces that band with month names and a numbered
 scale, and shows the day’s saint or feast in the footer. Its medallions
 come from a photograph of Mánes’s original plate. The tower displays a copy.
 
-[![The restored astrolabe with its Gothic hour ring, gilded globe and red twilight band](photos/astrolabe-after-2018.png)](photos/astrolabe-after-2018.png)
+[![The 2018 calendar copy with its blue outer band and twelve monthly scenes](photos/calendar-desk-after-2018.png)](photos/calendar-desk-after-2018.png)
 
 ### Reading the astrolabe
+
+[![The restored astrolabe with its Gothic hour ring, gilded globe and red twilight band](photos/astrolabe-after-2018.png)](photos/astrolabe-after-2018.png)
 
 On the tower, the Roman numerals sit directly on the
 coloured sky. The app gives them a separate dark ring, draws the Latin
@@ -558,14 +581,14 @@ map. The later photograph also shows a change made after the unveiling.
 The [clock keeper’s log](https://orloj.eu/download/orlojni_kniha.pdf#page=40)
 dates completion of the red twilight band to 29 May 2019.
 
-[![Calendar plate before 2018, showing the painted medallions and densely lettered rim](photos/calendar-desk-before-2018.png)](photos/calendar-desk-before-2018.png)
+| Calendar before 2018 | Calendar after 2018 |
+| --- | --- |
+| [![Calendar plate before 2018, showing the painted medallions and densely lettered rim](photos/calendar-desk-before-2018.png)](photos/calendar-desk-before-2018.png) | [![The 2018 calendar copy with its blue outer band and twelve monthly scenes](photos/calendar-desk-after-2018.png)](photos/calendar-desk-after-2018.png) |
 
 **Below the astrolabe**, Stanislav Jirčík’s 2018 copy of the Mánes
-calendar replaced the post-war copy by Bohumír Číla shown here.
-Compare the figures in the twelve large medallions with those in the
-[lower dial of the later photograph](photos/orloj-after-2018.png).
-The different positions of the months simply reflect the dates on which
-the photographs were taken.
+calendar replaced the post-war copy by Bohumír Číla. Compare the outer
+bands and the figures in the twelve large medallions. The different
+positions of the months reflect the dates of the photographs.
 
 ## Artwork and sources
 
@@ -586,7 +609,7 @@ is included as `manes.jpg`. The app crops the photograph, adds a date
 scale and keeps the central disc upright. The photograph and adapted
 calendar artwork are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
-The five photographs in `photos/` are separate from `manes.jpg` and are
+The six photographs in `photos/` are separate from `manes.jpg` and are
 included as supplied in PNG format.
 
 For the distinction between signs and constellations, see the entry on

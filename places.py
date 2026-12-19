@@ -150,15 +150,18 @@ def catalogue():
 
 CITIES = list(catalogue())
 HOME = next(p for p, r in CITIES if p.name == "Praha")
-GROUPS = {
-    "": "All locations",
-    "favorites": "Favorites",
-    "custom": "Saved locations",
+BUILTIN_CATEGORIES = {
     "czech": "Czech cities",
     "europe": "European capitals",
     "world": "World capitals and seats of government",
     "state": "US state capitals",
     "other": "Other locations",
+}
+GROUPS = {
+    "": "All locations",
+    "favorites": "Favorites",
+    "custom": "Saved locations",
+    **BUILTIN_CATEGORIES,
 }
 
 
@@ -256,7 +259,10 @@ class Store:
         elif group:
             sql += " WHERE instr(','||categories||',', ','||?||',')>0"
             args = (group,)
-        for row in self.db.execute(sql + " ORDER BY name COLLATE NOCASE", args):
+        for row in sorted(
+            self.db.execute(sql, args),
+            key=lambda r: (key(r["name"]), r["name"], r["id"]),
+        ):
             yield Place(
                 *(
                     row[k]
@@ -308,6 +314,22 @@ class Store:
         with self.db:
             self.db.execute("UPDATE locations SET favorite=? WHERE id=?", (on, ident))
 
+    def builtin_categories(self, ident=None):
+        members = {code: set() for code in BUILTIN_CATEGORIES}
+        for row in self.db.execute("SELECT id,categories FROM locations"):
+            for code in row["categories"].split(","):
+                if code in members:
+                    members[code].add(row["id"])
+        return [
+            dict(
+                id=code,
+                name=name,
+                size=len(members[code]),
+                checked=ident in members[code],
+            )
+            for code, name in BUILTIN_CATEGORIES.items()
+        ]
+
     def categories(self, ident=None):
         return list(
             self.db.execute(
@@ -339,6 +361,18 @@ class Store:
 
     def assign(self, ident, cid, on):
         with self.db:
+            if cid in BUILTIN_CATEGORIES:
+                self.db.execute("BEGIN IMMEDIATE")
+                codes = list(filter(None, self.record(ident)["categories"].split(",")))
+                if on and cid not in codes:
+                    codes.append(cid)
+                elif not on and cid in codes:
+                    codes.remove(cid)
+                self.db.execute(
+                    "UPDATE locations SET categories=? WHERE id=?",
+                    (",".join(codes), ident),
+                )
+                return
             self.db.execute(
                 (
                     "INSERT OR IGNORE INTO memberships(location,category) VALUES(?,?)"
