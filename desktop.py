@@ -77,6 +77,14 @@ def on_all_workspaces(wid):
         d.close()
 
 
+def format_dms(value, hemispheres):
+    # Round before splitting so 59.9 seconds carries into the next minute.
+    degrees, remainder = divmod(round(abs(value) * 3600), 3600)
+    minutes, seconds = divmod(remainder, 60)
+    direction = hemispheres[1] if value < 0 else hemispheres[0]
+    return f"{degrees}°{minutes:02}′{seconds:02}″ {direction}"
+
+
 class InfoBubble(QWidget):
     """Short-lived, non-interactive companion to the ornament."""
 
@@ -101,7 +109,7 @@ class InfoBubble(QWidget):
             #card {background:#101f2a; border:1px solid #bd9754; border-radius:14px}
             QLabel {font:14px 'DejaVu Sans'; color:#fff1d2; background:transparent}
             QLabel#title {font:bold 12px 'DejaVu Sans'; color:#e7bc70; letter-spacing:2px}
-            QLabel#dial {font:bold 18px 'DejaVu Serif'; color:#ffdf9a}
+            QLabel#location, QLabel#dial {font:bold 18px 'DejaVu Serif'; color:#ffdf9a}
             QLabel#key {color:#b4cad3; font-size:13px}
         """)
         box.addWidget(card)
@@ -121,14 +129,24 @@ class InfoBubble(QWidget):
             return field
 
         label("title", 0, 0, 2, "PRAŽSKÝ ORLOJ")
-        self.dial = label("dial", 1, 0, 2)
+        self.location = label("location", 1, 0, 2)
+        self.dial = label("dial", 2, 0, 2)
         rule = QWidget()
         rule.setFixedHeight(1)
         rule.setStyleSheet("background:#475457")
-        grid.addWidget(rule, 2, 0, 1, 2)
+        grid.addWidget(rule, 3, 0, 1, 2)
         self.fields = {}
         for row, name in enumerate(
-            ("Civil time", "Daylight", "Calendar", "Playback", "Model"), 3
+            (
+                "GPS",
+                "Altitude",
+                "Civil time",
+                "Daylight",
+                "Calendar",
+                "Playback",
+                "Model",
+            ),
+            4,
         ):
             self.fields[name] = (label("key", row, text=name), label("value", row, 1))
 
@@ -136,8 +154,13 @@ class InfoBubble(QWidget):
         host = self.parentWidget()
         c = host.clock
         t = c.face.s.time
+        self.location.setText(c.location_text)
         self.dial.setText(f"{t:%d. %m. %Y}   ·   {t:%H:%M:%S %Z}")
-        self.fields["Civil time"][1].setText(c.city_text)
+        lat = format_dms(c.place.lat, "NS")
+        lon = format_dms(c.place.lon, "EW")
+        self.fields["GPS"][1].setText(f"{lat}   ·   {lon}")
+        self.fields["Altitude"][1].setText(f"{c.place.elevation} m")
+        self.fields["Civil time"][1].setText(c.civil_text)
         self.fields["Daylight"][1].setText(
             c.polar or f"Sunrise {c.rise_text}   ·   Sunset {c.set_text}"
         )
@@ -330,23 +353,32 @@ class Ornament(QWidget):
         ]:
             cfg.setValue("desktop/" + key, val)
 
+    def header_text(self, width):
+        c = self.clock
+        fm = self.labels[0].fontMetrics()
+        if fm.horizontalAdvance(c.head.text().split("\n")[-1]) <= width - 8:
+            return c.head.text()
+        t = c.face.s.time
+        location = self.wrap_entry(c.location_text, width, self.labels[0])
+        dial = f"{t:%d. %m. %Y}   {t:%H:%M:%S %Z}"
+        if fm.horizontalAdvance(dial) > width - 8:
+            dial = f"{t:%d. %m. %Y}\n{t:%H:%M:%S %Z}"
+        return f"PRAŽSKÝ ORLOJ\n{location}\n{dial}"
+
     def update_text(self):
         if not self.text:
             return
         c = self.clock
-        t = c.face.s.time
         width = self.width()
-        if width >= 510:
-            parts = (c.head.text(), c.daylight_text)
-        else:
-            sep = " " if width >= 245 else "\n"
+        footer = c.daylight_text
+        if width < 510:
             events = c.polar or f"↑ {c.rise_text}   ↓ {c.set_text}"
-            parts = (
-                f"PRAŽSKÝ ORLOJ\n{t:%d. %m. %Y}{sep}{t:%H:%M:%S %Z}",
-                f"{c.city_text}\n{events}",
-            )
-        # Break only at word boundaries on narrow ornaments.
-        parts = (parts[0], parts[1] + "\n" + self.wrap_entry(c.feast, self.width()))
+            sep = "   " if width >= 245 else "\n"
+            footer = f"Civil time{sep}{c.civil_text}\n{events}"
+        parts = (
+            self.header_text(width),
+            footer + "\n" + self.wrap_entry(c.feast, width),
+        )
         for label, text in zip(self.labels, parts):
             fm = label.fontMetrics()
             label.setText(
@@ -355,8 +387,8 @@ class Ornament(QWidget):
                 )
             )
 
-    def wrap_entry(self, name, width):
-        fm = self.labels[1].fontMetrics()
+    def wrap_entry(self, name, width, label=None):
+        fm = (label or self.labels[1]).fontMetrics()
         lines = [""]
         for word in name.split():
             candidate = (lines[-1] + " " + word).strip()
@@ -438,8 +470,10 @@ class Ornament(QWidget):
                     label.setStyleSheet(
                         f"background:transparent;color:#ffe4a6;font:bold {f.pixelSize()}px 'DejaVu Sans'"
                     )
-                    count = lines
-                    if label is self.labels[1]:
+                    if label is self.labels[0]:
+                        count = self.header_text(width).count("\n") + 1
+                    else:
+                        count = lines
                         # Keep the clock stationary as the simulated date changes.
                         count += max(
                             self.wrap_entry(n, width).count("\n") + 1 for n in ENTRIES

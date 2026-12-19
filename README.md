@@ -40,7 +40,7 @@ the seasons. Press **N** to return to the present.
 
 | Mode | What you see | How to enter |
 | --- | --- | --- |
-| Normal window | A resizable window with the date and time above the dials, daily information below and one row of controls. | Press `Esc` from either of the other modes. |
+| Normal window | A resizable window with the title, location and dial time above the dials, daily information below and one row of controls. | Press `Esc` from either of the other modes. |
 | Full screen | The dials fill the available screen. The controls stay hidden. The text starts hidden each time. | Press `F11` from the window or ornament. |
 | Desktop ornament | A movable, borderless window with a transparent background. The controls stay hidden. The ornament remembers whether to show the text. | Choose **Desktop** or press `O` from the window or full screen. |
 
@@ -250,7 +250,9 @@ journal files from Git.
 
 Changing location preserves the instant and playback speed. The date,
 calendar pointer, feast, sunrise and sunset follow the selected dial
-time. The lower text always includes the city's civil time. In civil
+time. Beneath **Pražský orloj**, the next line shows the location,
+country (if set), dial date and time. **Civil time** below the dials
+shows the local time and includes the date if it differs. In civil
 mode a 24-hour step can change the displayed hour across a DST boundary.
 A skipped hour entered in **Date…** rolls forward through the gap.
 For a repeated hour the date selector uses the first occurrence.
@@ -303,8 +305,8 @@ The following examples use the default Prague settings.
 The golden hand makes one revolution per day. Read **Central European
 Time (UTC+1)** on the Roman numerals, with noon at the top and midnight
 at the bottom. The upper date and time, sunrise and sunset use CET all
-year. The lower **Praha** time follows local civil time, including daylight
-saving time. In summer, when the hand shows noon, Praha shows 13:00 CEST.
+year. The **Civil time** row below the dials follows local civil time, including daylight
+saving time. In summer, when the hand shows noon, the footer shows 13:00 CEST.
 
 The outer ring (*čtyřiadvacetník*) shows Old Czech time. At Prague’s
 sunset the golden hand points to 24. The curved divisions in the blue
@@ -447,8 +449,12 @@ bash run.sh --desktop
 ```
 
 Press `I` or choose **Information** from the ornament’s right-click menu
-to see the dial date and time, local civil time,
+to see the location and country, dial date and time, local civil time,
 sunrise and sunset (or polar day or night), and the day’s saint or feast.
+**GPS** gives the selected location’s latitude and longitude in degrees,
+minutes and seconds (for example, 50°05′13″ N). **Altitude** is the
+location’s elevation in metres above sea level.
+
 The bubble updates while the clock runs. **Playback** shows **Live**,
 **Paused** or the selected speed. **Model** shows **Sky** or **Gears**
 and includes the start date for **Gears**.

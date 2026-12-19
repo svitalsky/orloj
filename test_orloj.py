@@ -924,6 +924,40 @@ class Model(unittest.TestCase):
         self.assertEqual(w.factor.value(), 3)
         w.close()
 
+    def test_location_header(self):
+        from places import HOME
+        from dataclasses import replace
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        w.set_place(HOME)
+        w.freeze(datetime(2026, 8, 2, 23, 30, tzinfo=CET))
+        title, line = w.head.text().splitlines()
+        self.assertEqual(title, "PRAŽSKÝ ORLOJ")
+        self.assertTrue(line.startswith("Praha, Czechia"))
+        self.assertIn("23:30:00 CET", line)
+        self.assertTrue(w.info.text().startswith("Civil time   03.08. 00:30 CEST"))
+        w.set_place(replace(HOME, name="My terrace", country=""))
+        self.assertEqual(w.location_text, "My terrace")
+        w.toggle_desktop()
+        d = w.ornament
+        original = d.text, d.diameter
+        d.text = True
+        d.diameter = 200
+        w.view.setCurrentIndex(1)
+        w.set_place(replace(HOME, name="Charles Bridge", country="Czech Republic"))
+        d.fit()
+        self.assertIn(
+            "Charles Bridge, Czech Republic", d.labels[0].text().replace("\n", " ")
+        )
+        self.assertIn("Civil time", d.labels[1].text())
+        d.text, d.diameter = original
+        w.toggle_desktop()
+        w.set_place(HOME)
+        w.view.setCurrentIndex(0)
+        w.close()
+
     def test_ornament_info(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
@@ -950,7 +984,17 @@ class Model(unittest.TestCase):
 
         self.assertEqual(value("Playback"), "Live")
         self.assertEqual(value("Model"), "Sky")
-        self.assertEqual(value("Civil time"), w.city_text)
+        self.assertEqual(b.location.text(), "Praha, Czechia")
+        self.assertEqual(value("GPS"), "50°05′13″ N   ·   14°25′16″ E")
+        self.assertEqual(value("Altitude"), "195 m")
+        from dataclasses import replace
+
+        w.set_place(replace(HOME, lat=-0.5, lon=-179.99999, elevation=-42))
+        self.assertEqual(value("GPS"), "0°30′00″ S   ·   180°00′00″ W")
+        self.assertEqual(value("Altitude"), "-42 m")
+        w.set_place(HOME)
+        self.assertEqual(value("Civil time"), w.civil_text)
+        self.assertNotIn("Praha", value("Civil time"))
         self.assertIn(w.rise_text, value("Daylight"))
         self.assertIn(w.set_text, value("Daylight"))
         w.freeze(datetime(2026, 6, 21, 12, 30, 45, tzinfo=CET))

@@ -431,6 +431,7 @@ class Clock(QWidget):
         self.info = QLabel()
         self.info.setTextFormat(Qt.PlainText)
         self.info.setWordWrap(True)
+        self.head.setTextFormat(Qt.PlainText)
         self.head.setWordWrap(True)
         try:
             self.place = Place.decode(self.settings.value("observer", HOME.encode()))
@@ -940,15 +941,18 @@ class Clock(QWidget):
         self.face.horizontal = self.arrangement.currentIndex() == 0
         self.face.mode = self.view.currentIndex()
         self.face.update()
+        self.location_text = ", ".join(
+            filter(None, (self.place.name, self.place.country))
+        )
         self.head.setText(
-            f"PRAŽSKÝ ORLOJ     ·     {t:%d. %m. %Y}     ·     {t:%H:%M:%S %Z}"
+            f"PRAŽSKÝ ORLOJ\n{self.location_text}     ·     {t:%d. %m. %Y}     ·     {t:%H:%M:%S %Z}"
         )
         self.feast = entry(t.date())
         civil = t.astimezone(ZoneInfo(self.place.zone))
         if civil.date() == t.date():
-            self.city_text = f"{self.place.name}   {civil:%H:%M %Z}"
+            self.civil_text = f"{civil:%H:%M %Z}"
         else:
-            self.city_text = f"{self.place.name}   {civil:%d.%m. %H:%M %Z}"
+            self.civil_text = f"{civil:%d.%m. %H:%M %Z}"
         self.rise_text = s.rise.strftime("%H:%M") if s.rise else "—"
         self.set_text = s.setting.strftime("%H:%M") if s.setting else "—"
         self.polar = (
@@ -958,7 +962,7 @@ class Clock(QWidget):
             self.polar
             or f"Sunrise   {self.rise_text}     •     Sunset   {self.set_text}"
         )
-        self.daylight_text = f"{self.city_text}     •     {events}"
+        self.daylight_text = f"Civil time   {self.civil_text}     •     {events}"
         self.info.setText(f"{self.daylight_text}     •     {self.feast}")
 
         if self.ornament:
