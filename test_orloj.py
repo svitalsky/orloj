@@ -763,6 +763,48 @@ class Model(unittest.TestCase):
         self.assertIsNone(w.speed)
         w.close()
 
+    def test_ornament_date(self):
+        from PySide6.QtCore import Qt, QDate, QTime
+        from PySide6.QtWidgets import QDateTimeEdit
+        from PySide6.QtTest import QTest
+        from places import HOME
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.set_place(HOME)
+        w.show()
+        w.toggle_desktop()
+        d = w.ornament
+        d.activateWindow()
+        app.processEvents()
+        parents = []
+
+        def edit():
+            dialog = app.activeModalWidget()
+            parents.append(dialog.parentWidget())
+            field = dialog.findChild(QDateTimeEdit)
+            field.setDate(QDate(2028, 2, 29))
+            field.setTime(QTime(12, 34, 56))
+            if len(parents) == 1:
+                dialog.reject()
+            else:
+                dialog.accept()
+
+        for count in (1, 2):
+            QTimer.singleShot(20, edit)
+            QTest.keyClick(d, Qt.Key_D)
+            app.processEvents()
+            self.assertEqual(parents, [d] * count)
+            self.assertIs(w.ornament, d)
+            if count == 1:
+                self.assertIsNone(w.speed)
+        self.assertEqual(w.now(), datetime(2028, 2, 29, 12, 34, 56, tzinfo=CET))
+        self.assertEqual(w.speed, 0)
+        QTest.keyClick(d, Qt.Key_N)
+        self.assertIsNone(w.speed)
+        w.toggle_desktop()
+        w.close()
+
     def test_ui(self):
         app = QApplication.instance() or QApplication([])
         app.setOrganizationName("Test")

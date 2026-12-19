@@ -68,7 +68,7 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `A` | Switch between **Horizontal** and **Vertical**. | All modes |
 | `G` | Switch the outer 24-hour ring between Arabic and Gothic numerals. | All modes |
 | `Ctrl+G` | Set the start date for **Gears**. | Normal window, full screen |
-| `D` | Open **Date…** and select a date and time on the dial. Confirming pauses the clock. | Normal window, full screen |
+| `D` | Open **Date…** and select a date and time on the dial. Confirming pauses the clock. | All modes |
 | `L` | Choose **Location…** to change the observer or the time on the dial. | All modes |
 | `H` | **Home** restores your home location and its dial settings. | All modes |
 | `F` | Open **Feast…** to find a date by saint or feast. | Normal window, full screen, Date dialogue |
@@ -78,7 +78,7 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | Left-drag either dial | Move the ornament. | Ornament |
 | Scroll up, `+` or `=` | Enlarge the ornament. | Ornament |
 | Scroll down or `-` | Shrink the ornament. | Ornament |
-| Right-click a dial | Open the ornament menu, including layout, text and workspace options. | Ornament |
+| Right-click a dial | Open the ornament menu, including **Date…**, **Location…** and workspace options. | Ornament |
 | `Ctrl+Q` | Quit the application, including Help. | All modes and Help |
 
 **Horizontal** places the astrolabe to the left of the calendar.

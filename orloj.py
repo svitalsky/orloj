@@ -692,7 +692,7 @@ class Clock(QWidget):
             self.freeze(chosen)
 
     def choose(self):
-        dialog = QDialog(self)
+        dialog = QDialog(self.ornament or self)
         dialog.setWindowTitle(f"Date and time · {self.place.name} · {self.place.clock}")
         layout = QVBoxLayout(dialog)
         t = self.place.wall(self.now())
@@ -741,6 +741,8 @@ class Clock(QWidget):
         if dialog.exec():
             self.freeze(edit.dateTime().toPython().replace(tzinfo=self.place.clock))
         dialog.deleteLater()
+        if self.ornament:
+            self.ornament.activateWindow()
 
     def full(self):
         if self.isFullScreen():
