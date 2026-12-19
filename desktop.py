@@ -257,6 +257,7 @@ class Ornament(QWidget):
             ("A", clock.cycle_layout),
             ("V", clock.cycle_view),
             ("G", clock.cycle_gothic),
+            ("P", clock.choose_playback),
             ("N", clock.live),
             ("Space", clock.pause),
             ("F11", self.full),
@@ -570,6 +571,7 @@ class Ornament(QWidget):
         option(m, "Keep below other windows", self.toggle_below, self.below)
         option(m, "All workspaces", self.toggle_every, self.every).setEnabled(self.x11)
         m.addSeparator()
+        option(m, "Playback…\tP", c.choose_playback)
         option(m, "Date…\tD", c.choose)
         option(m, "Location…\tL", c.choose_location)
         option(m, "Home\tH", c.home_button.click).setEnabled(c.home_button.isEnabled())

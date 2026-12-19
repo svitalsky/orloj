@@ -874,6 +874,56 @@ class Model(unittest.TestCase):
         self.assertIsNone(w.speed)
         w.close()
 
+    def test_ornament_playback(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QComboBox, QSpinBox
+        from PySide6.QtTest import QTest
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        w.toggle_desktop()
+        d = w.ornament
+        d.activateWindow()
+        app.processEvents()
+        for name, n, accept, speed in [
+            ("Paused", None, True, 0),
+            ("Day per N seconds", 8, True, 10800),
+            ("Day per N seconds", 4, True, 21600),
+            ("N days per second", 7, False, 21600),
+            ("N days per second", 3, True, 259200),
+            ("× 60", None, True, 60),
+            ("Live", None, True, None),
+        ]:
+            seen = []
+
+            def edit():
+                dialog = app.activeModalWidget()
+                mode = dialog.findChild(QComboBox)
+                factor = dialog.findChild(QSpinBox)
+                seen.append(mode.currentText() == w.rate.currentText())
+                mode.setCurrentText(name)
+                seen.append(factor.isVisible() == (n is not None))
+                if n is not None:
+                    factor.selectAll()
+                    QTest.keyClicks(factor, str(n))
+                QTest.keyClick(dialog, Qt.Key_Return if accept else Qt.Key_Escape)
+                if dialog.isVisible():
+                    dialog.reject()
+
+            QTimer.singleShot(20, edit)
+            QTest.keyClick(d, Qt.Key_P)
+            app.processEvents()
+            self.assertEqual(seen, [True, True])
+            self.assertEqual(w.speed, speed)
+            self.assertIs(w.ornament, d)
+        w.toggle_desktop()
+        w.rate.setCurrentText("Day per N seconds")
+        self.assertEqual(w.factor.value(), 4)
+        w.rate.setCurrentText("N days per second")
+        self.assertEqual(w.factor.value(), 3)
+        w.close()
+
     def test_ornament_info(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest

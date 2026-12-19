@@ -469,7 +469,9 @@ class Clock(QWidget):
         self.home_button = button("Home", lambda: self.set_place(self.home), "")
         self.refresh_home_button()
         self.rate = combo(list(RATES))
-        self.rate.setToolTip("Playback speed · Choose Live, pause the clock or change its speed")
+        self.rate.setToolTip(
+            "Playback speed · Choose Live, pause the clock or change its speed"
+        )
         row.addWidget(self.rate)
         self.factor = QSpinBox()
         self.factor.setRange(1, 86400)
@@ -716,6 +718,55 @@ class Clock(QWidget):
     def live(self):
         self.rate.setCurrentIndex(0)
         self.refresh()
+
+    def choose_playback(self):
+        dialog = QDialog(self.ornament or self)
+        dialog.setWindowTitle("Playback · Pražský orloj")
+        dialog.setStyleSheet(self.styleSheet())
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(14, 14, 14, 14)
+        layout.setSpacing(12)
+        layout.setSizeConstraint(QVBoxLayout.SetFixedSize)
+        row = QHBoxLayout()
+        layout.addLayout(row)
+        mode = QComboBox()
+        mode.setAccessibleName("Playback mode")
+        for i in range(self.rate.count()):
+            mode.addItem(self.rate.itemText(i), self.rate.itemData(i))
+        mode.setCurrentIndex(self.rate.currentIndex())
+        row.addWidget(mode)
+        factor = QSpinBox()
+        factor.setAccessibleName("N")
+        factor.setRange(self.factor.minimum(), self.factor.maximum())
+        factor.setPrefix(self.factor.prefix())
+        row.addWidget(factor)
+
+        def select_mode(i):
+            n = mode.itemData(i)
+            factor.setVisible(n is not None)
+            if n is not None:
+                with QSignalBlocker(factor):
+                    factor.setValue(n)
+
+        mode.currentIndexChanged.connect(select_mode)
+        factor.valueChanged.connect(lambda n: mode.setItemData(mode.currentIndex(), n))
+        select_mode(mode.currentIndex())
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec():
+            i = mode.currentIndex()
+            if mode.itemData(i) is not None:
+                factor.interpretText()
+                self.rate.setItemData(i, factor.value())
+            if i != self.rate.currentIndex():
+                self.rate.setCurrentIndex(i)
+            elif mode.itemData(i) is not None:
+                self.factor.setValue(factor.value())
+        dialog.deleteLater()
+        if self.ornament:
+            self.ornament.activateWindow()
 
     def choose_location(self):
         try:

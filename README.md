@@ -45,8 +45,8 @@ the seasons. Press **N** to return to the present.
 | Desktop ornament | A movable, borderless window with a transparent background. The controls stay hidden. The ornament remembers whether to show the text. | Choose **Desktop** or press `O` from the window or full screen. |
 
 Switching modes preserves the displayed time, playback speed and astronomical
-model. To change the speed or choose **Sky** or **Gears**, return to the
-normal window. The ornament and normal window keep separate sizes and positions.
+model. In ornament mode, press `P` to change the speed. To choose **Sky**
+or **Gears**, open **Settings** in the normal window. The ornament and normal window keep separate sizes and positions.
 
 ## Controls and shortcuts
 
@@ -75,6 +75,7 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `Esc` | Return to the normal window with its control row visible. | Full screen, ornament |
 | `F11` | Enter full screen. Press again to return to the normal window. | All modes |
 | `O` | Enter the desktop ornament. Press again to return to the normal window. | All modes |
+| `P` | Open **Playback…** to select a mode and set **N** for custom speeds. | Ornament |
 | `I` | Show or dismiss the information bubble. | Ornament |
 | `T` | Show or hide the upper and lower text together. | Full screen, ornament |
 | `V` | Cycle through **Both dials**, **Astrolabe** and **Calendar**. | All modes |
@@ -99,6 +100,11 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 arrangement.
 
 ### Time and playback
+
+In ornament mode, press `P` or right-click a dial and choose **Playback…**.
+Select a mode and enter **N** if the field appears. Press **OK** to apply
+the selection or `Esc` to leave playback unchanged. The normal window
+and the ornament share the same playback settings.
 
 The date selector covers 1800–2199. **Live** follows the system clock.
 **× 1** advances from the displayed time at ordinary speed. If you pause
