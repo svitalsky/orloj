@@ -148,6 +148,129 @@ def polar_status(day, place):
     return "Polar day" if sun.alt + sun.radius > o.horizon else "Polar night"
 
 
+@dataclass(frozen=True)
+class Twilight:
+    start: datetime
+    end: datetime
+    minutes: tuple[int, int, int]  # civil, nautical, astronomical
+
+
+@dataclass(frozen=True)
+class Night:
+    start: datetime
+    end: datetime
+    minutes: int
+
+
+def twilight(day, place=HOME):
+    return light_intervals(day, place)[:2]
+
+
+@lru_cache(512)
+def light_intervals(day, place=HOME):
+    """Trace each half of twilight from its bright end towards solar midnight."""
+    rise, setting = daylight(day, place)
+    if abs(place.lat) == 90 or (
+        not rise and not setting and polar_status(day, place) == "Polar day"
+    ):
+        return None, None, None
+    o = observer(place)
+    sun = ephem.Sun()
+
+    def height(x):
+        o.date = x
+        sun.compute(o)
+        return sun.alt
+
+    def extremum(estimate, sign):
+        # The lowest/highest altitude need not coincide exactly with transit.
+        a, b = estimate - 0.125, estimate + 0.125
+        for _ in range(28):
+            x, y = (2 * a + b) / 3, (a + 2 * b) / 3
+            if sign * height(x) < sign * height(y):
+                a = x
+            else:
+                b = y
+        mid = (a + b) / 2
+        if abs(mid - estimate) < 0.12499:
+            return mid
+
+    def utc_day(t):
+        return ephem_day(t.astimezone(timezone.utc).replace(tzinfo=None))
+
+    def local(x):
+        return place.wall((EPHEM_ZERO + timedelta(days=x)).replace(tzinfo=timezone.utc))
+
+    noon = None
+    if not rise and not setting:
+        # Polar night can still have a morning and evening twilight.
+        o.date = utc_day(datetime.combine(day, datetime.min.time(), tzinfo=place.clock))
+        noon = extremum(float(o.next_transit(sun)), 1)
+        if noon is None or local(noon).date() != day or height(noon) <= radians(-18):
+            return None, None, None
+
+    def crossing(bright, dark, target):
+        for _ in range(24):
+            mid = (bright + dark) / 2
+            if height(mid) > target:
+                bright = mid
+            else:
+                dark = mid
+        return (bright + dark) / 2
+
+    def minute(t):
+        return t.replace(second=0, microsecond=0).astimezone(timezone.utc)
+
+    night = None
+
+    def half(event, morning):
+        nonlocal night
+        bright = utc_day(event) if event else noon
+        if bright is None:
+            return None
+        o.date = bright
+        transit = o.previous_antitransit if morning else o.next_antitransit
+        dark = extremum(float(transit(sun)), -1)
+        if dark is None or (dark < bright) != morning or abs(dark - bright) > 0.75:
+            return None
+        top, bottom = height(bright), height(dark)
+
+        def boundary(depression):
+            target = radians(-depression)
+            if target >= top:
+                return bright
+            if target <= bottom:
+                return dark
+            return crossing(bright, dark, target)
+
+        points = [event or local(bright)] + [local(boundary(d)) for d in (6, 12, 18)]
+        # Match the minute labels used for sunrise/set, counting elapsed time
+        # in UTC even if the clocks change during twilight.
+        times = [minute(t) for t in points]
+        minutes = tuple(
+            round(abs((b - a).total_seconds()) / 60) for a, b in zip(times, times[1:])
+        )
+        if not sum(minutes):
+            return None
+        start, end = (points[-1], points[0]) if morning else (points[0], points[-1])
+        # Follow this dusk through solar midnight, even when both crossings
+        # fall on the same dial date or the clocks change overnight.
+        threshold = radians(-18)
+        if not morning and bottom < threshold < top:
+            o.date = dark
+            peak = extremum(float(o.next_transit(sun)), 1)
+            if peak is not None and height(peak) > threshold:
+                dawn = local(crossing(peak, dark, threshold))
+                elapsed = round((minute(dawn) - minute(end)).total_seconds() / 60)
+                if elapsed > 0:
+                    night = Night(end, dawn, elapsed)
+        return Twilight(start, end, minutes)
+
+    dawn = half(rise, True)
+    dusk = half(setting, False)
+    return dawn, dusk, night
+
+
 def index(day):
     return (
         date(2001, day.month, min(day.day, 28) if day.month == 2 else day.day)

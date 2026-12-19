@@ -1,7 +1,9 @@
 """Frameless desktop host for the same live Face widget."""
 
 import sys
+from datetime import timedelta, timezone
 from saints import ENTRIES
+from model import daylight, light_intervals
 from places import PROJECTIONS
 from PySide6.QtCore import Qt, QTimer, QPoint, QEvent, QRect
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication
@@ -94,6 +96,35 @@ SEASON_NAMES = (
 )
 
 
+def duration(minutes):
+    return f"{minutes//60}:{minutes%60:02}"
+
+
+def daylight_summary(state, place, polar):
+    if polar:
+        return polar
+    rise, setting = state.rise, state.setting
+    if (
+        rise
+        and setting
+        and setting.astimezone(timezone.utc) < rise.astimezone(timezone.utc)
+    ):
+        # The sunset on this dial date belongs to the preceding sunrise.
+        _, setting = daylight(state.time.date() + timedelta(days=1), place)
+    start = f"{rise:%H:%M}" if rise else "—"
+    end = f"{setting:%H:%M}" if setting else "—"
+    elapsed = "—"
+    if rise and setting:
+        if setting.date() != rise.date():
+            end += " (+1)"
+        a, b = (
+            t.replace(second=0, microsecond=0).astimezone(timezone.utc)
+            for t in (rise, setting)
+        )
+        elapsed = duration(round((b - a).total_seconds() / 60))
+    return f"{start}–{end}  /  {elapsed}"
+
+
 class InfoBubble(QWidget):
     """Short-lived, non-interactive companion to the ornament."""
 
@@ -140,26 +171,68 @@ class InfoBubble(QWidget):
         label("title", 0, 0, 2, "PRAŽSKÝ ORLOJ")
         self.location = label("location", 1, 0, 2)
         self.dial = label("dial", 2, 0, 2)
-        rule = QWidget()
-        rule.setFixedHeight(1)
-        rule.setStyleSheet("background:#475457")
-        grid.addWidget(rule, 3, 0, 1, 2)
         self.fields = {}
         for row, name in enumerate(
             (
+                None,
                 "GPS",
                 "Altitude",
                 "Civil time",
+                None,
                 "Daylight",
+                "Dawn",
+                "Dawn stages",
+                "Dusk",
+                "Dusk stages",
+                "Astronomical night",
+                None,
                 *SEASON_NAMES,
                 "Calendar",
+                None,
                 "Playback",
                 "Projection",
                 "Model",
             ),
-            4,
+            3,
         ):
+            if name is None:
+                rule = QWidget()
+                rule.setFixedHeight(1)
+                rule.setStyleSheet("background:#475457")
+                grid.addWidget(rule, row, 0, 1, 2)
+                continue
             self.fields[name] = (label("key", row, text=name), label("value", row, 1))
+
+        self.fields["Dawn stages"][0].setText("Astro / Naut / Civil")
+        self.fields["Dusk stages"][0].setText("Civil / Naut / Astro")
+
+    def show_twilight(self, day, place):
+        def stamp(t):
+            offset = (t.date() - day).days
+            return f"{t:%H:%M}" + (f" ({offset:+d})" if offset else "")
+
+        dawn, dusk, night = light_intervals(day, place)
+        for name, period in (("Dawn", dawn), ("Dusk", dusk)):
+            summary = self.fields[name]
+            stages = self.fields[name + " stages"]
+            for field in (*summary, *stages):
+                field.setVisible(period is not None)
+            if period:
+                summary[1].setText(
+                    f"{stamp(period.start)}–{stamp(period.end)}  /  {duration(sum(period.minutes))}"
+                )
+                minutes = period.minutes[::-1] if name == "Dawn" else period.minutes
+                stages[1].setText(
+                    "  /  ".join(duration(n) if n else "—" for n in minutes)
+                )
+
+        row = self.fields["Astronomical night"]
+        for field in row:
+            field.setVisible(night is not None)
+        if night:
+            row[1].setText(
+                f"{stamp(night.start)}–{night.end:%H:%M}  /  {duration(night.minutes)}"
+            )
 
     def refresh(self):
         host = self.parentWidget()
@@ -173,8 +246,9 @@ class InfoBubble(QWidget):
         self.fields["Altitude"][1].setText(f"{c.place.elevation} m")
         self.fields["Civil time"][1].setText(c.civil_text)
         self.fields["Daylight"][1].setText(
-            c.polar or f"Sunrise {c.rise_text}   ·   Sunset {c.set_text}"
+            daylight_summary(c.face.s, c.active_place, c.polar)
         )
+        self.show_twilight(t.date(), c.active_place)
         for i, (_, stamp, zone, julian) in enumerate(c.season_events):
             label, value = self.fields[SEASON_NAMES[i]]
             label.setText(SEASON_NAMES[(i + 2) % 4 if c.place.lat < 0 else i])
@@ -193,7 +267,7 @@ class InfoBubble(QWidget):
             model += f"   ·   Start {c.calendar.label(c.gear_date).text()}"
         self.fields["Model"][1].setText(model)
         area = host.screen().availableGeometry()
-        width = min(390, area.width())
+        width = min(420, area.width())
         self.setFixedWidth(width)
         self.layout().invalidate()
         self.resize(width, self.layout().totalHeightForWidth(width))

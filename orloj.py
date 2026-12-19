@@ -1100,6 +1100,7 @@ class Clock(QWidget):
             self.gear_date,
             self.dial_place(self.gear_date),
         )
+        self.active_place = dial
         self.face.plate_day = calendar.label(t.date())
         self.date_text = self.face.plate_day.text()
         self.face.s = s

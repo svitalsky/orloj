@@ -221,7 +221,7 @@ and time mode at the event, rounded to the nearest minute. In civil time,
 each event uses its own daylight saving adjustment. In a reform year,
 **J** or **G** marks a date in a different calendar from the current dial date.
 
-Press `I` in ornament mode for four rows below **Daylight**, including
+Press `I` in ornament mode for four rows after the twilight details, including
 the time zone. The season names follow the location’s hemisphere,
 regardless of the projection. On the equator the northern names are used.
 
@@ -576,6 +576,34 @@ and the day’s saint or feast.
 minutes and seconds (for example, 50°05′13″ N). **Altitude** is the
 location’s elevation in metres above sea level.
 
+**Daylight** shows sunrise, sunset and the duration in hours and minutes,
+for example **07:58–16:02 / 8:04**. On polar days and nights it shows
+the corresponding description. A dash replaces a missing time or
+duration. **Dawn** and **Dusk** use the same format.
+The durations follow chronological order, **Astro / Naut / Civil** at dawn
+and **Civil / Naut / Astro** at dusk. A dash means that stage has no full minute.
+**(-1)** and **(+1)** indicate the previous or following day. Durations
+account for clock changes.
+
+Civil twilight lies between sunrise or sunset and the Sun’s centre
+being 6° below the horizon. Nautical twilight runs from 6° to 12° below
+and astronomical twilight from 12° to 18° below. At dawn the Sun passes
+through these stages in reverse order.
+
+If twilight lasts all night, Orloj divides dusk from dawn at the Sun’s
+lowest point. During polar night, twilight can still occur on either
+side of the Sun’s highest point. Orloj hides a pair of rows when there
+is no corresponding daily interval, including during polar day and
+at the poles.
+
+**Astronomical night** follows the dusk breakdown. It runs from the end
+of dusk until the next dawn, while the Sun’s centre is more than 18° below
+the horizon. The row shows the start and end in dial time and the elapsed
+duration, including any clock change. The end time omits the next-day
+marker. The row appears only when there is a distinct night of at least
+one displayed minute with both crossings. All these details appear only
+in the information bubble.
+
 The bubble updates while the clock runs. **Playback** shows **Live**,
 **Paused** or the selected speed. **Projection** shows
 **Northern (Prague)** or **Southern**, even when the location is set
@@ -669,9 +697,8 @@ come from a photograph of Mánes’s original plate. The tower displays a copy.
 ### Reading the astrolabe
 
 On the tower, the Roman numerals sit directly on the
-coloured sky. The app gives them a separate dark ring, draws the Latin
-inscriptions in light lettering and adds fine spokes around the central
-globe. The outer ring can show modern Arabic numerals in place of the
+coloured sky. The app gives them a separate dark ring and draws the Latin
+inscriptions in light lettering. The outer ring can show modern Arabic numerals in place of the
 Gothic forms in the photograph.
 
 [![The restored astrolabe with its Gothic hour ring, gilded globe and red twilight band](photos/astrolabe-after-2018.png)](photos/astrolabe-after-2018.png)

@@ -48,6 +48,11 @@ class Model(unittest.TestCase):
         b.refresh()
         keys = list(b.fields)
         i = keys.index("Daylight") + 1
+        self.assertEqual(
+            keys[i : i + 4], ["Dawn", "Dawn stages", "Dusk", "Dusk stages"]
+        )
+        self.assertEqual(keys[i + 4], "Astronomical night")
+        i += 5
         self.assertEqual(keys[i + 4], "Calendar")
         self.assertEqual(b.fields[keys[i]][0].text(), "Autumn equinox")
         self.assertIn("20.03. 11:46", b.fields[keys[i]][1].text())
@@ -55,6 +60,63 @@ class Model(unittest.TestCase):
         w.toggle_desktop()
         w.set_place(HOME)
         w.close()
+
+    def test_astronomical_night(self):
+        from model import light_intervals
+        from places import HOME, CITIES
+        from dataclasses import replace
+
+        for day in (date(2026, 3, 28), date(2026, 10, 24), date(2026, 12, 31)):
+            _, dusk, night = light_intervals(day, HOME)
+            dawn, _, _ = light_intervals(day + timedelta(days=1), HOME)
+            self.assertEqual(night.start, dusk.end)
+            self.assertLess(abs((night.end - dawn.start).total_seconds()), 0.1)
+            civil = light_intervals(day, replace(HOME, mode=1))[2]
+            self.assertEqual(civil.minutes, night.minutes)
+        summer = date(2026, 6, 21)
+        winter = date(2026, 12, 21)
+        north = next(p for p, r in CITIES if p.name == "Tromsø")
+        self.assertIsNone(light_intervals(summer, HOME)[2])
+        self.assertIsNone(light_intervals(summer, north)[2])
+        self.assertIsNotNone(light_intervals(winter, north)[2])
+        self.assertIsNone(light_intervals(winter, replace(HOME, lat=90))[2])
+
+    def test_twilight(self):
+        from model import twilight, daylight
+        from places import HOME, CITIES
+        from dataclasses import replace
+        from datetime import timezone
+
+        summer = date(2026, 6, 21)
+        winter = date(2026, 12, 21)
+        for day in (date(1400, 3, 14), summer, winter, date(3000, 6, 1)):
+            dawn, dusk = twilight(day, HOME)
+            self.assertEqual((dawn.end, dusk.start), daylight(day, HOME))
+            for period in (dawn, dusk):
+                self.assertTrue(all(n > 0 for n in period.minutes))
+                self.assertAlmostEqual(
+                    sum(period.minutes),
+                    (period.end - period.start).total_seconds() / 60,
+                    delta=1,
+                )
+        self.assertEqual(
+            twilight(summer, HOME)[1].end,
+            twilight(summer + timedelta(days=1), HOME)[0].start,
+        )
+        north = next(p for p, r in CITIES if p.name == "Longyearbyen")
+        self.assertEqual(twilight(summer, north), (None, None))
+        dawn, dusk = twilight(winter, north)
+        self.assertEqual(dawn.end, dusk.start)
+        self.assertEqual(dawn.minutes[0], 0)
+        self.assertEqual(twilight(winter, replace(HOME, lat=90)), (None, None))
+        # A spring-forward gap inside dawn does not add an hour to twilight.
+        place = replace(HOME, mode=1, lon=48)
+        dawn, _ = twilight(date(2026, 3, 29), place)
+        self.assertNotEqual(dawn.start.utcoffset(), dawn.end.utcoffset())
+        elapsed = dawn.end.astimezone(timezone.utc) - dawn.start.astimezone(
+            timezone.utc
+        )
+        self.assertAlmostEqual(sum(dawn.minutes), elapsed.total_seconds() / 60, delta=1)
 
     def test_calendar_reforms(self):
         from chronology import Calendar
@@ -1260,10 +1322,28 @@ class Model(unittest.TestCase):
         w.set_place(HOME)
         self.assertEqual(value("Civil time"), w.civil_text)
         self.assertNotIn("Praha", value("Civil time"))
-        self.assertIn(w.rise_text, value("Daylight"))
-        self.assertIn(w.set_text, value("Daylight"))
+        self.assertIn(w.rise_text, value("Dawn"))
+        self.assertIn(w.set_text, value("Dusk"))
+        self.assertEqual(value("Dawn stages").count("/"), 2)
+        self.assertNotIn("Dawn", w.info.text())
+        w.freeze(datetime(2026, 12, 21, 12, tzinfo=CET))
+        self.assertEqual(value("Astronomical night"), "18:02–05:59  /  11:57")
+        self.assertTrue(b.fields["Astronomical night"][1].isVisible())
+        self.assertNotIn("Astronomical night", w.info.text())
+        self.assertEqual(value("Daylight"), "07:58–16:02  /  8:04")
+        self.assertIn("Sunrise   07:58", w.info.text())
+        self.assertIn("Sunset   16:02", w.info.text())
         w.freeze(datetime(2026, 6, 21, 12, 30, 45, tzinfo=CET))
         self.assertIn("12:30:45 CET", b.dial.text())
+        self.assertTrue(b.fields["Astronomical night"][1].isHidden())
+        self.assertEqual(b.fields["Dawn stages"][0].text(), "Astro / Naut / Civil")
+        self.assertEqual(b.fields["Dusk stages"][0].text(), "Civil / Naut / Astro")
+        self.assertEqual(
+            value("Dawn stages").split(), ["1:58", "/", "1:06", "/", "0:45"]
+        )
+        self.assertEqual(
+            value("Dusk stages").split(), ["0:45", "/", "1:06", "/", "1:58"]
+        )
         self.assertEqual(value("Calendar"), w.feast)
         self.assertTrue(all(field.isVisible() for field in b.fields["Playback"]))
         self.assertEqual(value("Playback"), "Paused")
@@ -1272,6 +1352,8 @@ class Model(unittest.TestCase):
         self.assertIn("14. 03. 2027", value("Model"))
         w.set_place(next(p for p, r in CITIES if p.name == "Tromsø"))
         self.assertEqual(value("Daylight"), "Polar day")
+        for key in ("Dawn", "Dusk", "Dawn stages", "Dusk stages"):
+            self.assertTrue(b.fields[key][1].isHidden())
         for rate in ("Day per N seconds", "N days per second"):
             w.rate.setCurrentText(rate)
             w.factor.setValue(17)

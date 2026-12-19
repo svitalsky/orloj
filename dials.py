@@ -184,8 +184,6 @@ def backdrop(p, lat=LAT):
             )
     for r in (INNER, EQ, OUTER):
         circle(p, r, None, L, 3)
-    for a in range(0, 360, 15):
-        line(p, pt(a, 65), pt(a, INNER), G, 1)
     # Sunrise and sunset lie just above the horizon. Dawn and dusk
     # follow a lower altitude inside the twilight band.
     if abs(lat) < radians(65):
