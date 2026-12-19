@@ -40,7 +40,7 @@ the seasons. Press **N** to return to the present.
 
 | Mode | What you see | How to enter |
 | --- | --- | --- |
-| Normal window | A resizable window with the date and time above the dials, daily information below and all controls visible. | Press `Esc` from either of the other modes. |
+| Normal window | A resizable window with the date and time above the dials, daily information below and one row of controls. | Press `Esc` from either of the other modes. |
 | Full screen | The dials fill the available screen. The controls stay hidden. The text starts hidden each time. | Press `F11` from the window or ornament. |
 | Desktop ornament | A movable, borderless window with a transparent background. The controls stay hidden. The ornament remembers whether to show the text. | Choose **Desktop** or press `O` from the window or full screen. |
 
@@ -55,12 +55,24 @@ window. You can also choose **Help** in the normal window or the
 ornament’s right-click menu. Press **Esc** in Help to close the guide.
 The clock keeps running in its current mode.
 
+In Help, press `Ctrl+F` to focus the search box. Search ignores case.
+Without accents, `Manes` finds both *Manes* and *Mánes*. If you type
+an accent, the spelling must match, so `Mánes` finds only *Mánes*.
+Use **Next** or `Enter` to move forward and **Previous** or `Shift+Enter`
+to move back. `F3` and `Shift+F3` also work. The search wraps at either end.
+
+Click **⚙ Settings** at the right end of the normal window’s control row
+to choose the model, dial arrangement, visible dials and outer numerals.
+Changes take effect immediately. **Info bubble timeout** sets how long
+the ornament’s information bubble stays open. Choose 1 to 3,600 seconds
+or set it to 0 for **Until dismissed**. Orloj remembers your choice.
+
 Click a dial to give the clock keyboard focus before using its shortcuts.
 
 | Key or gesture | Action | Available in |
 | --- | --- | --- |
 | `F1` | Open Help or bring it to the front. | All modes |
-| `Esc` | Return to the normal window with all controls visible. | Full screen, ornament |
+| `Esc` | Return to the normal window with its control row visible. | Full screen, ornament |
 | `F11` | Enter full screen. Press again to return to the normal window. | All modes |
 | `O` | Enter the desktop ornament. Press again to return to the normal window. | All modes |
 | `I` | Show or dismiss the information bubble. | Ornament |
@@ -353,7 +365,7 @@ midnight on the chosen start date, in dial time. The mechanism then runs without
 corrections, so its indications can drift away from those in Sky mode.
 Both models use the same sunset and calendar calculations.
 
-Select **Gears** and click **Start date…** beside the model selector,
+In **Settings**, select **Gears** and click **Start date…** beside the model selector,
 or press `Ctrl+G` in either model. Choose a date from 1800 to 2199.
 **Dial date** copies the currently displayed date. **Default** restores
 1 January 2025. Press **OK** to save the setting across sessions.
@@ -429,11 +441,12 @@ bash run.sh --desktop
 ```
 
 Press `I` or choose **Information** from the ornament’s right-click menu
-for a ten-second view of the dial date and time, local civil time,
+to see the dial date and time, local civil time,
 sunrise and sunset (or polar day or night), and the day’s saint or feast.
-The bubble updates while the clock runs. It shows the playback speed
-unless paused, and the active model with its start date for **Gears**.
-Press `I` again to dismiss it early. The `T` setting stays unchanged.
+The bubble updates while the clock runs. **Playback** shows **Live**,
+**Paused** or the selected speed. **Model** shows **Sky** or **Gears**
+and includes the start date for **Gears**.
+The default timeout is ten seconds. Press `I` again to dismiss the bubble. The `T` setting stays unchanged.
 
 On X11, the ornament asks the window manager to hide its taskbar button.
 To bring back the normal window, right-click a dial and choose **Normal
@@ -487,8 +500,8 @@ The small burgundy pointer above the August medallion marks the date.
 
 ### Normal window
 
-In this horizontal layout, the two dials sit side by side above the
-two rows of controls.
+In this horizontal layout, the two dials sit side by side above a
+single row of controls with **Settings** at the far right.
 
 [![Normal window with a horizontal layout](screenshots/normal-window.png)](screenshots/normal-window.png)
 

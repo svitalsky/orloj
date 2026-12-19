@@ -23,6 +23,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QPainter,
+    QTextCursor,
     QImage,
     QShortcut,
     QKeySequence,
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
     QTextBrowser,
     QWidget,
     QVBoxLayout,
+    QFormLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -144,7 +146,33 @@ class HelpWindow(QWidget):
             "font: 15px 'DejaVu Sans'; border: none; }"
         )
         self.reader.document().setDocumentMargin(24)
+        self.find_box = QLineEdit()
+        self.find_box.setPlaceholderText("Find in README…  (Ctrl+F)")
+        self.find_box.setClearButtonEnabled(True)
+        self.find_count = QLabel()
+        self.find_prev = QPushButton("Previous")
+        self.find_next = QPushButton("Next")
+        bar = QHBoxLayout()
+        bar.setContentsMargins(12, 8, 12, 2)
+        for widget in (self.find_box, self.find_count, self.find_prev, self.find_next):
+            bar.addWidget(widget)
+        layout.addLayout(bar)
         layout.addWidget(self.reader)
+        self.matches = []
+        self.match_index = -1
+        self.find_box.textChanged.connect(self.find_text)
+        self.find_next.clicked.connect(lambda: self.step_match(1))
+        self.find_prev.clicked.connect(lambda: self.step_match(-1))
+        self.find_box.returnPressed.connect(lambda: self.step_match(1))
+        for key in ("Shift+Return", "Shift+Enter"):
+            shortcut = QShortcut(
+                QKeySequence(key), self.find_box, activated=lambda: self.step_match(-1)
+            )
+            shortcut.setContext(Qt.WidgetShortcut)
+        QShortcut(QKeySequence("Ctrl+F"), self, activated=self.focus_find)
+        QShortcut(QKeySequence("F3"), self, activated=lambda: self.step_match(1))
+        QShortcut(QKeySequence("Shift+F3"), self, activated=lambda: self.step_match(-1))
+        self.find_text("")
         self.reader.setFocus()
         QShortcut(QKeySequence("Escape"), self, activated=self.close)
         QShortcut(QKeySequence("Ctrl+Q"), self, activated=clock.quit_clock)
@@ -172,6 +200,56 @@ class HelpWindow(QWidget):
                 f"Could not read README.md alongside orloj.py.\n\n{exc}"
             )
 
+    def focus_find(self):
+        self.find_box.setFocus()
+        self.find_box.selectAll()
+
+    def find_text(self, text):
+        self.matches.clear()
+        self.match_index = -1
+        cursor = self.reader.textCursor()
+        cursor.clearSelection()
+        self.reader.setTextCursor(cursor)
+        if text:
+            query = unicodedata.normalize("NFC", text.casefold())
+            strict = any(
+                unicodedata.combining(ch) for ch in unicodedata.normalize("NFD", query)
+            )
+            block = self.reader.document().begin()
+            while block.isValid():
+                raw = block.text()
+                folded = raw.casefold() if strict else search_key(raw)
+                pos = folded.find(query)
+                if pos >= 0:
+                    # Qt indexes UTF-16 units. Folding can expand or drop characters.
+                    offsets = []
+                    offset = block.position()
+                    for char in raw:
+                        part = char.casefold() if strict else search_key(char)
+                        offsets.extend([offset] * len(part))
+                        offset += 2 if ord(char) > 0xFFFF else 1
+                    offsets.append(offset)
+                    while pos >= 0:
+                        self.matches.append((offsets[pos], offsets[pos + len(query)]))
+                        pos = folded.find(query, pos + len(query))
+                block = block.next()
+        for button in (self.find_prev, self.find_next):
+            button.setEnabled(bool(self.matches))
+        self.find_count.setText("No matches" if text else "")
+        self.step_match(1)
+
+    def step_match(self, direction):
+        if not self.matches:
+            return
+        self.match_index = (self.match_index + direction) % len(self.matches)
+        start, end = self.matches[self.match_index]
+        cursor = QTextCursor(self.reader.document())
+        cursor.setPosition(start)
+        cursor.setPosition(end, QTextCursor.KeepAnchor)
+        self.reader.setTextCursor(cursor)
+        self.reader.ensureCursorVisible()
+        self.find_count.setText(f"{self.match_index + 1} of {len(self.matches)}")
+
     def open_link(self, link):
         url = self.reader.document().baseUrl().resolved(link)
         if (
@@ -188,7 +266,7 @@ class HelpWindow(QWidget):
             QDesktopServices.openUrl(url)
 
     def format_guide(self):
-        from PySide6.QtGui import QColor, QTextCursor, QTextFormat, QTextLength
+        from PySide6.QtGui import QColor, QTextFormat, QTextLength
 
         block = self.reader.document().begin()
         while block.isValid():
@@ -368,10 +446,7 @@ class Clock(QWidget):
             if item != self.face:
                 item.setAlignment(Qt.AlignCenter)
         self.bar = QWidget()
-        rows = QVBoxLayout(self.bar)
-        rows.setContentsMargins(0, 0, 0, 0)
-        row = QHBoxLayout()
-        rows.addLayout(row)
+        row = QHBoxLayout(self.bar)
         row.setContentsMargins(0, 4, 0, 0)
         layout.addWidget(self.bar)
         row.addStretch()
@@ -386,7 +461,6 @@ class Clock(QWidget):
         def combo(values):
             c = QComboBox()
             c.addItems(values)
-            row.addWidget(c)
             return c
 
         button("Date…", self.choose, "Set the dial date and time (D)")
@@ -395,6 +469,8 @@ class Clock(QWidget):
         self.home_button = button("Home", lambda: self.set_place(self.home), "")
         self.refresh_home_button()
         self.rate = combo(list(RATES))
+        self.rate.setToolTip("Playback speed · Choose Live, pause the clock or change its speed")
+        row.addWidget(self.rate)
         self.factor = QSpinBox()
         self.factor.setRange(1, 86400)
         for i, rate in enumerate(RATES.values()):
@@ -416,17 +492,13 @@ class Clock(QWidget):
                 self.gear_date = DEFAULT_GEAR_DATE
         except (ValueError, TypeError):
             self.gear_date = DEFAULT_GEAR_DATE
-        self.gear_button = button(
-            "Start date…", self.choose_gear_date, "Set the Gears start date (Ctrl+G)"
-        )
+        self.gear_button = QPushButton("Start date…")
+        self.gear_button.setToolTip("Set the Gears start date (Ctrl+G)")
+        self.gear_button.clicked.connect(self.choose_gear_date)
         self.gear_button.hide()
         self.model.currentIndexChanged.connect(
             lambda i: self.gear_button.setVisible(i == 1)
         )
-        row.addStretch()
-        row = QHBoxLayout()
-        rows.addLayout(row)
-        row.addStretch()
         self.view = combo(["Both dials", "Astrolabe", "Calendar"])
         self.view.setCurrentIndex(self.settings.value("view", 0, type=int))
         self.arrangement = combo(["Horizontal", "Vertical"])
@@ -443,6 +515,41 @@ class Clock(QWidget):
         self.numerals.currentIndexChanged.connect(self.change_numerals)
         button("Desktop", self.toggle_desktop, "Desktop ornament (O)")
         button("Help", self.show_help, "Open README (F1)")
+        self.preferences = QDialog(self)
+        self.preferences.setWindowTitle("Settings · Pražský orloj")
+        self.preferences.setMinimumWidth(420)
+        form = QFormLayout(self.preferences)
+        form.setContentsMargins(18, 18, 18, 16)
+        form.setSpacing(12)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        models = QHBoxLayout()
+        models.addWidget(self.model, 1)
+        models.addWidget(self.gear_button)
+        form.addRow("Model", models)
+        form.addRow("Arrangement", self.arrangement)
+        form.addRow("View dials", self.view)
+        form.addRow("Outer numerals", self.numerals)
+        self.info_timeout = QSpinBox()
+        self.info_timeout.setRange(0, 3600)
+        self.info_timeout.setSuffix(" s")
+        self.info_timeout.setSpecialValueText("Until dismissed")
+        self.info_timeout.setValue(
+            self.settings.value("desktop/infoTimeout", 10, type=int)
+        )
+        self.info_timeout.valueChanged.connect(
+            lambda seconds: self.settings.setValue("desktop/infoTimeout", seconds)
+        )
+        form.addRow("Info bubble timeout", self.info_timeout)
+        form.addRow(QLabel("Set the timeout to 0 to keep the bubble open."))
+        close = QDialogButtonBox(QDialogButtonBox.Close)
+        close.rejected.connect(self.preferences.close)
+        form.addRow(close)
+        self.settings_button = button("⚙", self.preferences.exec, "Settings")
+        self.settings_button.setAccessibleName("Settings")
+        self.settings_button.setStyleSheet(
+            "QPushButton {font: 23px 'DejaVu Sans'; padding: 1px 9px}"
+        )
+
         row.addStretch()
         self.anchor = datetime.now(CET)
         self.start = time.monotonic()
@@ -647,7 +754,7 @@ class Clock(QWidget):
     def choose_gear_date(self):
         from PySide6.QtCore import QDate
 
-        dialog = QDialog(self)
+        dialog = QDialog(self.preferences if self.preferences.isVisible() else self)
         dialog.setWindowTitle("Gears · Start date")
         layout = QVBoxLayout(dialog)
         layout.addWidget(

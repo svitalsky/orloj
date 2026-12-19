@@ -148,9 +148,7 @@ class InfoBubble(QWidget):
             rate = f"1 day per {n} second" + ("s" if n != 1 else "")
         elif rate == "N days per second":
             rate = f"{n} day" + ("s" if n != 1 else "") + " per second"
-        for field in self.fields["Playback"]:
-            field.setVisible(c.speed != 0)
-        self.fields["Playback"][1].setText(rate if c.speed != 0 else "")
+        self.fields["Playback"][1].setText(rate)
         model = c.model.currentText()
         if c.model.currentIndex() == 1:
             model += f"   ·   Start {c.gear_date:%d. %m. %Y}"
@@ -193,7 +191,10 @@ class InfoBubble(QWidget):
         else:
             self.refresh()
             self.show()
-            self.timeout.start(10000)
+            self.timeout.stop()
+            seconds = self.parentWidget().clock.info_timeout.value()
+            if seconds:
+                self.timeout.start(seconds * 1000)
 
 
 class Ornament(QWidget):

@@ -201,6 +201,78 @@ class Model(unittest.TestCase):
             self.assertEqual(settings.value("view", type=int), 2)
             self.assertTrue(settings.value("desktop/every", type=bool))
 
+    def test_settings_dialog(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        self.addCleanup(w.settings.remove, "desktop/infoTimeout")
+        observed = []
+
+        def change():
+            dialog = app.activeModalWidget()
+            observed.append(dialog)
+            w.model.setCurrentText("Gears")
+            observed.append(w.gear_button.isVisible())
+            w.info_timeout.setValue(25)
+            dialog.close()
+
+        QTimer.singleShot(20, change)
+        w.settings_button.click()
+        self.assertEqual(observed, [w.preferences, True])
+        self.assertEqual(
+            w.bar.layout().itemAt(w.bar.layout().count() - 2).widget(),
+            w.settings_button,
+        )
+        for field in (w.model, w.view, w.arrangement, w.numerals):
+            self.assertTrue(w.preferences.isAncestorOf(field))
+        w.close()
+        w = Clock()
+        w.show()
+        w.toggle_desktop()
+        d = w.ornament
+        d.activateWindow()
+        app.processEvents()
+        QTest.keyClick(d, Qt.Key_I)
+        self.assertEqual(d.bubble.timeout.interval(), 25000)
+        d.bubble.hide()
+        w.info_timeout.setValue(0)
+        QTest.keyClick(d, Qt.Key_I)
+        self.assertTrue(d.bubble.isVisible())
+        self.assertFalse(d.bubble.timeout.isActive())
+        w.toggle_desktop()
+        w.close()
+
+    def test_help_find(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show_help()
+        h = w.help_window
+        app.processEvents()
+        QTest.keyClick(h.reader, Qt.Key_F, Qt.ControlModifier)
+        self.assertTrue(h.find_box.hasFocus())
+        h.find_box.setText("MANES")
+        self.assertEqual(h.reader.textCursor().selectedText(), "Mánes")
+        total = len(h.matches)
+        QTest.keyClick(h.find_box, Qt.Key_Return, Qt.ShiftModifier)
+        self.assertEqual(h.match_index, total - 1)
+        QTest.keyClick(h.find_box, Qt.Key_Return)
+        self.assertEqual(h.match_index, 0)
+        h.find_box.setText("máNES")
+        self.assertLess(len(h.matches), total)
+        self.assertEqual(h.reader.textCursor().selectedText(), "Mánes")
+        h.find_box.setText("Mànes")
+        self.assertFalse(h.matches)
+        self.assertFalse(h.find_next.isEnabled())
+        h.find_box.clear()
+        self.assertFalse(h.reader.textCursor().hasSelection())
+        w.close()
+
     def test_controls(self):
         from PySide6.QtCore import QSettings, Qt
         from PySide6.QtTest import QTest
@@ -266,7 +338,7 @@ class Model(unittest.TestCase):
         w.freeze(instant)
         sky = w.face.s
         w.model.setCurrentText("Gears")
-        self.assertTrue(w.gear_button.isVisible())
+        self.assertTrue(w.gear_button.isVisibleTo(w.preferences))
 
         def set_start():
             d = app.activeModalWidget()
@@ -834,7 +906,8 @@ class Model(unittest.TestCase):
         w.freeze(datetime(2026, 6, 21, 12, 30, 45, tzinfo=CET))
         self.assertIn("12:30:45 CET", b.dial.text())
         self.assertEqual(value("Calendar"), w.feast)
-        self.assertTrue(all(not field.isVisible() for field in b.fields["Playback"]))
+        self.assertTrue(all(field.isVisible() for field in b.fields["Playback"]))
+        self.assertEqual(value("Playback"), "Paused")
         w.gear_date = date(2027, 3, 14)
         w.model.setCurrentText("Gears")
         self.assertIn("14. 03. 2027", value("Model"))
@@ -1104,7 +1177,8 @@ sys.exit(orloj.main())
                     d.every = every
                     opened = []
                     requests.reset_mock()
-                    QTimer.singleShot(220, finish)
+                    # Start timing inside the modal loop, after loading the catalogue.
+                    QTimer.singleShot(0, lambda: QTimer.singleShot(220, finish))
                     choose()
                     actual.reset_mock()
                     QTest.qWait(500)
