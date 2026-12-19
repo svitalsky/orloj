@@ -213,6 +213,22 @@ data can be approximate. The model also keeps a fixed ecliptic tilt,
 so the extended range is intended for exploration rather than precise
 historical observations.
 
+### Equinoxes and solstices
+
+The second line below the dials lists the four events of the displayed
+year in chronological order. Each date and time uses the dial’s calendar
+and time mode at the event, rounded to the nearest minute. In civil time,
+each event uses its own daylight saving adjustment. In a reform year,
+**J** or **G** marks a date in a different calendar from the current dial date.
+
+Press `I` in ornament mode for four rows below **Daylight**, including
+the time zone. The season names follow the location’s hemisphere,
+regardless of the projection. On the equator the northern names are used.
+
+Both Sky and Gears show astronomical events calculated by PyEphem.
+Rounding and model differences can give a minute’s difference from
+published tables. Uncertainty increases for distant years.
+
 ### Finding a saint or feast
 
 Press `F` or choose **Date… → Feast…** to search the 365 Czech inscriptions on
@@ -554,7 +570,8 @@ bash run.sh --desktop
 
 Press `I` or choose **Information** from the ornament’s right-click menu
 to see the location and country, dial date and time, local civil time,
-sunrise and sunset (or polar day or night), and the day’s saint or feast.
+sunrise and sunset (or polar day or night), the year’s [equinoxes and solstices](#equinoxes-and-solstices)
+and the day’s saint or feast.
 **GPS** gives the selected location’s latitude and longitude in degrees,
 minutes and seconds (for example, 50°05′13″ N). **Altitude** is the
 location’s elevation in metres above sea level.

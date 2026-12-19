@@ -12,6 +12,50 @@ from orloj import QApplication, Clock, QTimer
 
 
 class Model(unittest.TestCase):
+    def test_season_events(self):
+        from model import seasons
+        from places import HOME, CITIES
+        from dataclasses import replace
+
+        for year in (1400, 1582, 2026, 3000):
+            events = seasons(year)
+            self.assertEqual([x.month for x in events], [3, 6, 9, 12])
+            self.assertTrue(all(x.year == year for x in events))
+            self.assertIs(events, seasons(year))
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.set_place(replace(HOME, mode=1))
+        w.freeze(datetime(2026, 1, 1, 12, tzinfo=CET))
+        self.assertEqual(w.info.text().splitlines()[1], w.season_text)
+        self.assertEqual(
+            [row[2] for row in w.season_events], ["CET", "CEST", "CEST", "CET"]
+        )
+        self.assertIn("Equinox 20.03. 15:46", w.season_text)
+        self.assertIn("Equinox 23.09. 02:05", w.season_text)
+        first = w.season_text
+        w.model.setCurrentText("Gears")
+        self.assertEqual(w.season_text, first)
+        w.step(-1)
+        self.assertNotEqual(w.season_text, first)
+        w.set_place(HOME)
+        w.freeze(datetime(1500, 6, 1, 12, tzinfo=CET))
+        self.assertTrue(all(row[3] for row in w.season_events))
+        w.freeze(datetime(2026, 1, 1, 12, tzinfo=CET))
+        w.set_place(next(p for p, r in CITIES if p.name == "Buenos Aires"))
+        w.show()
+        w.toggle_desktop()
+        b = w.ornament.bubble
+        b.refresh()
+        keys = list(b.fields)
+        i = keys.index("Daylight") + 1
+        self.assertEqual(keys[i + 4], "Calendar")
+        self.assertEqual(b.fields[keys[i]][0].text(), "Autumn equinox")
+        self.assertIn("20.03. 11:46", b.fields[keys[i]][1].text())
+        self.assertIn("22.09. 21:05", b.fields[keys[i + 2]][1].text())
+        w.toggle_desktop()
+        w.set_place(HOME)
+        w.close()
+
     def test_calendar_reforms(self):
         from chronology import Calendar
         from places import HOME, CITIES

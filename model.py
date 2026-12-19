@@ -28,6 +28,25 @@ def ephem_day(utc):
     return (utc - EPHEM_ZERO).total_seconds() / 86400
 
 
+@lru_cache(maxsize=1601)
+def seasons(year):
+    """Four astronomical instants in UTC, independent of observer and gears.
+
+    Even at the limits of the dial, the Julian year boundary is in January,
+    well away from any of these events.
+    """
+    start = ephem_day(datetime(year, 1, 1))
+    return tuple(
+        EPHEM_ZERO.replace(tzinfo=timezone.utc) + timedelta(days=float(event(start)))
+        for event in (
+            ephem.next_vernal_equinox,
+            ephem.next_summer_solstice,
+            ephem.next_autumnal_equinox,
+            ephem.next_winter_solstice,
+        )
+    )
+
+
 def observer(place=HOME):
     o = ephem.Observer()
     o.lat, o.lon, o.elevation = radians(place.lat), radians(place.lon), place.elevation

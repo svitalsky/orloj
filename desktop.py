@@ -86,6 +86,14 @@ def format_dms(value, hemispheres):
     return f"{degrees}°{minutes:02}′{seconds:02}″ {direction}"
 
 
+SEASON_NAMES = (
+    "Spring equinox",
+    "Summer solstice",
+    "Autumn equinox",
+    "Winter solstice",
+)
+
+
 class InfoBubble(QWidget):
     """Short-lived, non-interactive companion to the ornament."""
 
@@ -143,6 +151,7 @@ class InfoBubble(QWidget):
                 "Altitude",
                 "Civil time",
                 "Daylight",
+                *SEASON_NAMES,
                 "Calendar",
                 "Playback",
                 "Projection",
@@ -166,6 +175,10 @@ class InfoBubble(QWidget):
         self.fields["Daylight"][1].setText(
             c.polar or f"Sunrise {c.rise_text}   ·   Sunset {c.set_text}"
         )
+        for i, (_, stamp, zone, julian) in enumerate(c.season_events):
+            label, value = self.fields[SEASON_NAMES[i]]
+            label.setText(SEASON_NAMES[(i + 2) % 4 if c.place.lat < 0 else i])
+            value.setText(f"{stamp} {zone}" + (" (Julian)" if julian else ""))
         self.fields["Calendar"][1].setText(c.feast)
         rate = c.rate.currentText()
         n = c.factor.value()
@@ -369,6 +382,24 @@ class Ornament(QWidget):
             dial = f"{c.date_text}\n{t:%H:%M:%S %Z}"
         return f"PRAŽSKÝ ORLOJ\n{location}\n{dial}"
 
+    def season_lines(self, width):
+        fm = self.labels[1].fontMetrics()
+        if fm.horizontalAdvance(self.clock.season_text) <= width - 8:
+            return self.clock.season_text
+        entries = self.clock.season_entries
+        short = [
+            e.replace("Equinox", "Eq.").replace("Solstice", "Sol.") for e in entries
+        ]
+        for group in (entries, short):
+            pairs = ["   •   ".join(group[i : i + 2]) for i in (0, 2)]
+            if all(fm.horizontalAdvance(pair) <= width - 8 for pair in pairs):
+                return "\n".join(pairs)
+        return "\n".join(
+            entries
+            if all(fm.horizontalAdvance(e) <= width - 8 for e in entries)
+            else short
+        )
+
     def update_text(self):
         if not self.text:
             return
@@ -381,7 +412,11 @@ class Ornament(QWidget):
             footer = f"Civil time{sep}{c.civil_text}\n{events}"
         parts = (
             self.header_text(width),
-            footer + "\n" + self.wrap_entry(c.feast, width),
+            footer
+            + "\n"
+            + self.wrap_entry(c.feast, width)
+            + "\n"
+            + self.season_lines(width),
         )
         for label, text in zip(self.labels, parts):
             fm = label.fontMetrics()
@@ -477,7 +512,7 @@ class Ornament(QWidget):
                     if label is self.labels[0]:
                         count = self.header_text(width).count("\n") + 1
                     else:
-                        count = lines
+                        count = lines + self.season_lines(width).count("\n") + 1
                         # Keep the clock stationary as the simulated date changes.
                         count += max(
                             self.wrap_entry(n, width).count("\n") + 1 for n in ENTRIES

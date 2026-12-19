@@ -52,7 +52,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QMessageBox,
 )
-from model import DEFAULT_GEAR_DATE, state, index, CET, polar_status
+from model import seasons, DEFAULT_GEAR_DATE, state, index, CET, polar_status
 from list_navigation import connect_search_arrows
 from places import HOME, Place
 from location_dialog import LocationDialog
@@ -1059,6 +1059,21 @@ class Clock(QWidget):
             w.show()
         self.showNormal()
 
+    def season_rows(self, year):
+        for i, instant in enumerate(seasons(year)):
+            place = self.dial_place(self.place.wall(instant).date())
+            local = place.wall(instant)
+            # Round in dial time (LMT can include offset seconds). Cross any
+            # clock change on the UTC timeline before converting back.
+            seconds = local.second + local.microsecond / 1e6
+            rounded = place.wall(
+                instant + timedelta(seconds=(60 if seconds >= 30 else 0) - seconds)
+            )
+            day = self.calendar.label(rounded.date())
+            kind = "Equinox" if i % 2 == 0 else "Solstice"
+            stamp = f"{day.day:02}.{day.month:02}. {rounded:%H:%M}"
+            yield kind, stamp, rounded.tzname(), day.julian
+
     def refresh(self):
         dial, t = self.dial_now()
         calendar = self.calendar
@@ -1114,7 +1129,16 @@ class Clock(QWidget):
             or f"Sunrise   {self.rise_text}     •     Sunset   {self.set_text}"
         )
         self.daylight_text = f"Civil time   {self.civil_text}     •     {events}"
-        self.info.setText(f"{self.daylight_text}     •     {self.feast}")
+        self.season_events = tuple(self.season_rows(self.face.plate_day.year))
+        self.season_entries = tuple(
+            f"{kind} {stamp}"
+            + ("" if julian == self.face.plate_day.julian else " J" if julian else " G")
+            for kind, stamp, zone, julian in self.season_events
+        )
+        self.season_text = "   •   ".join(self.season_entries)
+        self.info.setText(
+            f"{self.daylight_text}     •     {self.feast}\n{self.season_text}"
+        )
 
         if self.ornament:
             self.ornament.update_text()
