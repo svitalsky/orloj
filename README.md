@@ -569,9 +569,9 @@ bash run.sh --desktop
 ```
 
 Press `I` or choose **Information** from the ornament’s right-click menu
-to see the location and country, dial date and time, local civil time,
-sunrise and sunset (or polar day or night), the year’s [equinoxes and solstices](#equinoxes-and-solstices)
-and the day’s saint or feast.
+to see the location and country, dial date and time, local civil time and
+the day’s saint or feast. The next sections show daylight and twilight,
+then the year’s [equinoxes and solstices](#equinoxes-and-solstices).
 **GPS** gives the selected location’s latitude and longitude in degrees,
 minutes and seconds (for example, 50°05′13″ N). **Altitude** is the
 location’s elevation in metres above sea level.

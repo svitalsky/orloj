@@ -53,7 +53,8 @@ class Model(unittest.TestCase):
         )
         self.assertEqual(keys[i + 4], "Astronomical night")
         i += 5
-        self.assertEqual(keys[i + 4], "Calendar")
+        self.assertEqual(keys[i + 4], "Playback")
+        self.assertEqual(keys[2:5], ["Civil time", "Calendar", "Daylight"])
         self.assertEqual(b.fields[keys[i]][0].text(), "Autumn equinox")
         self.assertIn("20.03. 11:46", b.fields[keys[i]][1].text())
         self.assertIn("22.09. 21:05", b.fields[keys[i + 2]][1].text())
