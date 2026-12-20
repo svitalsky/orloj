@@ -646,7 +646,11 @@ The bubble updates while the clock runs. **Playback** shows **Live**,
 **Northern (Prague)** or **Southern**, even when the location is set
 to **Automatic**. **Model** shows **Sky** or **Gears**
 and includes the start date for **Gears**.
-The default timeout is ten seconds. Press `I` again or `Esc` to dismiss the bubble. The `T` setting stays unchanged.
+The bubble sits above the ornament and follows **Keep below other windows**.
+You can leave it open while working in another application. Left-click
+anywhere on the bubble to dismiss it, even when the dial is covered.
+With the ornament focused, `I` or `Esc` also dismisses it. The default
+timeout is ten seconds. The `T` setting stays unchanged.
 
 On X11, the ornament asks the window manager to hide its taskbar button
 and disable minimization. If a keyboard shortcut still minimizes the

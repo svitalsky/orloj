@@ -1370,6 +1370,53 @@ class Model(unittest.TestCase):
         w.view.setCurrentIndex(0)
         w.close()
 
+    def test_bubble_stacking(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QWidget
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        w.toggle_desktop()
+        d = w.ornament
+        b = d.bubble
+        self.addCleanup(w.close)
+        self.addCleanup(w.toggle_desktop)
+        d.activateWindow()
+        app.processEvents()
+        original = d.below
+        b.show_for_host(0)
+        app.processEvents()
+        self.assertEqual(b.windowType(), Qt.Tool)
+        self.assertIs(b.windowHandle().transientParent(), d.windowHandle())
+        self.assertFalse(
+            b.windowFlags() & (Qt.WindowStaysOnTopHint | Qt.WindowTransparentForInput)
+        )
+        for below in (not original, original):
+            d.toggle_below()
+            app.processEvents()
+            self.assertTrue(b.isVisible())
+            self.assertEqual(bool(b.windowFlags() & Qt.WindowStaysOnBottomHint), below)
+            self.assertFalse(b.timeout.isActive())
+        other = QWidget()
+        other.show()
+        other.activateWindow()
+        app.processEvents()
+        self.assertTrue(other.isActiveWindow())
+        self.assertTrue(b.isVisible())
+        QTest.mouseClick(b.location, Qt.LeftButton)
+        self.assertFalse(b.isVisible())
+        self.assertTrue(other.isActiveWindow())
+        other.close()
+        b.show_for_host(5000)
+        d.toggle_below()
+        d.toggle_below()
+        self.assertTrue(b.isVisible())
+        self.assertTrue(b.timeout.isActive())
+        b.hide()
+        self.assertFalse(b.timeout.isActive())
+
     def test_ornament_info(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest

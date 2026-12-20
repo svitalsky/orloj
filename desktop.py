@@ -151,15 +151,13 @@ def daylight_summary(state, place, polar):
 
 
 class InfoBubble(QWidget):
-    """Short-lived, non-interactive companion to the ornament."""
+    """A managed transient window that follows the ornament’s stacking layer."""
 
     def __init__(self, host):
         super().__init__(
             host,
-            Qt.ToolTip
-            | Qt.FramelessWindowHint
-            | Qt.WindowDoesNotAcceptFocus
-            | Qt.WindowTransparentForInput,
+            # A tooltip bypasses the X11 window manager and floats above other apps.
+            Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus,
         )
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -329,16 +327,35 @@ class InfoBubble(QWidget):
                 return
         self.move(clamp(x, y))
 
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            event.accept()
+            self.hide()
+        else:
+            super().mousePressEvent(event)
+
+    def hideEvent(self, event):
+        if not event.spontaneous():
+            self.timeout.stop()
+        super().hideEvent(event)
+
+    def show_for_host(self, timeout_ms):
+        host = self.parentWidget()
+        active = host.isActiveWindow()
+        self.setWindowFlag(Qt.WindowStaysOnBottomHint, host.below)
+        self.refresh()
+        self.show()
+        if active:
+            host.activateWindow()
+        host.schedule_workspace_restore()
+        if timeout_ms > 0:
+            self.timeout.start(timeout_ms)
+
     def toggle(self):
         if self.isVisible():
             self.hide()
         else:
-            self.refresh()
-            self.show()
-            self.timeout.stop()
-            seconds = self.parentWidget().clock.info_timeout.value()
-            if seconds:
-                self.timeout.start(seconds * 1000)
+            self.show_for_host(self.parentWidget().clock.info_timeout.value() * 1000)
 
 
 class Ornament(QWidget):
@@ -674,6 +691,8 @@ class Ornament(QWidget):
         if self.x11 and self.isVisible():
             try:
                 set_workspaces(int(self.winId()), self.every)
+                if self.bubble.isVisible():
+                    set_workspaces(int(self.bubble.winId()), self.every)
                 if self.every and verify:
                     self.workspace_check.start(250)
             except Exception as exc:
@@ -700,6 +719,9 @@ class Ornament(QWidget):
         self.save()
 
     def toggle_below(self):
+        # A flag change can hide the bubble. Preserve its remaining lifetime.
+        visible = self.bubble.isVisible()
+        remaining = self.bubble.timeout.remainingTime()
         below = not self.below
         if self.x11:
             # Remapping via setWindowFlag loses the taskbar and workspace hints.
@@ -717,6 +739,10 @@ class Ornament(QWidget):
             self.shape_timer.start(100)
         self.below = below
         self.save()
+        if visible and remaining != 0:
+            self.bubble.show_for_host(remaining)
+        elif visible:
+            self.bubble.hide()
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
