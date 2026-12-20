@@ -136,22 +136,32 @@ def backdrop(p, lat=LAT):
     clip = QPainterPath()
     clip.addEllipse(QPointF(), 360, 360)
     p.setClipPath(clip)
-    # Stereographic altitude circles at the horizon and astronomical dusk.
-    for h, col in [(0, "#b65131"), (-18, "#121822")]:
+    # Nested altitude regions. Keep gold outlines only at daylight and night.
+    for h, col in (
+        (0, "#cb633a"),     # civil
+        (-6, "#a33c36"),   # nautical
+        (-12, "#66283b"),  # astronomical
+        (-18, "#121822"),
+    ):
+        outline = h in (0, -18)
         # A negative denominator puts the lower sky outside the circle.
         # At zero the projected boundary is a straight line.
         k = sin(lat) - sin(radians(h))
         if abs(k) < 0.001:
             y = -EQ * tan(radians(h))
             p.fillRect(QRectF(-361, y, 722, 722), QColor(col))
-            line(p, QPointF(-361, y), QPointF(361, y), G, 2)
+            if outline:
+                line(p, QPointF(-361, y), QPointF(361, y), G, 2)
         else:
             radius, center = altitude_circle(h, lat)
             region = QPainterPath()
             if k < 0:
                 region.addRect(QRectF(-370, -370, 740, 740))
             region.addEllipse(QPointF(0, center), abs(radius), abs(radius))
-            pen(p, G, 2)
+            if outline:
+                pen(p, G, 2)
+            else:
+                p.setPen(Qt.NoPen)
             p.setBrush(QColor(col))
             p.drawPath(region)
     # Beyond the polar circles only a band of declinations has two crossings.

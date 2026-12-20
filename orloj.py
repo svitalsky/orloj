@@ -666,6 +666,7 @@ class Clock(QWidget):
             self.reform_date, mode == "Custom reform"
         )
         self.reform_note.setText(self.calendar.transition())
+        self.standard_place = replace(self.place, mode=0)
         self.solar_place = replace(self.place, mode=2)
 
     def history_changed(self):
@@ -1059,6 +1060,13 @@ class Clock(QWidget):
             w.show()
         self.showNormal()
 
+    def time_text(self, dial, zone, seconds=False):
+        local = dial.astimezone(zone)
+        text = local.strftime("%H:%M:%S %Z" if seconds else "%H:%M %Z")
+        if local.date() != dial.date():
+            return f"{self.calendar.label(local.date()).text(short=True)} {text}"
+        return text
+
     def season_rows(self, year):
         for i, instant in enumerate(seasons(year)):
             place = self.dial_place(self.place.wall(instant).date())
@@ -1115,13 +1123,7 @@ class Clock(QWidget):
             f"PRAŽSKÝ ORLOJ\n{self.location_text}     ·     {self.date_text}     ·     {t:%H:%M:%S %Z}"
         )
         self.feast = entry(self.face.plate_day)
-        civil = t.astimezone(ZoneInfo(self.place.zone))
-        if civil.date() == t.date():
-            self.civil_text = f"{civil:%H:%M %Z}"
-        else:
-            self.civil_text = (
-                f"{calendar.label(civil.date()).text(short=True)} {civil:%H:%M %Z}"
-            )
+        self.civil_text = self.time_text(t, ZoneInfo(self.place.zone))
         self.rise_text = s.rise.strftime("%H:%M") if s.rise else "—"
         self.set_text = s.setting.strftime("%H:%M") if s.setting else "—"
         self.polar = polar_status(t.date(), dial) if not (s.rise or s.setting) else ""

@@ -431,9 +431,12 @@ saving time. In summer, when the hand shows noon, the footer shows 13:00 CEST.
 The outer ring (*čtyřiadvacetník*) shows Old Czech time. At Prague’s
 sunset the golden hand points to 24. The curved divisions in the blue
 region split daylight into twelve unequal hours. Follow the centre of
-the Sun through blue for daylight, red for twilight and dark blue for
-astronomical night. Around the summer solstice the Sun stays in the
-narrow red strip at the bottom at solar midnight.
+the Sun through blue for daylight and three progressively darker bands
+for twilight. From the horizon down, orange marks civil twilight (0° to
+6° below), brick red marks nautical twilight (6° to 12°) and burgundy
+marks astronomical twilight (12° to 18°). Dark blue marks astronomical
+night. Around the June solstice in Prague, the Sun remains in the
+burgundy band at solar midnight.
 
 The cross rotates with the zodiac. One axis joins the equinoxes and
 the other joins the solstices. In **Sky**, at the December solstice the Sun is
@@ -569,8 +572,12 @@ bash run.sh --desktop
 ```
 
 Press `I` or choose **Information** from the ornament’s right-click menu
-to see the location and country, dial date and time, local civil time and
-the day’s saint or feast. The next sections show daylight and twilight,
+to see the location, dial date and time, and the day’s saint or feast.
+The bubble shows **Standard time**, **Local mean solar time** and
+**Civil time** together for the same instant. Standard time uses the
+location’s fixed offset, including any override. Solar time includes
+seconds so you can see the effect of longitude. Each row includes the
+date if it differs from the dial date. The next sections show daylight and twilight,
 then the year’s [equinoxes and solstices](#equinoxes-and-solstices).
 **GPS** gives the selected location’s latitude and longitude in degrees,
 minutes and seconds (for example, 50°05′13″ N). **Altitude** is the

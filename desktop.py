@@ -202,6 +202,8 @@ class InfoBubble(QWidget):
                 None,
                 "GPS",
                 "Altitude",
+                "Standard time",
+                "Local mean solar time",
                 "Civil time",
                 "Calendar",
                 None,
@@ -269,6 +271,10 @@ class InfoBubble(QWidget):
         lon = format_dms(c.place.lon, "EW")
         self.fields["GPS"][1].setText(f"{lat}   ·   {lon}")
         self.fields["Altitude"][1].setText(f"{c.place.elevation} m")
+        self.fields["Standard time"][1].setText(c.time_text(t, c.standard_place.clock))
+        self.fields["Local mean solar time"][1].setText(
+            c.time_text(t, c.solar_place.clock, seconds=True)
+        )
         self.fields["Civil time"][1].setText(c.civil_text)
         self.fields["Daylight"][1].setText(
             daylight_summary(c.face.s, c.active_place, c.polar)
@@ -292,7 +298,7 @@ class InfoBubble(QWidget):
             model += f"   ·   Start {c.calendar.label(c.gear_date).text()}"
         self.fields["Model"][1].setText(model)
         area = host.screen().availableGeometry()
-        width = min(420, area.width())
+        width = min(450, area.width())
         self.setFixedWidth(width)
         self.layout().invalidate()
         self.resize(width, self.layout().totalHeightForWidth(width))

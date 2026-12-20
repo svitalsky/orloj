@@ -54,7 +54,10 @@ class Model(unittest.TestCase):
         self.assertEqual(keys[i + 4], "Astronomical night")
         i += 5
         self.assertEqual(keys[i + 4], "Playback")
-        self.assertEqual(keys[2:5], ["Civil time", "Calendar", "Daylight"])
+        self.assertEqual(
+            keys[2:7],
+            ["Standard time", "Local mean solar time", "Civil time", "Calendar", "Daylight"],
+        )
         self.assertEqual(b.fields[keys[i]][0].text(), "Autumn equinox")
         self.assertIn("20.03. 11:46", b.fields[keys[i]][1].text())
         self.assertIn("22.09. 21:05", b.fields[keys[i + 2]][1].text())
@@ -81,6 +84,16 @@ class Model(unittest.TestCase):
         self.assertIsNone(light_intervals(summer, north)[2])
         self.assertIsNotNone(light_intervals(winter, north)[2])
         self.assertIsNone(light_intervals(winter, replace(HOME, lat=90))[2])
+
+    def test_twilight_shades(self):
+        from orloj import layer, dials
+        from math import radians
+        app = QApplication.instance() or QApplication([])
+        for latitude, ys in [(0, (8, 23, 39, 60)), (-12, (23, 39, 60, 110))]:
+            image = layer(1000, dials.backdrop, radians(latitude))
+            colours = [image.pixelColor(620, 500 + y) for y in ys]
+            levels = [c.lightness() for c in colours]
+            self.assertTrue(all(a > b for a, b in zip(levels, levels[1:])), levels)
 
     def test_twilight(self):
         from model import twilight, daylight
@@ -1336,6 +1349,15 @@ class Model(unittest.TestCase):
         self.assertIn("Sunset   16:02", w.info.text())
         w.freeze(datetime(2026, 6, 21, 12, 30, 45, tzinfo=CET))
         self.assertIn("12:30:45 CET", b.dial.text())
+        self.assertEqual(value("Standard time"), "12:30 CET")
+        self.assertEqual(value("Local mean solar time"), "12:28:26 LMT")
+        self.assertEqual(value("Civil time"), "13:30 CEST")
+        w.set_place(replace(HOME, mode=1, minutes=180, override=True))
+        w.freeze(datetime(2026, 6, 21, 22, 30, tzinfo=CET))
+        self.assertEqual(value("Standard time"), "22.06. 00:30 UTC+03:00")
+        self.assertEqual(value("Civil time"), "23:30 CEST")
+        w.set_place(HOME)
+        w.freeze(datetime(2026, 6, 21, 12, 30, 45, tzinfo=CET))
         self.assertTrue(b.fields["Astronomical night"][1].isHidden())
         self.assertEqual(b.fields["Dawn stages"][0].text(), "Astro / Naut / Civil")
         self.assertEqual(b.fields["Dusk stages"][0].text(), "Civil / Naut / Astro")
