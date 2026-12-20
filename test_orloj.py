@@ -12,6 +12,62 @@ from orloj import QApplication, Clock, QTimer
 
 
 class Model(unittest.TestCase):
+    def test_planet_positions(self):
+        from dataclasses import replace
+        from PySide6.QtGui import QTransform
+        from places import HOME
+        from model import RADIUS
+        import dials
+
+        t = datetime(2026, 8, 2, 1, tzinfo=CET)
+        self.assertEqual(state(t).planets, ())
+        sky = state(t, show_planets=True)
+        self.assertEqual(list(dict(sky.planets)), list(dials.PLANET_STYLE))
+        self.assertAlmostEqual(dict(sky.planets)["Mercury"], 110.3744, delta=0.01)
+        self.assertEqual(sky.planets, state(t, gears=True, show_planets=True).planets)
+        self.assertNotEqual(
+            sky.planets, state(t + timedelta(days=1), show_planets=True).planets
+        )
+        for projection in (1, 2):
+            for year, month, day in [
+                (2026, 8, 2),
+                (2025, 2, 28),
+                (1400, 1, 1),
+                (3000, 12, 31),
+            ]:
+                s = state(
+                    datetime(year, month, day, 10, 30, tzinfo=CET),
+                    place=replace(HOME, projection=projection),
+                    show_planets=True,
+                )
+                positions = []
+                for name, anchor, pos in dials.planet_positions(s):
+                    point = dials.zodiac_point(dict(s.planets)[name], RADIUS, s.offset)
+                    expected = QTransform().rotate(s.zodiac).map(point)
+                    self.assertLess((anchor - expected).manhattanLength(), 1e-6)
+                    r = dials.PLANET_STYLE[name][0]
+                    for prev, radius in positions:
+                        delta = pos - prev
+                        self.assertGreater(
+                            delta.x() ** 2 + delta.y() ** 2, (r + radius) ** 2
+                        )
+                    positions.append((pos, r))
+                self.assertEqual(len(positions), 7)
+
+    def test_planet_setting(self):
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.settings.remove, "showPlanets")
+        self.addCleanup(w.close)
+        self.assertFalse(w.planets.isChecked())
+        w.planets.setChecked(True)
+        self.assertEqual(len(w.face.s.planets), 7)
+        other = Clock()
+        self.addCleanup(other.close)
+        self.assertTrue(other.planets.isChecked())
+        other.planets.setChecked(False)
+        self.assertFalse(other.face.s.planets)
+
     def test_season_events(self):
         from model import seasons
         from places import HOME, CITIES
@@ -56,7 +112,13 @@ class Model(unittest.TestCase):
         self.assertEqual(keys[i + 4], "Playback")
         self.assertEqual(
             keys[2:7],
-            ["Standard time", "Local mean solar time", "Civil time", "Calendar", "Daylight"],
+            [
+                "Standard time",
+                "Local mean solar time",
+                "Civil time",
+                "Calendar",
+                "Daylight",
+            ],
         )
         self.assertEqual(b.fields[keys[i]][0].text(), "Autumn equinox")
         self.assertIn("20.03. 11:46", b.fields[keys[i]][1].text())
@@ -88,6 +150,7 @@ class Model(unittest.TestCase):
     def test_twilight_shades(self):
         from orloj import layer, dials
         from math import radians
+
         app = QApplication.instance() or QApplication([])
         for latitude, ys in [(0, (8, 23, 39, 60)), (-12, (23, 39, 60, 110))]:
             image = layer(1000, dials.backdrop, radians(latitude))

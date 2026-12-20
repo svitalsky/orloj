@@ -12,7 +12,7 @@ in a minute. You can display either dial on its own or both together.
 - [Getting started](#getting-started) · [Display modes](#display-modes) · [Controls and shortcuts](#controls-and-shortcuts)
 - [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic Dial time](#automatic-dial-time)
 - [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
-- [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Zodiac](#the-sun-in-the-zodiac) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
+- [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
 - [Startup and desktop settings](#startup-and-desktop-settings) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
 - [The app and the Prague clock](#how-the-app-differs-from-the-clock-in-prague) · [The 2016–18 restoration](#the-201618-restoration)
 - [Artwork and sources](#artwork-and-sources) · [The Orloj in 3D](#inside-the-orloj-in-3d) · [Astrolabe video](#how-to-read-the-astrolabe)
@@ -68,7 +68,7 @@ from the ornament’s right-click menu. Under **Window mode**, choosing
 **Desktop** or **Standard** switches modes and closes the dialogue.
 The other settings control the model, calendar, automatic dial time,
 dial arrangement, visible dials,
-outer numerals and information bubble.
+outer numerals, planets and the information bubble.
 Changes take effect immediately. **Info bubble timeout** sets how long
 the ornament’s information bubble stays open. Choose 1 to 3,600 seconds
 or set it to 0 for **Until dismissed**. Orloj remembers your choice.
@@ -480,6 +480,30 @@ to the March equinox. The constellations of the same names occupy
 unequal stretches of sky. Over the centuries the slow wobble of Earth’s
 axis (*precession*) has shifted the equinox against the stars, so the
 Sun now lies in the constellation Pisces when it enters the sign Aries.
+
+### Planets
+
+Press `S` and tick **Show planets on the zodiac**. The option is off by
+default. Orloj remembers your choice between sessions.
+
+![Mercury, Venus, Mars, Jupiter, Saturn, Uranus and Neptune](screenshots/planet-key.png)
+
+From left to right, look for **Mercury** with grey craters, **Venus** with
+cream clouds, rusty **Mars**, striped **Jupiter** with its Great Red Spot,
+golden **Saturn** with its rings, cyan **Uranus** and deep blue **Neptune**.
+The sizes preserve their order by diameter, with the smaller planets
+enlarged for legibility.
+
+Each disc marks the planet’s longitude as seen from Earth, projected
+onto the zodiac ring. If two bodies would overlap, a fine line connects
+the displaced disc to its position on the ring. In both **Sky** and
+**Gears**, PyEphem calculates the planetary longitudes for the displayed
+instant. In **Gears** the planets ride on the mechanically driven zodiac.
+
+Try **Year / min** and follow Mars against the signs. Occasionally it
+appears to reverse direction as Earth overtakes it in its orbit.
+
+[![The seven planets on the Prague astrolabe, 2 August 2026](screenshots/planets.png)](screenshots/planets.png)
 
 ### Sky and Gears
 

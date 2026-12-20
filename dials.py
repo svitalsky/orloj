@@ -138,8 +138,8 @@ def backdrop(p, lat=LAT):
     p.setClipPath(clip)
     # Nested altitude regions. Keep gold outlines only at daylight and night.
     for h, col in (
-        (0, "#cb633a"),     # civil
-        (-6, "#a33c36"),   # nautical
+        (0, "#cb633a"),  # civil
+        (-6, "#a33c36"),  # nautical
         (-12, "#66283b"),  # astronomical
         (-18, "#121822"),
     ):
@@ -336,6 +336,160 @@ def gothic_label(p, angle, value):
     p.restore()
 
 
+# Radii in dial units, deliberately compressed so Mercury remains visible.
+PLANET_STYLE = {
+    "Mercury": (9, "#a9a59f", -10),
+    "Venus": (12, "#f5dfb3", -22),
+    "Mars": (10, "#de5937", 18),
+    "Jupiter": (19, "#ffc586", 8),
+    "Saturn": (16, "#edc562", -24),
+    "Uranus": (14, "#62e1e9", 72),
+    "Neptune": (13.5, "#337aea", -16),
+}
+
+
+def planet_disc(p, name):
+    """Paint a patterned globe in local coordinates, with a split Saturn ring."""
+    radius, colour, tilt = PLANET_STYLE[name]
+    p.save()
+    p.rotate(tilt)
+    p.scale(radius, radius)
+
+    def rings(front):
+        p.save()
+        p.setBrush(Qt.NoBrush)
+        if front:
+            p.setClipRect(QRectF(-2, 0, 4, 1), Qt.IntersectClip)
+        rect = QRectF(-1.72, -0.46, 3.44, 0.92)
+        for shade, width in (("#211923", 0.43), ("#f1d997", 0.29), ("#90662e", 0.08)):
+            pen(p, shade, width)
+            p.drawEllipse(rect)
+        p.restore()
+
+    if name == "Saturn":
+        rings(False)
+    circle(p, 1, colour, "#161220", 0.22)
+    p.save()
+    clip = QPainterPath()
+    clip.addEllipse(QPointF(), 1, 1)
+    p.setClipPath(clip, Qt.IntersectClip)
+    p.fillPath(clip, QColor(colour))
+
+    def band(y, width, shade):
+        path = QPainterPath(QPointF(-1.1, y - 0.09))
+        path.quadTo(0, y + 0.1, 1.1, y - 0.09)
+        pen(p, shade, width)
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(path)
+
+    if name == "Mercury":
+        for x, y, r in (
+            (-0.37, -0.36, 0.22),
+            (0.32, 0.3, 0.29),
+            (0.47, -0.48, 0.12),
+            (-0.48, 0.52, 0.14),
+        ):
+            circle(p, r, "#726e6c", "#d4cfc5", 0.06, x, y)
+    elif name == "Venus":
+        for y in (-0.55, -0.12, 0.39):
+            band(y, 0.18, "#d5ad78")
+            band(y + 0.16, 0.11, "#fff4d0")
+    elif name == "Mars":
+        poly(
+            p,
+            [
+                QPointF(x, y)
+                for x, y in (
+                    (-1, -0.28),
+                    (-0.25, 0.12),
+                    (0.06, -0.23),
+                    (0.68, 0.26),
+                    (0.31, 0.57),
+                    (-0.5, 0.38),
+                )
+            ],
+            "#9c3829",
+        )
+        band(-0.93, 0.26, "#ffe2c6")
+    elif name == "Jupiter":
+        for y in (-0.74, -0.34, 0.22, 0.67):
+            band(y, 0.18, "#b55b29")
+            band(y + 0.16, 0.1, "#ffe5b6")
+        pen(p, "#ffdaa0", 0.07)
+        p.setBrush(QColor("#b63d1d"))
+        p.drawEllipse(QPointF(0.33, 0.27), 0.27, 0.15)
+    elif name == "Saturn":
+        band(-0.28, 0.24, "#fce293")
+        band(0.12, 0.16, "#cf933e")
+    elif name == "Uranus":
+        band(-0.42, 0.24, "#a3f6f7")
+        band(0.21, 0.13, "#36becb")
+    elif name == "Neptune":
+        band(-0.45, 0.12, "#81b8fb")
+        band(0.28, 0.3, "#224bb1")
+        circle(p, 0.14, "#182e80", None, x=-0.32, y=0.25)
+    light = QRadialGradient(-0.33, -0.44, 1.5)
+    light.setColorAt(0, QColor(255, 255, 255, 115))
+    light.setColorAt(0.49, QColor(255, 255, 255, 0))
+    light.setColorAt(1, QColor(5, 9, 30, 155))
+    p.fillPath(clip, light)
+    p.restore()
+    circle(p, 1, None, "#ffebbe", 0.075)
+    if name == "Saturn":
+        rings(True)
+    p.restore()
+
+
+def planet_positions(s):
+    """Keep longitudes fixed, preferring small radial shifts at conjunctions."""
+    occupied = [
+        (pt(a, distance(a - s.zodiac, s.offset)), size)
+        for a, size in ((s.sun, 36), (s.moon, 30))
+    ]
+    occupied.append((pt(s.hand + 180, 357), 17))
+    for name, lon in sorted(s.planets, key=lambda item: -PLANET_STYLE[item[0]][0]):
+        angle = -ra(lon)
+        r = distance(angle, s.offset)
+        anchor = pt(s.zodiac + angle, r)
+        size = 29 if name == "Saturn" else PLANET_STYLE[name][0]
+
+        def candidates():
+            yield anchor
+            for shift in range(2, 360, 2):
+                for radius in (r + shift, r - shift):
+                    if 24 + size < radius < 384 - size:
+                        yield pt(s.zodiac + angle, radius)
+
+        pos = next(
+            (
+                v
+                for v in candidates()
+                if all(
+                    (v.x() - other.x()) ** 2 + (v.y() - other.y()) ** 2
+                    >= (size + pad + 3) ** 2
+                    for other, pad in occupied
+                )
+            ),
+            anchor,
+        )
+        occupied.append((pos, size))
+        yield name, anchor, pos
+
+
+def draw_planets(p, s):
+    markers = list(planet_positions(s))
+    for _, anchor, pos in markers:
+        if anchor != pos:
+            line(p, anchor, pos, D, 3)
+            line(p, anchor, pos, L, 1.4)
+            circle(p, 2.4, L, D, 0.9, anchor.x(), anchor.y())
+    for name, _, pos in markers:
+        p.save()
+        p.translate(pos)
+        planet_disc(p, name)
+        p.restore()
+
+
 def arms(p, s, gothic=False):
     p.save()
     if s.setting is not None:
@@ -408,6 +562,8 @@ def arms(p, s, gothic=False):
         "#f5efda",
     )
     p.restore()
+    if s.planets:
+        draw_planets(p, s)
     # Keep the index legible even when the Moon crosses behind it.
     p.save()
     p.rotate(s.hand)

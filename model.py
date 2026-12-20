@@ -300,6 +300,27 @@ class State:
     rise: datetime | None
     setting: datetime | None
     offset: float = OFFSET
+    planets: tuple[tuple[str, float], ...] = ()
+
+
+PLANETS = (
+    ephem.Mercury,
+    ephem.Venus,
+    ephem.Mars,
+    ephem.Jupiter,
+    ephem.Saturn,
+    ephem.Uranus,
+    ephem.Neptune,
+)
+
+
+def planet_longitudes(t):
+    """Geocentric ecliptic longitudes referred to the equinox of date."""
+    epoch = ephem.Date(ephem_day(t.astimezone(timezone.utc).replace(tzinfo=None)))
+    return tuple(
+        (body.__name__, degrees(ephem.Ecliptic(body(epoch), epoch=epoch).lon) % 360)
+        for body in PLANETS
+    )
 
 
 def sky(t, place=HOME):
@@ -324,7 +345,14 @@ def reference(place, gear_date):
     return start.astimezone(timezone.utc), sky(start, place)
 
 
-def state(t, gears=False, place=HOME, gear_date=DEFAULT_GEAR_DATE, gear_place=None):
+def state(
+    t,
+    gears=False,
+    place=HOME,
+    gear_date=DEFAULT_GEAR_DATE,
+    gear_place=None,
+    show_planets=False,
+):
     if t.utcoffset() is None:
         raise ValueError("An aware datetime is required")
     t = place.wall(t)
@@ -347,4 +375,5 @@ def state(t, gears=False, place=HOME, gear_date=DEFAULT_GEAR_DATE, gear_place=No
         phase % 360,
         *daylight(t.date(), place),
         -OFFSET if place.southern else OFFSET,
+        planet_longitudes(t) if show_planets else (),
     )

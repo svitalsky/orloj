@@ -599,6 +599,10 @@ class Clock(QWidget):
         form.addRow("View dials", self.view)
         form.addRow("Arrangement", self.arrangement)
         form.addRow("Outer numerals", self.numerals)
+        self.planets = QCheckBox("Show planets on the zodiac")
+        self.planets.setChecked(self.settings.value("showPlanets", False, type=bool))
+        self.planets.toggled.connect(self.change_planets)
+        form.addRow(self.planets)
         self.info_timeout = QSpinBox()
         self.info_timeout.setRange(0, 3600)
         self.info_timeout.setSuffix(" s")
@@ -1044,6 +1048,10 @@ class Clock(QWidget):
                 w.hide()
             self.showFullScreen()
 
+    def change_planets(self, enabled):
+        self.settings.setValue("showPlanets", enabled)
+        self.refresh()
+
     def change_numerals(self, index):
         self.face.gothic = bool(index)
         self.settings.setValue("gothic", self.face.gothic)
@@ -1107,6 +1115,7 @@ class Clock(QWidget):
             dial,
             self.gear_date,
             self.dial_place(self.gear_date),
+            show_planets=self.planets.isChecked(),
         )
         self.active_place = dial
         self.face.plate_day = calendar.label(t.date())
