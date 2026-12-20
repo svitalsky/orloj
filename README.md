@@ -607,7 +607,16 @@ The bubble shows **Standard time**, **Local mean solar time** and
 **Civil time** together for the same instant. Standard time uses the
 location’s fixed offset, including any override. Solar time includes
 seconds so you can see the effect of longitude. Each row includes the
-date if it differs from the dial date. The next sections show daylight and twilight,
+date if it differs from the dial date.
+
+**Part of day**, between **Civil time** and **Calendar**, describes the
+displayed instant at the selected location. It shows **Daylight**,
+**Astronomical night**, or the current stage of dawn or dusk (civil,
+nautical or astronomical). A rising Sun means dawn and a sinking Sun
+means dusk, even when twilight lasts through midnight. This works
+whether or not the dial shows three twilight shades.
+
+The next sections show daylight and twilight,
 then the year’s [equinoxes and solstices](#equinoxes-and-solstices).
 **GPS** gives the selected location’s latitude and longitude in degrees,
 minutes and seconds (for example, 50°05′13″ N). **Altitude** is the

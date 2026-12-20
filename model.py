@@ -162,6 +162,30 @@ class Night:
     minutes: int
 
 
+def part_of_day(t, place=HOME):
+    """Classify an instant without assuming a sunrise or sunset on its dial date."""
+    o = observer(place)
+    instant = ephem_day(t.astimezone(timezone.utc).replace(tzinfo=None))
+    o.date = instant
+    sun = ephem.Sun(o)
+    if sun.alt + sun.radius >= o.horizon:
+        return "Daylight"
+    if sun.alt < radians(-18):
+        return "Astronomical night"
+    if sun.alt >= radians(-6):
+        stage = "Civil"
+    elif sun.alt >= radians(-12):
+        stage = "Nautical"
+    else:
+        stage = "Astronomical"
+
+    # Use the Sun's direction even across midnight or during polar twilight.
+    o.date = instant - ephem.minute
+    before = ephem.Sun(o).alt
+    o.date = instant + ephem.minute
+    return stage + (" dawn" if ephem.Sun(o).alt > before else " dusk")
+
+
 def twilight(day, place=HOME):
     return light_intervals(day, place)[:2]
 

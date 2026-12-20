@@ -111,11 +111,12 @@ class Model(unittest.TestCase):
         i += 5
         self.assertEqual(keys[i + 4], "Playback")
         self.assertEqual(
-            keys[2:7],
+            keys[2:8],
             [
                 "Standard time",
                 "Local mean solar time",
                 "Civil time",
+                "Part of day",
                 "Calendar",
                 "Daylight",
             ],
@@ -162,22 +163,67 @@ class Model(unittest.TestCase):
             self.assertTrue(all(a > b for a, b in zip(levels, levels[1:])), levels)
 
     def test_twilight_setting(self):
+        from places import HOME
+
+        def shades(clock):
+            # Sample all three Prague twilight zones, away from labels and outlines.
+            return [clock.face.base.pixelColor(1400, y).name() for y in (980, 1040, 1120)]
+
         app = QApplication.instance() or QApplication([])
         w = Clock()
         self.addCleanup(w.settings.remove, "twilightBands")
         self.addCleanup(w.close)
         self.assertFalse(w.twilight_bands.isChecked())
-        original = w.face.base
+        w.set_place(HOME)
+        plain = ["#b65131"] * 3
+        bands = ["#cb633a", "#a33c36", "#66283b"]
+        self.assertEqual(shades(w), plain)
         w.face.grab()
         w.twilight_bands.setChecked(True)
         self.assertFalse(w.face.cache)
-        self.assertNotEqual(w.face.base, original)
+        self.assertEqual(shades(w), bands)
         other = Clock()
         self.addCleanup(other.close)
         self.assertTrue(other.twilight_bands.isChecked())
-        self.assertEqual(other.face.base, w.face.base)
+        self.assertEqual(shades(other), bands)
         other.twilight_bands.setChecked(False)
-        self.assertEqual(other.face.base, original)
+        self.assertEqual(shades(other), plain)
+
+    def test_part_of_day(self):
+        from model import part_of_day, daylight
+        from places import HOME
+        from dataclasses import replace
+
+        for h, m, expected in (
+            (4, 0, "Astronomical night"),
+            (4, 30, "Astronomical dawn"),
+            (5, 10, "Nautical dawn"),
+            (5, 50, "Civil dawn"),
+            (12, 0, "Daylight"),
+            (18, 30, "Civil dusk"),
+            (19, 0, "Nautical dusk"),
+            (19, 45, "Astronomical dusk"),
+        ):
+            self.assertEqual(
+                part_of_day(datetime(2026, 3, 20, h, m, tzinfo=CET)), expected
+            )
+        rise, setting = daylight(date(2026, 3, 20))
+        delta = timedelta(seconds=1)
+        self.assertEqual(part_of_day(rise - delta), "Civil dawn")
+        self.assertEqual(part_of_day(rise + delta), "Daylight")
+        self.assertEqual(part_of_day(setting - delta), "Daylight")
+        self.assertEqual(part_of_day(setting + delta), "Civil dusk")
+        midnight = datetime(2026, 6, 21, tzinfo=CET)
+        self.assertEqual(part_of_day(midnight), "Astronomical dusk")
+        self.assertEqual(
+            part_of_day(midnight + timedelta(minutes=10)), "Astronomical dawn"
+        )
+        north = replace(HOME, lat=70)
+        self.assertEqual(part_of_day(midnight, north), "Daylight")
+        winter = midnight.replace(month=12)
+        self.assertEqual(part_of_day(winter, north), "Astronomical night")
+        self.assertEqual(part_of_day(winter.replace(hour=11), north), "Civil dawn")
+        self.assertEqual(part_of_day(winter.replace(hour=13), north), "Civil dusk")
 
     def test_twilight(self):
         from model import twilight, daylight
@@ -1472,6 +1518,7 @@ class Model(unittest.TestCase):
         self.assertEqual(value("Dawn stages").count("/"), 2)
         self.assertNotIn("Dawn", w.info.text())
         w.freeze(datetime(2026, 12, 21, 12, tzinfo=CET))
+        self.assertEqual(value("Part of day"), "Daylight")
         self.assertEqual(value("Astronomical night"), "18:02–05:59  /  11:57")
         self.assertTrue(b.fields["Astronomical night"][1].isVisible())
         self.assertNotIn("Astronomical night", w.info.text())

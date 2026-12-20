@@ -3,7 +3,7 @@
 import sys
 from datetime import timedelta, timezone
 from saints import ENTRIES
-from model import daylight, light_intervals
+from model import daylight, light_intervals, part_of_day
 from places import PROJECTIONS
 from PySide6.QtCore import Qt, QTimer, QPoint, QEvent, QRect
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication
@@ -203,6 +203,7 @@ class InfoBubble(QWidget):
                 "Standard time",
                 "Local mean solar time",
                 "Civil time",
+                "Part of day",
                 "Calendar",
                 None,
                 "Daylight",
@@ -274,6 +275,7 @@ class InfoBubble(QWidget):
             c.time_text(t, c.solar_place.clock, seconds=True)
         )
         self.fields["Civil time"][1].setText(c.civil_text)
+        self.fields["Part of day"][1].setText(part_of_day(t, c.active_place))
         self.fields["Daylight"][1].setText(
             daylight_summary(c.face.s, c.active_place, c.polar)
         )
