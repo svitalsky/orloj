@@ -68,7 +68,7 @@ from the ornament’s right-click menu. Under **Window mode**, choosing
 **Desktop** or **Standard** switches modes and closes the dialogue.
 The other settings control the model, calendar, automatic dial time,
 dial arrangement, visible dials,
-outer numerals, planets and the information bubble.
+outer numerals, planets, twilight shades and the information bubble.
 Changes take effect immediately. **Info bubble timeout** sets how long
 the ornament’s information bubble stays open. Choose 1 to 3,600 seconds
 or set it to 0 for **Until dismissed**. Orloj remembers your choice.
@@ -431,12 +431,16 @@ saving time. In summer, when the hand shows noon, the footer shows 13:00 CEST.
 The outer ring (*čtyřiadvacetník*) shows Old Czech time. At Prague’s
 sunset the golden hand points to 24. The curved divisions in the blue
 region split daylight into twelve unequal hours. Follow the centre of
-the Sun through blue for daylight and three progressively darker bands
-for twilight. From the horizon down, orange marks civil twilight (0° to
-6° below), brick red marks nautical twilight (6° to 12°) and burgundy
-marks astronomical twilight (12° to 18°). Dark blue marks astronomical
-night. Around the June solstice in Prague, the Sun remains in the
-burgundy band at solar midnight.
+the Sun through blue for daylight, a single reddish band for dawn and
+dusk, and dark blue for astronomical night.
+
+For more detail, press `S` and tick **Show three twilight shades**.
+From the horizon down, orange marks civil twilight (0° to 6° below),
+brick red marks nautical twilight (6° to 12°) and burgundy marks
+astronomical twilight (12° to 18°). Around the June solstice in Prague,
+the Sun remains in the burgundy band at solar midnight. This option is
+off by default. Orloj remembers your choice. The information bubble
+shows the same twilight times in either view.
 
 The cross rotates with the zodiac. One axis joins the equinoxes and
 the other joins the solstices. In **Sky**, at the December solstice the Sun is
@@ -502,6 +506,8 @@ instant. In **Gears** the planets ride on the mechanically driven zodiac.
 
 Try **Year / min** and follow Mars against the signs. Occasionally it
 appears to reverse direction as Earth overtakes it in its orbit.
+
+The example below also has **Show three twilight shades** enabled.
 
 [![The seven planets on the Prague astrolabe, 2 August 2026](screenshots/planets.png)](screenshots/planets.png)
 

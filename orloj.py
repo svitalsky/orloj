@@ -77,17 +77,24 @@ class Face(QWidget):
     gothic = False
     mode = 0
 
-    def __init__(self, place=HOME):
+    def __init__(self, place=HOME, twilight_bands=False):
         super().__init__()
         self.setStyleSheet("background:transparent")
         self.img = dials.photo()
         if self.img.isNull():
             raise RuntimeError("Cannot load manes.jpg beside orloj.py")
-        self.base = layer(2000, dials.backdrop, radians(place.dial_latitude))
-        self.plate = layer(2400, dials.calendar, self.img)
         self.cache = {}
+        self.set_backdrop(place, twilight_bands)
+        self.plate = layer(2400, dials.calendar, self.img)
         self.s = state(datetime.now(CET), place=place)
         self.plate_day = self.s.time.date()
+
+    def set_backdrop(self, place, twilight_bands):
+        self.base = layer(
+            2000, dials.backdrop, radians(place.dial_latitude), twilight_bands
+        )
+        self.cache.clear()
+        self.update()
 
     def paintEvent(self, event):
         w, h = self.width(), self.height()
@@ -467,7 +474,12 @@ class Clock(QWidget):
             self.home = Place.decode(self.settings.value("home", HOME.encode()))
         except (ValueError, TypeError, KeyError):
             self.home = HOME
-        self.face = Face(self.place)
+        self.twilight_bands = QCheckBox("Show three twilight shades")
+        self.twilight_bands.setChecked(
+            self.settings.value("twilightBands", False, type=bool)
+        )
+        self.face = Face(self.place, self.twilight_bands.isChecked())
+        self.twilight_bands.toggled.connect(self.change_twilight)
         for item in (self.head, self.face, self.info):
             layout.addWidget(item, 1 if item == self.face else 0)
             if item != self.face:
@@ -603,6 +615,7 @@ class Clock(QWidget):
         self.planets.setChecked(self.settings.value("showPlanets", False, type=bool))
         self.planets.toggled.connect(self.change_planets)
         form.addRow(self.planets)
+        form.addRow(self.twilight_bands)
         self.info_timeout = QSpinBox()
         self.info_timeout.setRange(0, 3600)
         self.info_timeout.setSuffix(" s")
@@ -918,8 +931,7 @@ class Clock(QWidget):
 
     def set_place(self, place):
         if self.place.dial_latitude != place.dial_latitude:
-            self.face.base = layer(2000, dials.backdrop, radians(place.dial_latitude))
-            self.face.cache.clear()
+            self.face.set_backdrop(place, self.twilight_bands.isChecked())
         self.place = place
         self.configure_history()
         self.refresh_home_button()
@@ -1047,6 +1059,10 @@ class Clock(QWidget):
             for w in self.bar, self.info, self.head:
                 w.hide()
             self.showFullScreen()
+
+    def change_twilight(self, enabled):
+        self.settings.setValue("twilightBands", enabled)
+        self.face.set_backdrop(self.place, enabled)
 
     def change_planets(self, enabled):
         self.settings.setValue("showPlanets", enabled)

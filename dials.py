@@ -124,7 +124,7 @@ def inscription(p, word, angle, altitude, length, lat=LAT):
         offset += width + tracking * scale
 
 
-def backdrop(p, lat=LAT):
+def backdrop(p, lat=LAT, twilight_bands=False):
     frame(p)
     circle(p, 422, "#1b3140", G, 4)
     for i in range(24):
@@ -137,12 +137,16 @@ def backdrop(p, lat=LAT):
     clip.addEllipse(QPointF(), 360, 360)
     p.setClipPath(clip)
     # Nested altitude regions. Keep gold outlines only at daylight and night.
-    for h, col in (
-        (0, "#cb633a"),  # civil
-        (-6, "#a33c36"),  # nautical
-        (-12, "#66283b"),  # astronomical
-        (-18, "#121822"),
-    ):
+    bands = (
+        (
+            (0, "#cb633a"),  # civil
+            (-6, "#a33c36"),  # nautical
+            (-12, "#66283b"),  # astronomical
+        )
+        if twilight_bands
+        else ((0, "#b65131"),)
+    )
+    for h, col in (*bands, (-18, "#121822")):
         outline = h in (0, -18)
         # A negative denominator puts the lower sky outside the circle.
         # At zero the projected boundary is a straight line.

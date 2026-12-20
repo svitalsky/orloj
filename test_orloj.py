@@ -153,10 +153,31 @@ class Model(unittest.TestCase):
 
         app = QApplication.instance() or QApplication([])
         for latitude, ys in [(0, (8, 23, 39, 60)), (-12, (23, 39, 60, 110))]:
-            image = layer(1000, dials.backdrop, radians(latitude))
+            plain = layer(1000, dials.backdrop, radians(latitude))
+            for y in ys[:3]:
+                self.assertEqual(plain.pixelColor(620, 500 + y).name(), "#b65131")
+            image = layer(1000, dials.backdrop, radians(latitude), True)
             colours = [image.pixelColor(620, 500 + y) for y in ys]
             levels = [c.lightness() for c in colours]
             self.assertTrue(all(a > b for a, b in zip(levels, levels[1:])), levels)
+
+    def test_twilight_setting(self):
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.settings.remove, "twilightBands")
+        self.addCleanup(w.close)
+        self.assertFalse(w.twilight_bands.isChecked())
+        original = w.face.base
+        w.face.grab()
+        w.twilight_bands.setChecked(True)
+        self.assertFalse(w.face.cache)
+        self.assertNotEqual(w.face.base, original)
+        other = Clock()
+        self.addCleanup(other.close)
+        self.assertTrue(other.twilight_bands.isChecked())
+        self.assertEqual(other.face.base, w.face.base)
+        other.twilight_bands.setChecked(False)
+        self.assertEqual(other.face.base, original)
 
     def test_twilight(self):
         from model import twilight, daylight
