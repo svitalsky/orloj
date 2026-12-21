@@ -54,6 +54,62 @@ class Model(unittest.TestCase):
                     positions.append((pos, r))
                 self.assertEqual(len(positions), 7)
 
+    def test_analemma(self):
+        from dataclasses import replace
+        from datetime import timezone
+        from model import analemma
+        from places import HOME
+        from dials import pt
+
+        for place in (
+            HOME,
+            replace(HOME, mode=1),
+            replace(HOME, lat=39.47, lon=75.99, zone="Asia/Shanghai", minutes=480),
+            replace(
+                HOME,
+                lat=-34.61,
+                lon=-58.38,
+                zone="America/Argentina/Buenos_Aires",
+                minutes=-180,
+            ),
+        ):
+            for year in (1400, 2024, 2026, 3000):
+                t = datetime(year, 1, 1, 9, 23, 37, tzinfo=timezone.utc)
+                points = analemma(t, place)
+                self.assertEqual(len(points), 366 if year == 2024 else 365)
+                for i in (0, 59, 90, 171, 300, len(points) - 1):
+                    instant = t + timedelta(days=i)
+                    self.assertIs(points, analemma(place.wall(instant), place))
+                    s = state(instant, place=place)
+                    expected = pt(s.sun, distance(s.sun - s.zodiac, s.offset))
+                    self.assertLess((expected - pt(*points[i])).manhattanLength(), 1e-6)
+
+    def test_paused_analemma(self):
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.settings.remove, "showAnalemma")
+        self.addCleanup(w.close)
+        w.model.setCurrentText("Sky")
+        w.freeze(datetime(2026, 11, 3, 12, tzinfo=CET))
+        self.assertFalse(w.face.trajectory)
+        w.analemma.setChecked(True)
+        path = w.face.trajectory
+        self.assertEqual(len(path), 365)
+        w.step(-1)
+        self.assertIs(path, w.face.trajectory)
+        w.model.setCurrentText("Gears")
+        self.assertFalse(w.face.trajectory)
+        w.model.setCurrentText("Sky")
+        self.assertIs(path, w.face.trajectory)
+        w.live()
+        self.assertFalse(w.face.trajectory)
+        w.rate.setCurrentIndex(2)
+        self.assertFalse(w.face.trajectory)
+        other = Clock()
+        self.addCleanup(other.close)
+        self.assertTrue(other.analemma.isChecked())
+        self.assertFalse(other.face.trajectory)
+
     def test_astrolabe_layers(self):
         from orloj import layer, dials
         from dataclasses import replace

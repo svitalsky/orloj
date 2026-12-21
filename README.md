@@ -12,7 +12,7 @@ in a minute. You can display either dial on its own or both together.
 - [Getting started](#getting-started) · [Display modes](#display-modes) · [Controls and shortcuts](#controls-and-shortcuts)
 - [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic Dial time](#automatic-dial-time)
 - [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
-- [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
+- [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Analemma](#analemma) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
 - [Startup and desktop settings](#startup-and-desktop-settings) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
 - [The app and the Prague clock](#how-the-app-differs-from-the-clock-in-prague) · [The 2016–18 restoration](#the-201618-restoration)
 - [Artwork and sources](#artwork-and-sources) · [The Orloj in 3D](#inside-the-orloj-in-3d) · [Astrolabe video](#how-to-read-the-astrolabe)
@@ -478,6 +478,29 @@ scales and the curves of the dial. Show just the Sun to follow its path
 across the sky. Then add the zodiac to see which sign the Sun occupies.
 
 [![The bare dial, the Sun alone, then the Sun with the zodiac](screenshots/layers.png)](screenshots/layers.png)
+
+### Analemma
+
+In **Settings** (`S`), choose **Sky** and tick **Show analemma when paused (Sky)**.
+The option is off by default and remembered between sessions. Pause playback
+or select a date with `D`. The curve traces the centre of the Sun at 24-hour
+intervals throughout the year. A small golden dot marks the displayed instant.
+Clear **Show Sun** to see the whole figure eight without the dot.
+
+In a normal window or full screen, hold `←` or `→` to watch the dot travel
+around the curve. Each step keeps the same UTC time, even across a daylight
+saving change. Resuming playback restores the usual Sun and hides the curve.
+**Gears** keeps the Sun on the hand, so the analemma is available only in **Sky**.
+
+The Sun moves between the tropics as its declination changes. Its sideways
+motion reflects the difference between apparent and mean solar time, called
+the *equation of time*. Longitude shifts the whole figure relative to the hand.
+
+[![Kashgar at noon on 3 November 2026 with the Moon and zodiac hidden](screenshots/analemma.png)](screenshots/analemma.png)
+
+In Kashgar (39.47° N, 75.99° E), choose **Asia/Shanghai** and standard time.
+At noon the hand points straight up, but the Sun is still nearly three hours
+short of the meridian. Hide the Moon and zodiac to make the separation clear.
 
 ### The Sun in the zodiac
 

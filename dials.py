@@ -505,7 +505,20 @@ def draw_planets(p, s, layers):
         p.restore()
 
 
-def arms(p, s, gothic=False, layers=Layers()):
+def draw_analemma(p, positions):
+    points = QPolygonF([pt(angle, radius) for angle, radius in positions])
+    path = QPainterPath()
+    path.addPolygon(points)
+    path.closeSubpath()
+    p.save()
+    p.setBrush(Qt.NoBrush)
+    for colour, width in (("#14202c", 6), ("#fff2a1", 3)):
+        p.setPen(QPen(QColor(colour), width, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(path)
+    p.restore()
+
+
+def arms(p, s, gothic=False, layers=Layers(), trajectory=()):
     p.save()
     if s.setting is not None:
         p.rotate((hour(s.setting) - 12) * 15)
@@ -524,12 +537,21 @@ def arms(p, s, gothic=False, layers=Layers()):
         p.restore()
     if layers.hand:
         draw_hand(p, s)
-    if layers.sun:
+    if layers.sun and not trajectory:
         draw_sun(p, s)
     if layers.moon:
         draw_moon(p, s)
     if layers.zodiac and s.planets:
         draw_planets(p, s, layers)
+    if trajectory:
+        draw_analemma(p, trajectory)
+        if layers.sun:
+            # The full solar disc would cover most of a loop.
+            p.save()
+            p.translate(pt(s.sun, distance(s.sun - s.zodiac, s.offset)))
+            circle(p, 11, "#ffed99", D, 3)
+            circle(p, 8, radial(8, L, "#ffbf27", "#c45d0a"), None)
+            p.restore()
     if layers.hand:
         draw_hour_index(p, s)
     if layers.hand or layers.moon or layers.zodiac:

@@ -360,6 +360,25 @@ def sky(t, place=HOME):
     return star, star - ra(s), star - ra(m), (m - s) % 360
 
 
+def analemma(t, place=HOME):
+    """Sun positions at the paused UTC time, matching 24-hour cursor steps."""
+    utc = t.astimezone(timezone.utc)
+    return _annual_sun(utc.replace(month=1, day=1), place)
+
+
+@lru_cache(8)
+def _annual_sun(start, place):
+    # Reuse the same curve as the user steps through days of this year.
+    offset = -OFFSET if place.southern else OFFSET
+    positions = []
+    t = start
+    while t.year == start.year:
+        star, sun, _, _ = sky(t, place)
+        positions.append((sun, distance(sun - star, offset)))
+        t += timedelta(days=1)
+    return tuple(positions)
+
+
 DEFAULT_GEAR_DATE = date(2025, 1, 1)
 
 

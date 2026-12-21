@@ -53,7 +53,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QMessageBox,
 )
-from model import seasons, DEFAULT_GEAR_DATE, state, index, CET, polar_status
+from model import analemma, seasons, DEFAULT_GEAR_DATE, state, index, CET, polar_status
 from list_navigation import connect_search_arrows
 from places import HOME, Place
 from location_dialog import LocationDialog
@@ -77,6 +77,7 @@ class Face(QWidget):
     horizontal = True
     gothic = False
     layers = dials.Layers()
+    trajectory = ()
     mode = 0
 
     def __init__(self, place=HOME, twilight_bands=False):
@@ -130,7 +131,7 @@ class Face(QWidget):
                 box = QRectF(-500, -500, 1000, 1000)
                 if i == 0:
                     p.drawImage(box, self.cache[side][0])
-                    dials.arms(p, self.s, self.gothic, self.layers)
+                    dials.arms(p, self.s, self.gothic, self.layers, self.trajectory)
                 else:
                     dials.frame(p)
                     p.save()
@@ -649,6 +650,13 @@ class Clock(QWidget):
         )
         layers.addWidget(self.twilight_bands, 2, 0)
         layers.addWidget(self.planets, 2, 1)
+        self.analemma = QCheckBox("Show analemma when paused (Sky)")
+        self.analemma.setChecked(self.settings.value("showAnalemma", False, type=bool))
+        self.analemma.setToolTip(
+            "Trace the Sun at 24-hour intervals for a year. Hide the Sun to see the entire curve."
+        )
+        self.analemma.toggled.connect(self.change_analemma)
+        layers.addWidget(self.analemma, 3, 0, 1, 2)
         form.addRow(layers)
         self.info_timeout = QSpinBox()
         self.info_timeout.setRange(0, 3600)
@@ -1107,6 +1115,10 @@ class Clock(QWidget):
         else:
             self.face.update()
 
+    def change_analemma(self, enabled):
+        self.settings.setValue("showAnalemma", enabled)
+        self.refresh()
+
     def change_planets(self, enabled):
         self.settings.setValue("showPlanets", enabled)
         self.refresh()
@@ -1180,6 +1192,13 @@ class Clock(QWidget):
         self.face.plate_day = calendar.label(t.date())
         self.date_text = self.face.plate_day.text()
         self.face.s = s
+        self.face.trajectory = (
+            analemma(t, dial)
+            if self.speed == 0
+            and self.analemma.isChecked()
+            and self.model.currentIndex() == 0
+            else ()
+        )
         self.face.gothic = bool(self.numerals.currentIndex())
         self.face.horizontal = self.arrangement.currentIndex() == 0
         self.face.mode = self.view.currentIndex()
