@@ -9,7 +9,7 @@ in a minute. You can display either dial on its own or both together.
 
 ## Contents
 
-- [Getting started](#getting-started) · [Display modes](#display-modes) · [Controls and shortcuts](#controls-and-shortcuts)
+- [Getting started](#getting-started) · [Display modes](#display-modes) · [Controls and shortcuts](#controls-and-shortcuts) · [Settings profiles](#settings-profiles)
 - [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic Dial time](#automatic-dial-time)
 - [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
 - [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Analemma](#analemma) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
@@ -94,6 +94,28 @@ keep their current values. Everything outside Settings also stays unchanged,
 including the location, home location, selected instant and playback speed.
 The same instant may display a different date or time under the restored
 calendar and dial-time rules.
+
+### Settings profiles
+
+Press `S` and choose **Profiles…** to save or recall exactly the settings
+listed in the defaults table above. For example, to demonstrate Babylonian
+hours, enable **Small Sun**, hide the Moon, hand and zodiac, then choose
+**Profiles…** → **Save current…** and enter a name.
+
+[![Example settings profiles](screenshots/profiles.png)](screenshots/profiles.png)
+
+- Select a profile to preview its settings. Click **Load** or double-click
+  its name to apply it immediately and return to Settings.
+- **Save current…** saves the settings in the main Settings dialogue.
+  Enter an existing name and confirm to update that profile. Names are
+  matched without regard to case or diacritics.
+- **Rename…** changes the name only. **Delete…** asks for confirmation.
+  Neither operation changes the current clock.
+- Loading a profile leaves the location, date, playback and the four
+  exceptions above alone. Subsequent edits and **Defaults…** leave
+  saved profiles intact. Profiles are available at every location.
+
+### Keyboard and mouse
 
 Click a dial to give the clock keyboard focus before using its shortcuts.
 
@@ -380,16 +402,16 @@ Changes to saved locations, notes, stars and categories take effect immediately.
 
 ### Location database
 
-The first time you open **Location…**, the app creates
+The first time you open **Location…** or **Profiles…**, the app creates
 `locations/locations.sqlite3` from the bundled `locations/catalogue.sqlite3`.
-Opening **Location…** after an upgrade adds missing presets while preserving
+Opening either dialogue after an upgrade adds missing tables and presets while preserving
 your saved locations, notes, favorites and category assignments.
 On first setup, the app imports any existing `locations/custom.json` once and leaves the file
 untouched. If moving from a JSON installation to a new directory, copy
 that file into `locations/` before opening the dialogue for the first time.
 
 For future moves, close the app and copy `locations/locations.sqlite3`.
-This file holds your locations, notes, favorites and categories. The release
+This file holds your locations, notes, favorites, categories and named settings profiles. The release
 archive contains only the starter catalogue. The local
 `locations/.gitignore` excludes the personal database and its SQLite
 journal files from Git.

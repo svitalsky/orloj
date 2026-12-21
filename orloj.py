@@ -55,7 +55,8 @@ from PySide6.QtWidgets import (
 )
 from model import analemma, seasons, DEFAULT_GEAR_DATE, state, index, CET, polar_status
 from list_navigation import connect_search_arrows
-from places import HOME, Place
+from places import HOME, Place, Store
+from profiles import Profile, ProfilesDialog
 from location_dialog import LocationDialog
 import dials
 from saints import ENTRIES, entry
@@ -688,6 +689,9 @@ class Clock(QWidget):
             "Restore model, calendar, automatic dial time and astrolabe settings."
         )
         self.defaults_button.clicked.connect(self.restore_defaults)
+        self.profiles_button = close.addButton("Profiles…", QDialogButtonBox.ActionRole)
+        self.profiles_button.setAutoDefault(False)
+        self.profiles_button.clicked.connect(self.show_profiles)
         close.rejected.connect(self.preferences.close)
         form.addRow(close)
         self.settings_button = button("⚙", self.show_settings, "Settings (S)")
@@ -748,25 +752,55 @@ class Clock(QWidget):
         ):
             return
 
-        self.gear_date = DEFAULT_GEAR_DATE
-        self.settings.setValue("gearDate", self.gear_date.isoformat())
-        self.model.setCurrentText("Sky")
-        # Apply the calendar and dial-time rules together to avoid intermediate
-        # date conversions while restoring a custom reform.
+        self.apply_profile(Profile())
+
+    def current_profile(self):
+        return Profile(
+            model=self.model.currentText(),
+            gear_date=self.gear_date.isoformat(),
+            calendar=self.calendar_mode.currentText(),
+            reform_date=self.reform_date.date().toPython().isoformat(),
+            automatic_time=self.auto_time.isChecked(),
+            numerals=self.numerals.currentText(),
+            small_sun=self.small_sun.isChecked(),
+            planets=self.planets.isChecked(),
+            twilight=self.twilight_bands.isChecked(),
+            analemma=self.analemma.isChecked(),
+            **{name: box.isChecked() for name, box in self.layer_boxes.items()},
+        )
+
+    def apply_profile(self, profile):
+        self.gear_date = date.fromisoformat(profile.gear_date)
+        self.settings.setValue("gearDate", profile.gear_date)
+        self.model.setCurrentText(profile.model)
+        # Keep the existing calendar active until all related controls agree.
         with QSignalBlocker(self.calendar_mode), QSignalBlocker(
             self.reform_date
         ), QSignalBlocker(self.auto_time):
-            self.calendar_mode.setCurrentText("Automatic")
-            self.reform_date.setDate(date(1582, 10, 15))
-            self.auto_time.setChecked(False)
-        self.numerals.setCurrentText("Gothic")
-        self.analemma.setChecked(False)
-        self.planets.setChecked(False)
-        self.twilight_bands.setChecked(False)
-        self.small_sun.setChecked(False)
-        for box in self.layer_boxes.values():
-            box.setChecked(True)
+            self.calendar_mode.setCurrentText(profile.calendar)
+            self.reform_date.setDate(date.fromisoformat(profile.reform_date))
+            self.auto_time.setChecked(profile.automatic_time)
+        self.numerals.setCurrentText(profile.numerals)
+        self.analemma.setChecked(profile.analemma)
+        self.planets.setChecked(profile.planets)
+        self.twilight_bands.setChecked(profile.twilight)
+        self.small_sun.setChecked(profile.small_sun)
+        for name, box in self.layer_boxes.items():
+            box.setChecked(getattr(profile, name))
         self.history_changed()
+
+    def show_profiles(self):
+        try:
+            store = Store()
+            try:
+                dialog = ProfilesDialog(self.preferences, store, self.current_profile())
+                if dialog.exec():
+                    self.apply_profile(dialog.selected)
+                dialog.deleteLater()
+            finally:
+                store.db.close()
+        except (sqlite3.Error, OSError, ValueError, TypeError, KeyError) as exc:
+            QMessageBox.warning(self.preferences, "Cannot open profiles", str(exc))
 
     def configure_history(self):
         mode = self.calendar_mode.currentText()

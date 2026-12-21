@@ -835,6 +835,126 @@ class Model(unittest.TestCase):
         )
         w.close()
 
+    def test_profile_roundtrip(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QSettings
+        from PySide6.QtWidgets import QInputDialog
+        from profiles import Profile
+        from places import Store, CITIES
+        from pathlib import Path
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ), patch(
+            "orloj.Store", side_effect=lambda: Store(Path(folder) / "locations.sqlite3")
+        ):
+            w = Clock()
+            self.assertEqual(w.defaults_button.text(), "Defaults…")
+            self.assertEqual(w.current_profile(), Profile())
+            w.show()
+            w.set_place(next(p for p, r in CITIES if p.name == "Vienna"))
+            w.freeze(datetime(1700, 2, 1, 16, tzinfo=CET))
+            snapshot = Profile(
+                "Gears",
+                "2010-03-04",
+                "Custom reform",
+                "1752-09-14",
+                True,
+                "Arabic",
+                False,
+                True,
+                False,
+                False,
+                False,
+                True,
+                True,
+                True,
+            )
+            w.apply_profile(snapshot)
+            self.assertEqual(w.current_profile(), snapshot)
+
+            def save():
+                dialog = app.activeModalWidget()
+                with patch.object(
+                    QInputDialog, "getText", return_value=("Zimní výklad", True)
+                ):
+                    dialog.save.click()
+                dialog.reject()
+
+            QTimer.singleShot(20, save)
+            w.profiles_button.click()
+            w.apply_profile(Profile())
+            w.toggle_desktop()
+            w.window_mode.setCurrentIndex(1)
+            w.view.setCurrentIndex(1)
+            w.arrangement.setCurrentIndex(1)
+            w.info_timeout.setValue(73)
+
+            def preserved():
+                return (
+                    w.ornament,
+                    w.window_mode.currentIndex(),
+                    w.view.currentIndex(),
+                    w.arrangement.currentIndex(),
+                    w.info_timeout.value(),
+                    w.place,
+                    w.home,
+                    w.now(),
+                    w.rate.currentIndex(),
+                )
+
+            before = preserved()
+
+            def load():
+                dialog = app.activeModalWidget()
+                dialog.load.click()
+                if dialog.isVisible():
+                    dialog.reject()
+
+            QTimer.singleShot(20, load)
+            w.profiles_button.click()
+            self.assertEqual(w.current_profile(), snapshot)
+            self.assertEqual(before, preserved())
+            self.assertTrue(w.face.layers.small_sun)
+            self.assertFalse(w.planets.isEnabled())
+            self.assertFalse(w.small_sun.isEnabled())
+            self.assertEqual(w.face.s.planets, ())
+            w.toggle_desktop()
+            w.close()
+
+    def test_profile_management(self):
+        from profiles import ProfilesDialog, Profile
+        from places import Store
+        from unittest.mock import patch
+
+        app = QApplication.instance() or QApplication([])
+        store = Store(":memory:")
+        self.addCleanup(store.db.close)
+        ident = store.save_profile("Zimní", Profile().encode())
+        p = Profile(small_sun=True)
+        d = ProfilesDialog(None, store, p)
+        with patch.object(d, "ask_name", return_value="zimni"):
+            with patch.object(d, "confirm", return_value=False):
+                d.save.click()
+                self.assertEqual(d.selected, Profile())
+            with patch.object(d, "confirm", return_value=True):
+                d.save.click()
+                self.assertEqual(d.selected, p)
+        with patch.object(d, "ask_name", return_value="Winter"):
+            d.rename.click()
+        self.assertEqual(store.profiles()[0]["id"], ident)
+        self.assertEqual(store.profiles()[0]["name"], "Winter")
+        with patch.object(d, "confirm", return_value=True):
+            d.delete.click()
+        self.assertFalse(store.profiles())
+        self.assertFalse(d.load.isEnabled())
+        store.save_profile("Invalid", '{"sun":"yes"}')
+        d.reload()
+        self.assertFalse(d.load.isEnabled())
+        d.close()
+
     def test_settings_defaults(self):
         from unittest.mock import patch
         from PySide6.QtCore import QSettings

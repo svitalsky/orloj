@@ -178,6 +178,9 @@ class Store:
                 custom_key TEXT UNIQUE, favorite INTEGER NOT NULL DEFAULT 0,
                 country TEXT DEFAULT '', region TEXT DEFAULT '', code TEXT DEFAULT '',
                 aliases TEXT DEFAULT '', categories TEXT DEFAULT 'custom');
+            CREATE TABLE IF NOT EXISTS profiles(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+                normalized TEXT NOT NULL UNIQUE, settings TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS categories(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, normalized TEXT NOT NULL UNIQUE);
             CREATE TABLE IF NOT EXISTS memberships(
                 location INTEGER REFERENCES locations(id) ON DELETE CASCADE,
@@ -245,10 +248,33 @@ class Store:
                         self.db.execute(
                             "ALTER TABLE locations ADD COLUMN notes TEXT NOT NULL DEFAULT ''"
                         )
-                    self.db.execute("PRAGMA user_version=5")
+                if version < 6:
+                    self.db.execute("PRAGMA user_version=6")
         except Exception:
             self.db.close()
             raise
+
+    def profiles(self):
+        return self.db.execute("SELECT * FROM profiles ORDER BY normalized").fetchall()
+
+    def save_profile(self, name, settings, ident=None):
+        with self.db:
+            if ident is None:
+                return self.db.execute(
+                    "INSERT INTO profiles(name,normalized,settings) VALUES(?,?,?)",
+                    (name, key(name), settings),
+                ).lastrowid
+            result = self.db.execute(
+                "UPDATE profiles SET name=?,normalized=?,settings=? WHERE id=?",
+                (name, key(name), settings, ident),
+            )
+            if not result.rowcount:
+                raise sqlite3.DatabaseError("This profile no longer exists.")
+            return ident
+
+    def delete_profile(self, ident):
+        with self.db:
+            self.db.execute("DELETE FROM profiles WHERE id=?", (ident,))
 
     def countries(self):
         return sorted(
