@@ -211,13 +211,16 @@ class Model(unittest.TestCase):
         i += 5
         self.assertEqual(keys[i + 4], "Playback")
         self.assertEqual(
-            keys[2:8],
+            keys[2:11],
             [
                 "Standard time",
                 "Local mean solar time",
                 "Civil time",
                 "Part of day",
                 "Calendar",
+                "Old Czech time",
+                "Star time",
+                "Babylonian time",
                 "Daylight",
             ],
         )
@@ -290,6 +293,71 @@ class Model(unittest.TestCase):
         self.assertEqual(shades(other), bands)
         other.twilight_bands.setChecked(False)
         self.assertEqual(shades(other), plain)
+
+    def test_dial_times(self):
+        from model import dial_times
+        from places import HOME
+        from dataclasses import replace
+
+        t = datetime(2026, 3, 20, 12, 30, tzinfo=CET)
+        equator = replace(HOME, lat=0)
+        s = replace(state(t), setting=t.replace(hour=18, minute=0), zodiac=135)
+        for angle, expected in (
+            (-91, None),
+            (-90, 0),
+            (-45, 3),
+            (0, 6),
+            (45, 9),
+            (90, None),
+        ):
+            old, star, bab = dial_times(replace(s, sun=angle % 360), equator)
+            self.assertEqual((old, star, bab), (18.5, 9, expected))
+        self.assertIsNone(dial_times(replace(s, setting=None), HOME)[0])
+        for lat in (-35, 50):
+            for gears in (True, False):
+                values = []
+                for projection in (1, 2):
+                    place = replace(HOME, lat=lat, projection=projection)
+                    values.append(dial_times(state(t, gears, place), place)[2])
+                self.assertAlmostEqual(*values)
+
+    def test_bubble_dial_times(self):
+        from places import HOME
+        from dataclasses import replace
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.close)
+        w.set_place(HOME)
+        w.model.setCurrentText("Sky")
+        w.show()
+        w.toggle_desktop()
+        self.addCleanup(w.toggle_desktop)
+        w.freeze(datetime(2026, 3, 20, 12, 30, tzinfo=CET))
+        b = w.ornament.bubble
+        b.show_for_host(0)
+
+        def reading(name):
+            key, value = b.fields[name]
+            self.assertEqual(key.isHidden(), value.isHidden())
+            return None if value.isHidden() else value.text()
+
+        self.assertTrue(reading("Babylonian time").endswith("Hour 7"))
+        self.assertTrue(reading("Star time").startswith("00:19:"))
+        w.freeze(w.face.s.setting)
+        self.assertEqual(reading("Old Czech time"), "24:00:00")
+        self.assertIsNone(reading("Babylonian time"))
+        w.freeze(datetime(2026, 3, 20, 23, 0, tzinfo=CET))
+        self.assertTrue(reading("Old Czech time"))
+        self.assertIsNone(reading("Babylonian time"))
+        w.set_place(replace(HOME, lat=78))
+        for month in (6, 12):
+            w.freeze(datetime(2026, month, 21, 12, tzinfo=CET))
+            self.assertIsNone(reading("Old Czech time"))
+            self.assertIsNone(reading("Babylonian time"))
+            self.assertTrue(reading("Star time"))
+        w.set_place(HOME)
+        self.assertTrue(reading("Babylonian time"))
 
     def test_part_of_day(self):
         from model import part_of_day, daylight

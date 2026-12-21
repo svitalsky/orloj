@@ -1,7 +1,7 @@
 """Angles are clockwise from noon. All input instants must be aware."""
 
 from datetime import datetime, timezone, timedelta, date
-from math import degrees, radians, atan2, cos, sin, tan, sqrt
+from math import acos, atan, pi, degrees, radians, atan2, cos, sin, tan, sqrt
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 from dataclasses import dataclass
@@ -325,6 +325,27 @@ class State:
     setting: datetime | None
     offset: float = OFFSET
     planets: tuple[tuple[str, float], ...] = ()
+
+
+def dial_times(s, place):
+    """Read the three extra scales in hours, using the displayed model."""
+    old = None
+    if s.setting is not None:
+        old = (hour(s.time) - hour(s.setting)) % 24
+    star = s.zodiac / 15
+
+    # Invert the projection used by the unequal-hour curves in dials.backdrop.
+    # Both declination and dial latitude reflect in the southern projection.
+    r = distance(s.sun - s.zodiac, s.offset)
+    dec = 2 * atan(r / EQ) - pi / 2
+    lat = radians(place.dial_latitude)
+    babylonian = None
+    if pi / 2 - abs(lat) > 0.005 and abs(lat) + abs(dec) < pi / 2:
+        half = degrees(acos(max(-1, min(1, -tan(lat) * tan(dec)))))
+        angle = (s.sun + 180) % 360 - 180
+        if -half <= angle < half:
+            babylonian = 6 * (1 + angle / half)
+    return old, star, babylonian
 
 
 PLANETS = (

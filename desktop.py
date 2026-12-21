@@ -3,7 +3,7 @@
 import sys
 from datetime import timedelta, timezone
 from saints import ENTRIES
-from model import daylight, light_intervals, part_of_day
+from model import dial_times, daylight, light_intervals, part_of_day
 from places import PROJECTIONS
 from PySide6.QtCore import Qt, QTimer, QPoint, QEvent, QRect
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication
@@ -176,7 +176,7 @@ class InfoBubble(QWidget):
             QLabel#key {color:#b4cad3; font-size:13px}
         """)
         box.addWidget(card)
-        grid = QGridLayout(card)
+        self.grid = grid = QGridLayout(card)
         grid.setContentsMargins(18, 15, 18, 16)
         grid.setHorizontalSpacing(16)
         grid.setVerticalSpacing(8)
@@ -206,6 +206,10 @@ class InfoBubble(QWidget):
                 "Part of day",
                 "Calendar",
                 None,
+                "Old Czech time",
+                "Star time",
+                "Babylonian time",
+                None,
                 "Daylight",
                 "Dawn",
                 "Dawn stages",
@@ -231,6 +235,29 @@ class InfoBubble(QWidget):
 
         self.fields["Dawn stages"][0].setText("Astro / Naut / Civil")
         self.fields["Dusk stages"][0].setText("Civil / Naut / Astro")
+
+    def show_dial_times(self, state, place, polar, phase):
+        old, star, babylonian = dial_times(state, place)
+        if polar or phase != "Daylight":
+            babylonian = None
+        for name, hours in (
+            ("Old Czech time", old),
+            ("Star time", star),
+            ("Babylonian time", babylonian),
+        ):
+            key, value = self.fields[name]
+            key.setVisible(hours is not None)
+            value.setVisible(hours is not None)
+            if hours is None:
+                continue
+            h, rest = divmod(int(hours * 3600 + 1e-8), 3600)
+            m, sec = divmod(rest, 60)
+            stamp = f"{h:02}:{m:02}:{sec:02}"
+            if name == "Babylonian time":
+                stamp += f"  ·  Hour {h + 1}"
+            elif name == "Old Czech time" and stamp == "00:00:00":
+                stamp = "24:00:00"
+            value.setText(stamp)
 
     def show_twilight(self, day, place):
         def stamp(t):
@@ -275,7 +302,9 @@ class InfoBubble(QWidget):
             c.time_text(t, c.solar_place.clock, seconds=True)
         )
         self.fields["Civil time"][1].setText(c.civil_text)
-        self.fields["Part of day"][1].setText(part_of_day(t, c.active_place))
+        phase = part_of_day(t, c.active_place)
+        self.fields["Part of day"][1].setText(phase)
+        self.show_dial_times(c.face.s, c.active_place, c.polar, phase)
         self.fields["Daylight"][1].setText(
             daylight_summary(c.face.s, c.active_place, c.polar)
         )
@@ -300,8 +329,15 @@ class InfoBubble(QWidget):
         area = host.screen().availableGeometry()
         width = min(450, area.width())
         self.setFixedWidth(width)
-        self.layout().invalidate()
-        self.resize(width, self.layout().totalHeightForWidth(width))
+        for spacing in (8, 6, 4, 2):
+            self.grid.setVerticalSpacing(spacing)
+            self.grid.activate()
+            self.layout().invalidate()
+            self.layout().activate()
+            height = self.layout().totalHeightForWidth(width)
+            if height <= area.height():
+                break
+        self.resize(width, height)
         self.reposition()
 
     def reposition(self):

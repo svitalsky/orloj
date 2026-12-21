@@ -671,6 +671,22 @@ nautical or astronomical). A rising Sun means dawn and a sinking Sun
 means dusk, even when twilight lasts through midnight. This works
 whether or not the dial shows three twilight shades.
 
+Below **Calendar**, three readings follow the astrolabe even when you
+hide its moving parts in Settings.
+
+- **Old Czech time** reads the golden hand against the outer ring. The
+  dial date’s sunset marks 24:00:00. Without a sunset the row is hidden.
+- **Star time** reads the zodiac star on a 24-hour scale. In **Sky** this
+  is local sidereal time. In **Gears** it follows the mechanical zodiac.
+- **Babylonian time** divides the Sun’s path above the geometric horizon
+  into twelve hours. The elapsed time **06:20:14** places the Sun in
+  **Hour 7**. The row appears only during daylight when the Sun is on
+  the unequal-hour scale. It disappears during polar day and polar night.
+  Sunrise and sunset include refraction and the Sun’s radius, so the row
+  can appear a few minutes after sunrise and disappear before sunset.
+
+[![The three astrolabe readings in Prague at 12:30 CET on 20 March 2026](screenshots/dial-times.png)](screenshots/dial-times.png)
+
 The next sections show daylight and twilight,
 then the year’s [equinoxes and solstices](#equinoxes-and-solstices).
 **GPS** gives the selected location’s latitude and longitude in degrees,
