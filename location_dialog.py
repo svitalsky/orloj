@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QLabel,
     QLineEdit,
+    QPlainTextEdit,
     QComboBox,
     QCheckBox,
     QSpinBox,
@@ -170,6 +171,46 @@ class Categories(QDialog):
             self.reload()
 
 
+class LocationNotes(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.store = parent.store
+        self.ident = parent.ident
+        row = self.store.record(self.ident)
+        self.setWindowTitle("Notes · " + row["name"])
+        self.resize(490, 300)
+        layout = QVBoxLayout(self)
+        heading = QLabel()
+        heading.setTextFormat(Qt.PlainText)
+        heading.setWordWrap(True)
+        heading.setText(
+            " · ".join(filter(None, [row["name"], row["region"], row["country"]]))
+        )
+        layout.addWidget(heading)
+        self.text = QPlainTextEdit()
+        self.text.setStyleSheet(
+            "background:#20303b; border:1px solid #536069; padding:6px; border-radius:4px"
+        )
+        self.text.setPlaceholderText("Add notes about this location…")
+        self.text.setTabChangesFocus(True)
+        self.text.setPlainText(row["notes"])
+        layout.addWidget(self.text)
+        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Save).setShortcut("Ctrl+S")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.text.setFocus()
+
+    def accept(self):
+        try:
+            self.store.set_notes(self.ident, self.text.toPlainText().rstrip())
+        except (sqlite3.Error, ValueError) as exc:
+            QMessageBox.warning(self, "Could not save notes", str(exc))
+            return
+        super().accept()
+
+
 class LocationDialog(QDialog):
     def __init__(self, parent, current, path=DATABASE):
         super().__init__(parent)
@@ -192,7 +233,7 @@ class LocationDialog(QDialog):
         self.category = QComboBox()
         self.groups()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search city, country or state…")
+        self.search.setPlaceholderText("Search city, country, state or notes…")
         self.search.setClearButtonEnabled(True)
         self.list = QListWidget()
         for w in self.category, self.search, self.list:
@@ -204,7 +245,9 @@ class LocationDialog(QDialog):
         self.favorite.clicked.connect(self.toggle_favorite)
         self.categories = QPushButton("Categories…")
         self.categories.clicked.connect(self.manage)
-        for b in self.favorite, self.categories:
+        self.notes = QPushButton("Notes…")
+        self.notes.clicked.connect(self.edit_notes)
+        for b in self.favorite, self.categories, self.notes:
             b.setAutoDefault(False)
             manage.addWidget(b)
         right = QVBoxLayout()
@@ -351,6 +394,12 @@ class LocationDialog(QDialog):
         self.groups()
         self.refresh_membership()
 
+    def edit_notes(self):
+        if LocationNotes(self).exec():
+            # Keep the editor on this record even if the old note was the search match.
+            row = self.store.record(self.ident)
+            self.reload(self.ident, keep=True, detached=(self.original, row))
+
     def toggle_favorite(self, on):
         try:
             self.store.favorite(self.ident, on)
@@ -384,7 +433,7 @@ class LocationDialog(QDialog):
             label = " · ".join(filter(None, [p.name, r["region"], r["country"]]))
             rank = 0
             if query:
-                haystack = key(" ".join([label, r["aliases"], r["code"]]))
+                haystack = key(" ".join([label, r["aliases"], r["code"], r["notes"]]))
                 if not all(word in haystack for word in words):
                     continue
                 names = [key(p.name), *key(r["aliases"]).split("|")]
@@ -398,7 +447,11 @@ class LocationDialog(QDialog):
             for _, label, p, r in sorted(results, key=lambda row: row[0]):
                 if prefer == r["id"] or prefer == p:
                     selected = len(self.matches)
-                self.list.addItem(("★  " if r["favorite"] else "") + label)
+                self.list.addItem(
+                    ("★  " if r["favorite"] else "")
+                    + label
+                    + ("  ✎" if r["notes"] else "")
+                )
                 self.matches.append((p, r))
             if selected < 0 and self.matches and detached is None:
                 selected = min(max(0, fallback or 0), len(self.matches) - 1)
@@ -427,6 +480,12 @@ class LocationDialog(QDialog):
         saved = bool(r and r["custom_key"])
         self.update_button.setEnabled(saved)
         self.remove.setEnabled(saved)
+        self.notes.setEnabled(bool(r))
+        self.notes.setToolTip(
+            "View or edit notes for " + p.name
+            if r
+            else "Save the location first to add notes"
+        )
         self.favorite.setEnabled(bool(r))
         favorite = bool(r and r["favorite"])
         self.favorite.setChecked(favorite)
@@ -477,7 +536,7 @@ class LocationDialog(QDialog):
                     QMessageBox.question(
                         self,
                         "Delete location",
-                        f"Delete {p.name} from saved locations?",
+                        f"Delete {p.name} and its notes from saved locations?",
                     )
                     != QMessageBox.Yes
                 ):

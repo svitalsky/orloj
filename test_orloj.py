@@ -167,7 +167,9 @@ class Model(unittest.TestCase):
 
         def shades(clock):
             # Sample all three Prague twilight zones, away from labels and outlines.
-            return [clock.face.base.pixelColor(1400, y).name() for y in (980, 1040, 1120)]
+            return [
+                clock.face.base.pixelColor(1400, y).name() for y in (980, 1040, 1120)
+            ]
 
         app = QApplication.instance() or QApplication([])
         w = Clock()
@@ -915,6 +917,70 @@ class Model(unittest.TestCase):
             + ["Europe/Prague", "GMT", "GMT+0", "GMT0", "GMT-0", "Pacific/Auckland"]
         )
         self.assertEqual(sorted(reversed(expected), key=zone_order), expected)
+
+    def test_location_notes(self):
+        from pathlib import Path
+        from places import HOME, Store
+        from location_dialog import LocationDialog, LocationNotes
+        from PySide6.QtTest import QTest
+        from PySide6.QtCore import Qt
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.close)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "locations.sqlite3"
+            d = LocationDialog(w, HOME, path)
+            d.show()
+            preset = d.ident
+            note = "Příliš žluťoučký kůň\nO'Brien <test>"
+
+            def save_note():
+                editor = app.activeModalWidget()
+                editor.text.setPlainText(note)
+                QTest.keyClick(editor.text, Qt.Key_S, Qt.ControlModifier)
+                QTest.qWait(170)
+                if editor.isVisible():
+                    editor.reject()
+
+            d.name.setText("Riverside")
+            QTimer.singleShot(50, save_note)
+            d.notes.click()
+            self.assertEqual(d.store.record(preset)["notes"], note)
+            self.assertIn("✎", d.list.currentItem().text())
+            self.assertEqual(d.name.text(), "Riverside")
+            d.write("new")
+            saved = d.ident
+            self.assertNotEqual(saved, preset)
+            editor = LocationNotes(d)
+            self.assertFalse(editor.text.toPlainText())
+            editor.text.setPlainText("June solstice")
+            editor.accept()
+            d.name.setText("Riverside II")
+            d.write("update")
+            d.reject()
+            d = LocationDialog(w, HOME, path)
+            d.search.setText("riverside solstice")
+            self.assertEqual(d.ident, saved)
+            self.assertEqual(d.name.text(), "Riverside II")
+            d.search.setText("zlutoucky")
+            self.assertEqual(d.ident, preset)
+            editor = LocationNotes(d)
+            self.assertEqual(editor.text.toPlainText(), note)
+            editor.text.clear()
+            editor.reject()
+            self.assertEqual(d.store.record(preset)["notes"], note)
+            note = ""
+            QTimer.singleShot(50, save_note)
+            d.notes.click()
+            self.assertEqual(d.list.count(), 0)
+            self.assertEqual(d.ident, preset)
+            self.assertEqual(d.store.record(preset)["notes"], "")
+            d.store.delete(saved)
+            d.reject()
+            store = Store(path)
+            self.assertFalse(any(r["notes"] for _, r in store.rows()))
+            store.db.close()
 
     def test_location_editor(self):
         from pathlib import Path

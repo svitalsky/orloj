@@ -320,6 +320,20 @@ stores a named location and its time settings. Use **Update** to edit
 it or **Delete** to remove it. Your category and search stay in place.
 If a saved entry falls outside the filter, it remains in the editor.
 
+**Location notes**
+
+Select a preset or saved location and click **Notes…** to write or edit
+a multiline note. For a new location, click **Save new** first.
+Press **Save** or `Ctrl+S` to keep the note, or **Cancel** to discard
+your edits. To remove a note, clear the text and save.
+
+[![Notes for Buenos Aires](screenshots/location-notes.png)](screenshots/location-notes.png)
+
+A pencil (✎) marks locations with notes. You can search for words in a
+note together with a city or country name. Notes stay with the location
+when you rename it or change its categories. **Save new** starts a
+separate entry with empty notes. Deleting a location also deletes its notes.
+
 ### Favorites and categories
 
 Select a preset or saved location and click **☆ Favorite** to mark it
@@ -339,7 +353,7 @@ counts all members, including those outside the current search.
 Only custom categories can be renamed or deleted. To delete one,
 first remove all its members.
 
-Changes to saved locations, stars and categories take effect immediately.
+Changes to saved locations, notes, stars and categories take effect immediately.
 **Cancel** closes the dialogue without changing the clock’s location.
 
 ### Location database
@@ -347,13 +361,13 @@ Changes to saved locations, stars and categories take effect immediately.
 The first time you open **Location…**, the app creates
 `locations/locations.sqlite3` from the bundled `locations/catalogue.sqlite3`.
 Opening **Location…** after an upgrade adds missing presets while preserving
-your saved locations, favorites and category assignments.
+your saved locations, notes, favorites and category assignments.
 On first setup, the app imports any existing `locations/custom.json` once and leaves the file
 untouched. If moving from a JSON installation to a new directory, copy
 that file into `locations/` before opening the dialogue for the first time.
 
 For future moves, close the app and copy `locations/locations.sqlite3`.
-This file holds your locations, favorites and categories. The release
+This file holds your locations, notes, favorites and categories. The release
 archive contains only the starter catalogue. The local
 `locations/.gitignore` excludes the personal database and its SQLite
 journal files from Git.

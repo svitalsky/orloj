@@ -237,7 +237,15 @@ class Store:
                     self.db.execute(
                         "UPDATE locations SET country='' WHERE custom_key IS NOT NULL AND country='Saved'"
                     )
-                    self.db.execute("PRAGMA user_version=4")
+                if version < 5:
+                    if not any(
+                        row["name"] == "notes"
+                        for row in self.db.execute("PRAGMA table_info(locations)")
+                    ):
+                        self.db.execute(
+                            "ALTER TABLE locations ADD COLUMN notes TEXT NOT NULL DEFAULT ''"
+                        )
+                    self.db.execute("PRAGMA user_version=5")
         except Exception:
             self.db.close()
             raise
@@ -314,6 +322,14 @@ class Store:
             self.db.execute(
                 "DELETE FROM locations WHERE id=? AND custom_key IS NOT NULL", (ident,)
             )
+
+    def set_notes(self, ident, text):
+        with self.db:
+            cur = self.db.execute(
+                "UPDATE locations SET notes=? WHERE id=?", (text, ident)
+            )
+            if not cur.rowcount:
+                raise ValueError("This location no longer exists.")
 
     def favorite(self, ident, on):
         with self.db:
