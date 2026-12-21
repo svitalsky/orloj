@@ -67,8 +67,8 @@ at the right end of the normal window’s control row or choose **Settings…**
 from the ornament’s right-click menu. Under **Window mode**, choosing
 **Desktop** or **Standard** switches modes and closes the dialogue.
 The other settings control the model, calendar, automatic dial time,
-dial arrangement, visible dials,
-outer numerals, planets, twilight shades and the information bubble.
+dial arrangement, visible dials, outer numerals, astrolabe layers,
+twilight shades and the information bubble.
 Changes take effect immediately. **Info bubble timeout** sets how long
 the ornament’s information bubble stays open. Choose 1 to 3,600 seconds
 or set it to 0 for **Until dismissed**. Orloj remembers your choice.
@@ -460,6 +460,24 @@ The cross rotates with the zodiac. One axis joins the equinoxes and
 the other joins the solstices. In **Sky**, at the December solstice the Sun is
 closest to the centre, on the Tropic of Capricorn. At the June solstice
 it is farthest away, on the Tropic of Cancer.
+
+#### Showing the astrolabe one layer at a time
+
+Press `S` to open **Settings**. The four checkboxes below **Outer numerals**
+are on by default. Changes take effect immediately and persist between sessions.
+
+- **Show Sun** controls the solar disc and its rays independently of the hand.
+- **Show Moon** controls the Moon and its supporting bar.
+- **Show hand** includes the golden hand, the counterarm and its T-shaped tip.
+- **Show zodiac ring** includes the seasonal cross and the bar carrying
+  the star. Hiding the ring also hides the planets and disables their checkbox.
+  Showing the ring again restores your previous planet setting.
+
+For a demonstration, clear all four boxes to reveal the Earth, the hour
+scales and the curves of the dial. Show just the Sun to follow its path
+across the sky. Then add the zodiac to see which sign the Sun occupies.
+
+[![The bare dial, the Sun alone, then the Sun with the zodiac](screenshots/layers.png)](screenshots/layers.png)
 
 ### The Sun in the zodiac
 

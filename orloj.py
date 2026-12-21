@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QFormLayout,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -75,6 +76,7 @@ def layer(n, draw, *args):
 class Face(QWidget):
     horizontal = True
     gothic = False
+    layers = dials.Layers()
     mode = 0
 
     def __init__(self, place=HOME, twilight_bands=False):
@@ -128,7 +130,7 @@ class Face(QWidget):
                 box = QRectF(-500, -500, 1000, 1000)
                 if i == 0:
                     p.drawImage(box, self.cache[side][0])
-                    dials.arms(p, self.s, self.gothic)
+                    dials.arms(p, self.s, self.gothic, self.layers)
                 else:
                     dials.frame(p)
                     p.save()
@@ -614,8 +616,40 @@ class Clock(QWidget):
         self.planets = QCheckBox("Show planets on the zodiac")
         self.planets.setChecked(self.settings.value("showPlanets", False, type=bool))
         self.planets.toggled.connect(self.change_planets)
-        form.addRow(self.planets)
-        form.addRow(self.twilight_bands)
+        layers = QGridLayout()
+        self.layer_boxes = {}
+        for i, (name, title) in enumerate(
+            (
+                ("sun", "Show Sun"),
+                ("moon", "Show Moon"),
+                ("hand", "Show hand"),
+                ("zodiac", "Show zodiac ring"),
+            )
+        ):
+            box = QCheckBox(title)
+            box.setChecked(self.settings.value("layers/" + name, True, type=bool))
+            box.toggled.connect(
+                lambda checked, key=name: self.change_layer(key, checked)
+            )
+            self.layer_boxes[name] = box
+            layers.addWidget(box, i // 2, i % 2)
+        self.layer_boxes["hand"].setToolTip(
+            "Includes the counterarm and its T-shaped tip."
+        )
+        self.layer_boxes["zodiac"].setToolTip(
+            "Includes the seasonal cross and the bar carrying the star."
+        )
+        self.face.layers = dials.Layers(
+            **{key: box.isChecked() for key, box in self.layer_boxes.items()}
+        )
+        self.planets.setEnabled(self.face.layers.zodiac)
+        self.planets.setStyleSheet("QCheckBox:disabled {color:#869399}")
+        self.planets.setToolTip(
+            "Planets are visible only when the zodiac ring is shown."
+        )
+        layers.addWidget(self.twilight_bands, 2, 0)
+        layers.addWidget(self.planets, 2, 1)
+        form.addRow(layers)
         self.info_timeout = QSpinBox()
         self.info_timeout.setRange(0, 3600)
         self.info_timeout.setSuffix(" s")
@@ -1064,6 +1098,15 @@ class Clock(QWidget):
         self.settings.setValue("twilightBands", enabled)
         self.face.set_backdrop(self.place, enabled)
 
+    def change_layer(self, name, enabled):
+        self.face.layers = replace(self.face.layers, **{name: enabled})
+        self.settings.setValue("layers/" + name, enabled)
+        if name == "zodiac":
+            self.planets.setEnabled(enabled)
+            self.refresh()
+        else:
+            self.face.update()
+
     def change_planets(self, enabled):
         self.settings.setValue("showPlanets", enabled)
         self.refresh()
@@ -1131,7 +1174,7 @@ class Clock(QWidget):
             dial,
             self.gear_date,
             self.dial_place(self.gear_date),
-            show_planets=self.planets.isChecked(),
+            show_planets=self.face.layers.zodiac and self.planets.isChecked(),
         )
         self.active_place = dial
         self.face.plate_day = calendar.label(t.date())

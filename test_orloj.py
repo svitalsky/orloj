@@ -54,6 +54,50 @@ class Model(unittest.TestCase):
                     positions.append((pos, r))
                 self.assertEqual(len(positions), 7)
 
+    def test_astrolabe_layers(self):
+        from orloj import layer, dials
+        from dataclasses import replace
+        from itertools import product
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.settings.remove, "layers")
+        self.addCleanup(w.settings.remove, "showPlanets")
+        self.addCleanup(w.close)
+        self.assertEqual(w.face.layers, dials.Layers())
+        self.assertTrue(all(box.isChecked() for box in w.layer_boxes.values()))
+        w.freeze(datetime(2026, 8, 2, 10, 30, tzinfo=CET))
+        w.planets.setChecked(True)
+        s = w.face.s
+        images = set()
+        for flags in product((False, True), repeat=4):
+            for box, flag in zip(w.layer_boxes.values(), flags):
+                box.setChecked(flag)
+            self.assertEqual(w.face.layers, dials.Layers(*flags))
+            self.assertEqual(w.planets.isEnabled(), flags[-1])
+            self.assertEqual(bool(w.face.s.planets), flags[-1])
+            self.assertTrue(w.planets.isChecked())
+            image = layer(400, dials.arms, s, True, w.face.layers)
+            images.add(bytes(image.constBits()))
+            if not flags[-1]:
+                self.assertEqual(
+                    image,
+                    layer(400, dials.arms, replace(s, planets=()), True, w.face.layers),
+                )
+        self.assertEqual(len(images), 16)
+        for box in w.layer_boxes.values():
+            box.setChecked(False)
+        bare = layer(1000, dials.arms, s, True, w.face.layers)
+        centre = bare.copy(220, 220, 560, 560)
+        self.assertFalse(any(bytes(centre.constBits())))
+        other = Clock()
+        self.addCleanup(other.close)
+        self.assertEqual(other.face.layers, w.face.layers)
+        self.assertFalse(other.planets.isEnabled())
+        self.assertTrue(other.planets.isChecked())
+        other.layer_boxes["zodiac"].setChecked(True)
+        self.assertEqual(len(other.face.s.planets), 7)
+
     def test_planet_setting(self):
         app = QApplication.instance() or QApplication([])
         w = Clock()

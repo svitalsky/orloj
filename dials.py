@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from math import sin, cos, tan, radians, degrees, acos, atan2, pi, sqrt
+from dataclasses import dataclass
 from datetime import date
 from PySide6.QtCore import Qt, QPointF, QRectF
 from PySide6.QtGui import (
@@ -444,13 +445,23 @@ def planet_disc(p, name):
     p.restore()
 
 
-def planet_positions(s):
+@dataclass(frozen=True)
+class Layers:
+    sun: bool = True
+    moon: bool = True
+    hand: bool = True
+    zodiac: bool = True
+
+
+def planet_positions(s, layers=Layers()):
     """Keep longitudes fixed, preferring small radial shifts at conjunctions."""
     occupied = [
         (pt(a, distance(a - s.zodiac, s.offset)), size)
-        for a, size in ((s.sun, 36), (s.moon, 30))
+        for a, size, visible in ((s.sun, 36, layers.sun), (s.moon, 30, layers.moon))
+        if visible
     ]
-    occupied.append((pt(s.hand + 180, 357), 17))
+    if layers.hand:
+        occupied.append((pt(s.hand + 180, 357), 17))
     for name, lon in sorted(s.planets, key=lambda item: -PLANET_STYLE[item[0]][0]):
         angle = -ra(lon)
         r = distance(angle, s.offset)
@@ -480,8 +491,8 @@ def planet_positions(s):
         yield name, anchor, pos
 
 
-def draw_planets(p, s):
-    markers = list(planet_positions(s))
+def draw_planets(p, s, layers):
+    markers = list(planet_positions(s, layers))
     for _, anchor, pos in markers:
         if anchor != pos:
             line(p, anchor, pos, D, 3)
@@ -494,7 +505,7 @@ def draw_planets(p, s):
         p.restore()
 
 
-def arms(p, s, gothic=False):
+def arms(p, s, gothic=False, layers=Layers()):
     p.save()
     if s.setting is not None:
         p.rotate((hour(s.setting) - 12) * 15)
@@ -506,10 +517,27 @@ def arms(p, s, gothic=False):
             a = i * 15 + 7.5
             poly(p, [pt(a, 439), pt(a + 0.6, 449), pt(a, 459), pt(a - 0.6, 449)], L)
     p.restore()
-    p.save()
-    p.rotate(s.zodiac)
-    zodiac(p, s.offset)
-    p.restore()
+    if layers.zodiac:
+        p.save()
+        p.rotate(s.zodiac)
+        zodiac(p, s.offset)
+        p.restore()
+    if layers.hand:
+        draw_hand(p, s)
+    if layers.sun:
+        draw_sun(p, s)
+    if layers.moon:
+        draw_moon(p, s)
+    if layers.zodiac and s.planets:
+        draw_planets(p, s, layers)
+    if layers.hand:
+        draw_hour_index(p, s)
+    if layers.hand or layers.moon or layers.zodiac:
+        circle(p, 19, B, L, 3)
+        circle(p, 11, L, G, 2)
+
+
+def draw_hand(p, s):
     p.save()
     p.rotate(s.hand)
     # The opposite Roman scale repeats the same hour. Stop the T just
@@ -537,6 +565,9 @@ def arms(p, s, gothic=False):
     for y in (427, 433, 439):
         line(p, QPointF(5, -y), QPointF(14, -y), B, 2)
     p.restore()
+
+
+def draw_sun(p, s):
     p.save()
     p.translate(pt(s.sun, distance(s.sun - s.zodiac, s.offset)))
     for i in range(16):
@@ -550,6 +581,9 @@ def arms(p, s, gothic=False):
         )
     circle(p, 31, radial(31, L, "#ffcb49", "#c17b19"), L, 2)
     p.restore()
+
+
+def draw_moon(p, s):
     v = pt(s.moon, distance(s.moon - s.zodiac, s.offset))
     line(p, QPointF(), v, D, 9)
     line(p, QPointF(), v, G, 4)
@@ -566,8 +600,9 @@ def arms(p, s, gothic=False):
         "#f5efda",
     )
     p.restore()
-    if s.planets:
-        draw_planets(p, s)
+
+
+def draw_hour_index(p, s):
     # Keep the index legible even when the Moon crosses behind it.
     p.save()
     p.rotate(s.hand)
@@ -577,8 +612,6 @@ def arms(p, s, gothic=False):
     line(p, QPointF(-17, 364), QPointF(17, 364), G, 7)
     poly(p, [QPointF(-5, 365), QPointF(0, 373), QPointF(5, 365)], L, D, 1)
     p.restore()
-    circle(p, 19, B, L, 3)
-    circle(p, 11, L, G, 2)
 
 
 def photo():
