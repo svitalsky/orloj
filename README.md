@@ -463,7 +463,7 @@ it is farthest away, on the Tropic of Cancer.
 
 #### Showing the astrolabe one layer at a time
 
-Press `S` to open **Settings**. The four checkboxes below **Outer numerals**
+Press `S` to open **Settings**. The four visibility controls below **Outer numerals**
 are on by default. Changes take effect immediately and persist between sessions.
 
 - **Show Sun** controls the solar disc and its rays independently of the hand.
@@ -473,7 +473,12 @@ are on by default. Changes take effect immediately and persist between sessions.
   the star. Hiding the ring also hides the planets and disables their checkbox.
   Showing the ring again restores your previous planet setting.
 
-For a demonstration, clear all four boxes to reveal the Earth, the hour
+Tick **Small Sun** beside **Show Sun** to use a small golden dot in both
+**Sky** and **Gears**, even while the clock is running. This makes it
+easier to see which Babylonian hour contains the Sun on short winter
+days. The option is off by default. Hiding the Sun preserves your choice.
+
+For a demonstration, clear all four visibility boxes to reveal the Earth, the hour
 scales and the curves of the dial. Show just the Sun to follow its path
 across the sky. Then add the zodiac to see which sign the Sun occupies.
 
@@ -489,7 +494,7 @@ Clear **Show Sun** to see the whole figure eight without the dot.
 
 In a normal window or full screen, hold `←` or `→` to watch the dot travel
 around the curve. Each step keeps the same UTC time, even across a daylight
-saving change. Resuming playback restores the usual Sun and hides the curve.
+saving change. Resuming playback hides the curve and restores the selected Sun size.
 **Gears** keeps the Sun on the hand, so the analemma is available only in **Sky**.
 
 The Sun moves between the tropics as its declination changes. Its sideways

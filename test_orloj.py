@@ -110,6 +110,40 @@ class Model(unittest.TestCase):
         self.assertTrue(other.analemma.isChecked())
         self.assertFalse(other.face.trajectory)
 
+    def test_small_sun(self):
+        from orloj import dials, layer
+        from dataclasses import replace
+        from places import HOME
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.settings.remove, "layers/small_sun")
+        self.addCleanup(w.close)
+        self.assertFalse(w.small_sun.isChecked())
+        w.small_sun.click()
+        self.assertTrue(w.face.layers.small_sun)
+        w.layer_boxes["sun"].click()
+        self.assertFalse(w.small_sun.isEnabled())
+        w.layer_boxes["sun"].click()
+        self.assertTrue(w.small_sun.isEnabled())
+        self.assertTrue(w.small_sun.isChecked())
+        other = Clock()
+        self.addCleanup(other.close)
+        self.assertTrue(other.face.layers.small_sun)
+        for gears in (False, True):
+            s = state(datetime(2026, 12, 21, 10, 20, tzinfo=CET), gears, HOME)
+            layers = dials.Layers(moon=False, hand=False, zodiac=False)
+            small = replace(layers, small_sun=True)
+            normal = layer(1000, dials.arms, s, True, layers)
+            dot = layer(1000, dials.arms, s, True, small)
+            pos = dials.pt(s.sun, distance(s.sun - s.zodiac, s.offset))
+            x, y = round(500 + pos.x()), round(500 + pos.y())
+            self.assertTrue(dot.pixelColor(x, y).alpha())
+            self.assertFalse(dot.pixelColor(x + 20, y).alpha())
+            self.assertTrue(normal.pixelColor(x + 20, y).alpha())
+            hidden = layer(1000, dials.arms, s, True, replace(small, sun=False))
+            self.assertFalse(hidden.pixelColor(x, y).alpha())
+
     def test_astrolabe_layers(self):
         from orloj import layer, dials
         from dataclasses import replace

@@ -619,13 +619,11 @@ class Clock(QWidget):
         self.planets.toggled.connect(self.change_planets)
         layers = QGridLayout()
         self.layer_boxes = {}
-        for i, (name, title) in enumerate(
-            (
-                ("sun", "Show Sun"),
-                ("moon", "Show Moon"),
-                ("hand", "Show hand"),
-                ("zodiac", "Show zodiac ring"),
-            )
+        for name, title, row_index, column in (
+            ("sun", "Show Sun", 0, 0),
+            ("moon", "Show Moon", 1, 0),
+            ("hand", "Show hand", 1, 1),
+            ("zodiac", "Show zodiac ring", 2, 0),
         ):
             box = QCheckBox(title)
             box.setChecked(self.settings.value("layers/" + name, True, type=bool))
@@ -633,7 +631,19 @@ class Clock(QWidget):
                 lambda checked, key=name: self.change_layer(key, checked)
             )
             self.layer_boxes[name] = box
-            layers.addWidget(box, i // 2, i % 2)
+            layers.addWidget(box, row_index, column)
+        self.small_sun = QCheckBox("Small Sun")
+        self.small_sun.setChecked(
+            self.settings.value("layers/small_sun", False, type=bool)
+        )
+        self.small_sun.setEnabled(self.layer_boxes["sun"].isChecked())
+        self.small_sun.setStyleSheet("QCheckBox:disabled {color:#869399}")
+        self.small_sun.setToolTip("Use the small golden dot even without the analemma.")
+        self.small_sun.toggled.connect(
+            lambda checked: self.change_layer("small_sun", checked)
+        )
+        self.layer_boxes["sun"].toggled.connect(self.small_sun.setEnabled)
+        layers.addWidget(self.small_sun, 0, 1)
         self.layer_boxes["hand"].setToolTip(
             "Includes the counterarm and its T-shaped tip."
         )
@@ -641,14 +651,15 @@ class Clock(QWidget):
             "Includes the seasonal cross and the bar carrying the star."
         )
         self.face.layers = dials.Layers(
-            **{key: box.isChecked() for key, box in self.layer_boxes.items()}
+            small_sun=self.small_sun.isChecked(),
+            **{key: box.isChecked() for key, box in self.layer_boxes.items()},
         )
         self.planets.setEnabled(self.face.layers.zodiac)
         self.planets.setStyleSheet("QCheckBox:disabled {color:#869399}")
         self.planets.setToolTip(
             "Planets are visible only when the zodiac ring is shown."
         )
-        layers.addWidget(self.twilight_bands, 2, 0)
+        layers.addWidget(self.twilight_bands, 3, 0, 1, 2)
         layers.addWidget(self.planets, 2, 1)
         self.analemma = QCheckBox("Show analemma when paused (Sky)")
         self.analemma.setChecked(self.settings.value("showAnalemma", False, type=bool))
@@ -656,7 +667,7 @@ class Clock(QWidget):
             "Trace the Sun at 24-hour intervals for a year. Hide the Sun to see the entire curve."
         )
         self.analemma.toggled.connect(self.change_analemma)
-        layers.addWidget(self.analemma, 3, 0, 1, 2)
+        layers.addWidget(self.analemma, 4, 0, 1, 2)
         form.addRow(layers)
         self.info_timeout = QSpinBox()
         self.info_timeout.setRange(0, 3600)

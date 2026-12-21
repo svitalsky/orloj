@@ -451,13 +451,17 @@ class Layers:
     moon: bool = True
     hand: bool = True
     zodiac: bool = True
+    small_sun: bool = False
 
 
 def planet_positions(s, layers=Layers()):
     """Keep longitudes fixed, preferring small radial shifts at conjunctions."""
     occupied = [
         (pt(a, distance(a - s.zodiac, s.offset)), size)
-        for a, size, visible in ((s.sun, 36, layers.sun), (s.moon, 30, layers.moon))
+        for a, size, visible in (
+            (s.sun, 13 if layers.small_sun else 36, layers.sun),
+            (s.moon, 30, layers.moon),
+        )
         if visible
     ]
     if layers.hand:
@@ -537,7 +541,8 @@ def arms(p, s, gothic=False, layers=Layers(), trajectory=()):
         p.restore()
     if layers.hand:
         draw_hand(p, s)
-    if layers.sun and not trajectory:
+    small_sun = layers.small_sun or bool(trajectory)
+    if layers.sun and not small_sun:
         draw_sun(p, s)
     if layers.moon:
         draw_moon(p, s)
@@ -545,13 +550,12 @@ def arms(p, s, gothic=False, layers=Layers(), trajectory=()):
         draw_planets(p, s, layers)
     if trajectory:
         draw_analemma(p, trajectory)
-        if layers.sun:
-            # The full solar disc would cover most of a loop.
-            p.save()
-            p.translate(pt(s.sun, distance(s.sun - s.zodiac, s.offset)))
-            circle(p, 11, "#ffed99", D, 3)
-            circle(p, 8, radial(8, L, "#ffbf27", "#c45d0a"), None)
-            p.restore()
+    if layers.sun and small_sun:
+        p.save()
+        p.translate(pt(s.sun, distance(s.sun - s.zodiac, s.offset)))
+        circle(p, 11, "#ffed99", D, 3)
+        circle(p, 8, radial(8, L, "#ffbf27", "#c45d0a"), None)
+        p.restore()
     if layers.hand:
         draw_hour_index(p, s)
     if layers.hand or layers.moon or layers.zodiac:
