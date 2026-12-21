@@ -73,6 +73,28 @@ Changes take effect immediately. **Info bubble timeout** sets how long
 the ornament’s information bubble stays open. Choose 1 to 3,600 seconds
 or set it to 0 for **Until dismissed**. Orloj remembers your choice.
 
+**Restoring defaults**
+
+Click **Defaults…** in **Settings** and confirm to restore the following
+values. The dialogue stays open so you can review them.
+
+| Setting | Default |
+| --- | --- |
+| Model | Sky |
+| Gears start date | 1 January 2025 |
+| Calendar | Automatic |
+| First Gregorian day for a custom reform | 15 October 1582 |
+| Automatic Dial time | Off |
+| Outer numerals | Gothic |
+| Show Sun, Show Moon, Show hand, Show zodiac ring | On |
+| Small Sun, Show planets on the zodiac, Show three twilight shades, Show analemma when paused (Sky) | Off |
+
+**Window mode**, **View dials**, **Arrangement** and **Info bubble timeout**
+keep their current values. Everything outside Settings also stays unchanged,
+including the location, home location, selected instant and playback speed.
+The same instant may display a different date or time under the restored
+calendar and dial-time rules.
+
 Click a dial to give the clock keyboard focus before using its shortcuts.
 
 | Key or gesture | Action | Available in |

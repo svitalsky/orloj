@@ -835,6 +835,89 @@ class Model(unittest.TestCase):
         )
         w.close()
 
+    def test_settings_defaults(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QSettings
+        from PySide6.QtWidgets import QMessageBox
+        from places import CITIES
+        from model import DEFAULT_GEAR_DATE
+        import dials
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ):
+            w = Clock()
+            w.show()
+            w.toggle_desktop()
+            host = w.ornament
+            place = next(p for p, r in CITIES if p.name == "Buenos Aires")
+            w.set_place(place)
+            w.freeze(datetime(1700, 3, 5, 12, 30, tzinfo=CET))
+            w.window_mode.setCurrentIndex(1)
+            w.view.setCurrentIndex(1)
+            w.arrangement.setCurrentIndex(1)
+            w.info_timeout.setValue(0)
+            w.model.setCurrentText("Gears")
+            w.gear_date = date(2020, 4, 5)
+            w.settings.setValue("gearDate", w.gear_date.isoformat())
+            w.calendar_mode.setCurrentText("Custom reform")
+            w.reform_date.setDate(date(1752, 9, 14))
+            w.numerals.setCurrentText("Arabic")
+            options = (
+                w.auto_time,
+                w.small_sun,
+                w.twilight_bands,
+                w.planets,
+                w.analemma,
+            )
+            for box in options:
+                box.setChecked(True)
+            for box in w.layer_boxes.values():
+                box.setChecked(False)
+            before = w.now(), w.speed, w.rate.currentIndex(), w.home
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel):
+                w.defaults_button.click()
+            self.assertTrue(all(b.isChecked() for b in options))
+            self.assertEqual(w.model.currentText(), "Gears")
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+                w.defaults_button.click()
+            self.assertIs(w.ornament, host)
+            self.assertEqual(w.window_mode.currentIndex(), 1)
+            self.assertEqual(w.place, place)
+            self.assertEqual((w.now(), w.speed, w.rate.currentIndex(), w.home), before)
+            w.toggle_desktop()
+            restored = Clock()
+            for clock in (w, restored):
+                self.assertEqual(clock.model.currentText(), "Sky")
+                self.assertEqual(clock.gear_date, DEFAULT_GEAR_DATE)
+                self.assertEqual(clock.calendar_mode.currentText(), "Automatic")
+                self.assertEqual(
+                    clock.reform_date.date().toPython(), date(1582, 10, 15)
+                )
+                self.assertEqual(clock.numerals.currentText(), "Gothic")
+                self.assertEqual(clock.face.layers, dials.Layers())
+                self.assertTrue(
+                    clock.planets.isEnabled() and clock.small_sun.isEnabled()
+                )
+                self.assertFalse(
+                    any(
+                        b.isChecked()
+                        for b in (
+                            clock.auto_time,
+                            clock.small_sun,
+                            clock.twilight_bands,
+                            clock.planets,
+                            clock.analemma,
+                        )
+                    )
+                )
+                self.assertEqual(clock.view.currentIndex(), 1)
+                self.assertEqual(clock.arrangement.currentIndex(), 1)
+                self.assertEqual(clock.info_timeout.value(), 0)
+                clock.close()
+
     def test_settings_dialog(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest

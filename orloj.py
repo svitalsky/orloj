@@ -682,6 +682,12 @@ class Clock(QWidget):
         form.addRow("Info bubble timeout", self.info_timeout)
         form.addRow(QLabel("Set the timeout to 0 to keep the bubble open."))
         close = QDialogButtonBox(QDialogButtonBox.Close)
+        self.defaults_button = close.addButton("Defaults…", QDialogButtonBox.ResetRole)
+        self.defaults_button.setAutoDefault(False)
+        self.defaults_button.setToolTip(
+            "Restore model, calendar, automatic dial time and astrolabe settings."
+        )
+        self.defaults_button.clicked.connect(self.restore_defaults)
         close.rejected.connect(self.preferences.close)
         form.addRow(close)
         self.settings_button = button("⚙", self.show_settings, "Settings (S)")
@@ -726,6 +732,41 @@ class Clock(QWidget):
         if self.settings.contains("geometry"):
             self.restoreGeometry(self.settings.value("geometry"))
         self.change(0)
+
+    def restore_defaults(self):
+        if (
+            QMessageBox.question(
+                self.preferences,
+                "Restore defaults",
+                "Restore the model, calendar, automatic dial time and astrolabe settings, "
+                "including the Gears start date and custom reform date?\n\n"
+                "Window mode, view dials, arrangement and info bubble timeout will stay unchanged.",
+                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.Cancel,
+            )
+            != QMessageBox.Yes
+        ):
+            return
+
+        self.gear_date = DEFAULT_GEAR_DATE
+        self.settings.setValue("gearDate", self.gear_date.isoformat())
+        self.model.setCurrentText("Sky")
+        # Apply the calendar and dial-time rules together to avoid intermediate
+        # date conversions while restoring a custom reform.
+        with QSignalBlocker(self.calendar_mode), QSignalBlocker(
+            self.reform_date
+        ), QSignalBlocker(self.auto_time):
+            self.calendar_mode.setCurrentText("Automatic")
+            self.reform_date.setDate(date(1582, 10, 15))
+            self.auto_time.setChecked(False)
+        self.numerals.setCurrentText("Gothic")
+        self.analemma.setChecked(False)
+        self.planets.setChecked(False)
+        self.twilight_bands.setChecked(False)
+        self.small_sun.setChecked(False)
+        for box in self.layer_boxes.values():
+            box.setChecked(True)
+        self.history_changed()
 
     def configure_history(self):
         mode = self.calendar_mode.currentText()
