@@ -81,7 +81,7 @@ values. The dialogue stays open so you can review them.
 | Setting | Default |
 | --- | --- |
 | Model | Sky |
-| Gears start date | 1 January 2025 |
+| Gears start date | Your saved default, initially 1 January 2025 |
 | Calendar | Automatic |
 | First Gregorian day for a custom reform | 15 October 1582 |
 | Automatic Dial time | Off |
@@ -632,12 +632,25 @@ Both models use the same sunset and calendar calculations.
 
 In **Settings**, select **Gears** and click **Start date…** beside the model selector,
 or press `Ctrl+G` in either model. Choose a date from 1400 to 3000.
-**Dial date** copies the currently displayed date. **Default** restores
-1 January 2025. Press **OK** to save the setting across sessions.
+The dialogue shows the active start date and your saved default.
+
+- **Set default** makes the date in the editor your personal default.
+- **Use default** copies the default into the editor.
+- **Dial date** copies the date currently displayed by the clock.
+
+Press **OK** to save both dates across sessions or **Cancel** to discard
+both changes. To save the date on the dial as your default, click **Dial date**,
+**Set default**, then **OK**. You can also edit the start date again before
+pressing **OK** to keep a different active date.
+
+**Settings → Defaults…** restores your personal default. Profiles store
+the active Gears start date and leave your personal default unchanged.
+
+
 The clock keeps its displayed instant and playback speed. Earlier
 dates are calculated by running the same gear ratios backwards.
 
-To compare the models, use Prague and the default start date. Pause
+To compare the models, use Prague and a start date of 1 January 2025. Pause
 at 15 February 2028 at 08:00 CET and switch between **Sky** and **Gears**.
 The Moon appears on almost opposite sides of the dial in the two models.
 

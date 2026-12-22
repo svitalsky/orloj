@@ -529,18 +529,18 @@ class Clock(QWidget):
         row.addWidget(self.factor)
         self.factor.valueChanged.connect(self.change_factor)
         self.model = combo(["Sky", "Gears"])
-        try:
-            self.gear_date = date.fromisoformat(
-                self.settings.value("gearDate", DEFAULT_GEAR_DATE.isoformat())
-            )
-            if (
-                not date(1400, 1, 1)
-                <= self.gear_date
-                <= chronology.Calendar(HOME, "Julian").last
-            ):
-                self.gear_date = DEFAULT_GEAR_DATE
-        except (ValueError, TypeError):
-            self.gear_date = DEFAULT_GEAR_DATE
+
+        def gear_day(key, fallback):
+            try:
+                day = date.fromisoformat(self.settings.value(key, fallback.isoformat()))
+                if date(1400, 1, 1) <= day <= chronology.Calendar(HOME, "Julian").last:
+                    return day
+            except (ValueError, TypeError):
+                pass
+            return fallback
+
+        self.default_gear_date = gear_day("defaultGearDate", DEFAULT_GEAR_DATE)
+        self.gear_date = gear_day("gearDate", self.default_gear_date)
         self.gear_button = QPushButton("Start date…")
         self.gear_button.setToolTip("Set the Gears start date (Ctrl+G)")
         self.gear_button.clicked.connect(self.choose_gear_date)
@@ -752,7 +752,7 @@ class Clock(QWidget):
         ):
             return
 
-        self.apply_profile(Profile())
+        self.apply_profile(Profile(gear_date=self.default_gear_date.isoformat()))
 
     def current_profile(self):
         return Profile(
@@ -1073,35 +1073,68 @@ class Clock(QWidget):
         dialog = QDialog(self.preferences if self.preferences.isVisible() else self)
         dialog.setWindowTitle("Gears · Start date")
         layout = QVBoxLayout(dialog)
-        layout.addWidget(
-            QLabel(
-                "Set the zodiac and Moon to their Sky positions\nat midnight on this date, in dial time."
-            )
+        hint = QLabel(
+            "Set the zodiac and Moon to their Sky positions at midnight on this date, in dial time."
         )
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
         field = QDateEdit()
         field.setDisplayFormat("dd.MM.yyyy")
         layout.addWidget(field)
         status = QLabel()
+        status.setWordWrap(True)
         layout.addWidget(status)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        default_label = QLabel()
+        layout.addWidget(default_label)
+
+        shortcuts = QHBoxLayout()
+        layout.addLayout(shortcuts)
+        set_default = QPushButton("Set default")
+        use_default = QPushButton("Use default")
+        dial_date = QPushButton("Dial date")
+        for button in (set_default, use_default, dial_date):
+            button.setAutoDefault(False)
+            shortcuts.addWidget(button)
+        actions = QHBoxLayout()
+        layout.addLayout(actions)
+        actions.addStretch()
+        cancel = QPushButton("Cancel")
+        cancel.setAutoDefault(False)
+        ok = QPushButton("OK")
+        ok.setDefault(True)
+        ok.setMinimumWidth(cancel.sizeHint().width())
+        actions.addWidget(cancel)
+        actions.addWidget(ok)
+
         dates = chronology.DateField(
             field,
             self.calendar,
             status,
-            buttons.button(QDialogButtonBox.Ok),
+            ok,
             lambda day: self.dial_place(day).clock,
         )
-        dates.set(self.gear_date)
-        buttons.addButton("Dial date", QDialogButtonBox.ActionRole).clicked.connect(
-            lambda: dates.set(self.face.s.time.date())
-        )
-        buttons.addButton("Default", QDialogButtonBox.ResetRole).clicked.connect(
-            lambda: dates.set(DEFAULT_GEAR_DATE)
-        )
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-        layout.addWidget(buttons)
+
+        def show_date(day):
+            dates.set(day)
+            set_default.setEnabled(ok.isEnabled())
+
+        def set_default_day(day):
+            nonlocal default_day
+            default_day = day
+            default_label.setText("Default: " + self.calendar.label(day).text())
+
+        default_day = self.default_gear_date
+        set_default_day(default_day)
+        show_date(self.gear_date)
+        field.dateChanged.connect(lambda: set_default.setEnabled(ok.isEnabled()))
+        set_default.clicked.connect(lambda: set_default_day(field.date().toPython()))
+        use_default.clicked.connect(lambda: show_date(default_day))
+        dial_date.clicked.connect(lambda: show_date(self.face.s.time.date()))
+        ok.clicked.connect(dialog.accept)
+        cancel.clicked.connect(dialog.reject)
         if dialog.exec():
+            self.default_gear_date = default_day
+            self.settings.setValue("defaultGearDate", default_day.isoformat())
             self.gear_date = field.date().toPython()
             self.settings.setValue("gearDate", self.gear_date.isoformat())
             self.refresh()

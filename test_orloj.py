@@ -1153,6 +1153,65 @@ class Model(unittest.TestCase):
         w.timer.stop()
         w.close()
 
+    def test_personal_gear_default(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QSettings
+        from PySide6.QtWidgets import QPushButton, QDateEdit, QMessageBox
+        from model import DEFAULT_GEAR_DATE
+        from profiles import Profile
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ):
+            w = Clock()
+            w.show()
+            instant = datetime(2032, 2, 29, 12, tzinfo=CET)
+            w.freeze(instant)
+            other = date(2027, 5, 1)
+            seen = []
+
+            def set_dates():
+                dialog = app.activeModalWidget()
+                buttons = {b.text(): b for b in dialog.findChildren(QPushButton)}
+                field = dialog.findChild(QDateEdit)
+                buttons["Dial date"].click()
+                buttons["Set default"].click()
+                field.setDate(other)
+                buttons["Use default"].click()
+                seen.append(field.date().toPython())
+                field.setDate(other)
+                buttons["OK"].click()
+
+            QTimer.singleShot(20, set_dates)
+            w.choose_gear_date()
+            self.assertEqual(seen, [instant.date()])
+            self.assertEqual(w.gear_date, other)
+            self.assertEqual(w.now(), instant)
+            w.close()
+            restored = Clock()
+            self.assertEqual(restored.gear_date, other)
+            self.assertEqual(restored.default_gear_date, instant.date())
+
+            def cancel_changes():
+                dialog = app.activeModalWidget()
+                buttons = {b.text(): b for b in dialog.findChildren(QPushButton)}
+                buttons["Set default"].click()
+                buttons["Dial date"].click()
+                buttons["Cancel"].click()
+
+            QTimer.singleShot(20, cancel_changes)
+            restored.choose_gear_date()
+            self.assertEqual(restored.default_gear_date, instant.date())
+            self.assertEqual(restored.gear_date, other)
+            restored.apply_profile(Profile())
+            self.assertEqual(restored.gear_date, DEFAULT_GEAR_DATE)
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+                restored.restore_defaults()
+            self.assertEqual(restored.gear_date, instant.date())
+            restored.close()
+
     def test_gear_setup(self):
         from PySide6.QtWidgets import QDateEdit
         from PySide6.QtCore import Qt
