@@ -583,6 +583,7 @@ class Clock(QWidget):
         )
         self.numerals.currentIndexChanged.connect(self.change_numerals)
         button("Help", self.show_help, "Open README (F1)")
+        self.settings_position = None
         self.preferences = QDialog(self)
         self.preferences.setWindowTitle("Settings · Pražský orloj")
         self.preferences.setMinimumWidth(420)
@@ -899,7 +900,12 @@ class Clock(QWidget):
         if owner is not self:
             dialog.setParent(owner, dialog.windowFlags())
             dialog.setStyleSheet(self.styleSheet())
+        # Reparenting for ornament mode resets the window position.
+        pos = self.settings_position
+        if pos is not None and QApplication.screenAt(pos) is not None:
+            dialog.move(pos)
         result = dialog.exec()
+        self.settings_position = dialog.pos()
         # The ornament is destroyed when returning to the standard window.
         if owner is not self:
             dialog.setParent(self, dialog.windowFlags())

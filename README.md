@@ -69,7 +69,11 @@ from the ornament’s right-click menu. Under **Window mode**, choosing
 The other settings control the model, calendar, automatic dial time,
 dial arrangement, visible dials, outer numerals, astrolabe layers,
 twilight shades and the information bubble.
-Changes take effect immediately. **Info bubble timeout** sets how long
+Changes take effect immediately. Settings reopens where you last closed
+it, even if you switch between standard and ornament modes. Orloj forgets
+the dialogue’s position when you quit.
+
+**Info bubble timeout** sets how long
 the ornament’s information bubble stays open. Choose 1 to 3,600 seconds
 or set it to 0 for **Until dismissed**. Orloj remembers your choice.
 

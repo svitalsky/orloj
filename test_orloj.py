@@ -1053,6 +1053,45 @@ class Model(unittest.TestCase):
         self.assertFalse(d.load.isEnabled())
         d.close()
 
+    def test_settings_position_for_session(self):
+        from PySide6.QtCore import QPoint, QSettings
+        from unittest.mock import patch
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ):
+            w = Clock()
+            w.show()
+            first, second = QPoint(48, 32), QPoint(120, 55)
+            positions = []
+
+            def reopen(move_to=None):
+                def inspect():
+                    dialog = w.preferences
+                    positions.append(dialog.pos())
+                    if move_to is not None:
+                        dialog.move(move_to)
+                    dialog.close()
+
+                QTimer.singleShot(20, inspect)
+                w.show_settings()
+
+            reopen(first)
+            w.step(1)
+            reopen()
+            w.toggle_desktop()
+            reopen(second)
+            reopen()
+            w.toggle_desktop()
+            reopen()
+            self.assertEqual(positions[1:], [first, first, second, second])
+            w.close()
+            fresh = Clock()
+            self.assertIsNone(fresh.settings_position)
+            fresh.close()
+
     def test_settings_defaults(self):
         from unittest.mock import patch
         from PySide6.QtCore import QSettings
