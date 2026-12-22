@@ -46,6 +46,9 @@ class Profile:
     info_light: bool = True
     info_seasons: bool = True
     info_mode: bool = True
+    hide_babylonian: bool = False
+    hide_horizon: bool = False
+    hide_tropics: bool = False
 
     def encode(self):
         return json.dumps(asdict(self))
@@ -146,7 +149,10 @@ class ProfilesDialog(QDialog):
                         ("Hand", p.hand),
                         ("Zodiac", p.zodiac),
                         ("Planets", p.planets and p.zodiac),
-                        ("Twilight shades", p.twilight),
+                        ("Babylonian hours", not p.hide_babylonian),
+                        ("Horizon and night", not p.hide_horizon),
+                        ("Twilight shades", p.twilight and not p.hide_horizon),
+                        ("Tropics and equator", not p.hide_tropics),
                         ("Analemma when paused", p.analemma and p.model == "Sky"),
                     )
                     if enabled

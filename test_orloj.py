@@ -285,6 +285,35 @@ class Model(unittest.TestCase):
         self.assertIsNotNone(light_intervals(winter, north)[2])
         self.assertIsNone(light_intervals(winter, replace(HOME, lat=90))[2])
 
+    def test_markings(self):
+        from itertools import product
+        from orloj import layer, dials
+        from unittest.mock import patch
+        from PySide6.QtCore import QSettings
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ):
+            w = Clock()
+            w.twilight_bands.setChecked(True)
+            images = []
+            for flags in product((False, True), repeat=3):
+                for box, flag in zip(w.marking_boxes.values(), flags):
+                    box.setChecked(flag)
+                self.assertEqual(w.face.markings, dials.Markings(*flags))
+                self.assertEqual(w.twilight_bands.isEnabled(), not flags[1])
+                self.assertTrue(w.twilight_bands.isChecked())
+                image = w.face.base.scaled(400, 400)
+                self.assertNotIn(image, images)
+                images.append(image)
+            other = Clock()
+            self.assertEqual(other.face.markings, w.face.markings)
+            self.assertFalse(other.twilight_bands.isEnabled())
+            other.close()
+            w.close()
+
     def test_twilight_shades(self):
         from orloj import layer, dials
         from math import radians
@@ -871,6 +900,9 @@ class Model(unittest.TestCase):
                 True,
                 True,
                 True,
+                hide_babylonian=True,
+                hide_horizon=True,
+                hide_tropics=True,
                 info_time=False,
                 info_mode=False,
             )
@@ -978,7 +1010,13 @@ class Model(unittest.TestCase):
             store.db.execute("PRAGMA user_version=6")
             store.db.close()
             store = Store(path)
-            expected = dict(old, **dict.fromkeys(BUBBLE_SECTIONS, True))
+            expected = dict(
+                old,
+                **dict.fromkeys(BUBBLE_SECTIONS, True),
+                hide_babylonian=False,
+                hide_horizon=False,
+                hide_tropics=False,
+            )
             self.assertEqual(
                 [json.loads(r["settings"]) for r in store.profiles()], [expected] * 2
             )
@@ -1051,6 +1089,7 @@ class Model(unittest.TestCase):
                 w.twilight_bands,
                 w.planets,
                 w.analemma,
+                *w.marking_boxes.values(),
             )
             for box in options:
                 box.setChecked(True)
@@ -1078,6 +1117,7 @@ class Model(unittest.TestCase):
                 )
                 self.assertEqual(clock.numerals.currentText(), "Gothic")
                 self.assertEqual(clock.face.layers, dials.Layers())
+                self.assertEqual(clock.face.markings, dials.Markings())
                 self.assertTrue(
                     clock.planets.isEnabled() and clock.small_sun.isEnabled()
                 )

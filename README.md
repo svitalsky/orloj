@@ -88,6 +88,7 @@ values. The dialogue stays open so you can review them.
 | Outer numerals | Gothic |
 | Info bubble sections | All six on |
 | Show Sun, Show Moon, Show hand, Show zodiac ring | On |
+| Hide Babylonian hours, Hide horizon and astronomical night, Hide tropics and equator | Off |
 | Small Sun, Show planets on the zodiac, Show three twilight shades, Show analemma when paused (Sky) | Off |
 
 **Window mode**, **View dials**, **Arrangement** and **Info bubble timeout**
@@ -517,6 +518,20 @@ are on by default. Changes take effect immediately and persist between sessions.
 - **Show zodiac ring** includes the seasonal cross and the bar carrying
   the star. Hiding the ring also hides the planets and disables their checkbox.
   Showing the ring again restores your previous planet setting.
+
+Three more checkboxes control the fixed markings on the dial. All three
+start unchecked, including in older profiles. **Defaults…** clears them.
+
+- **Hide Babylonian hours** removes the curved hour lines and their numbers.
+- **Hide horizon and astronomical night** leaves a blue sky across the dial.
+  It removes the horizon and night boundaries, twilight and night colours,
+  and the four Latin inscriptions. The twilight shade control becomes
+  available again with its previous setting when you restore the horizon.
+- **Hide tropics and equator** removes the three circles marking the
+  Tropics of Cancer and Capricorn and the celestial equator.
+
+These choices affect only the drawing. The information bubble still
+reports the same times.
 
 Tick **Small Sun** beside **Show Sun** to use a small golden dot in both
 **Sky** and **Gears**, even while the clock is running. This makes it

@@ -81,13 +81,14 @@ class Face(QWidget):
     trajectory = ()
     mode = 0
 
-    def __init__(self, place=HOME, twilight_bands=False):
+    def __init__(self, place=HOME, twilight_bands=False, markings=dials.Markings()):
         super().__init__()
         self.setStyleSheet("background:transparent")
         self.img = dials.photo()
         if self.img.isNull():
             raise RuntimeError("Cannot load manes.jpg beside orloj.py")
         self.cache = {}
+        self.markings = markings
         self.set_backdrop(place, twilight_bands)
         self.plate = layer(2400, dials.calendar, self.img)
         self.s = state(datetime.now(CET), place=place)
@@ -95,7 +96,11 @@ class Face(QWidget):
 
     def set_backdrop(self, place, twilight_bands):
         self.base = layer(
-            2000, dials.backdrop, radians(place.dial_latitude), twilight_bands
+            2000,
+            dials.backdrop,
+            radians(place.dial_latitude),
+            twilight_bands,
+            self.markings,
         )
         self.cache.clear()
         self.update()
@@ -482,7 +487,22 @@ class Clock(QWidget):
         self.twilight_bands.setChecked(
             self.settings.value("twilightBands", False, type=bool)
         )
-        self.face = Face(self.place, self.twilight_bands.isChecked())
+        self.marking_boxes = {}
+        for key, title in (
+            ("hide_babylonian", "Hide Babylonian hours"),
+            ("hide_horizon", "Hide horizon and astronomical night"),
+            ("hide_tropics", "Hide tropics and equator"),
+        ):
+            box = QCheckBox(title)
+            box.setChecked(self.settings.value("layers/" + key, False, type=bool))
+            box.toggled.connect(lambda checked, k=key: self.change_marking(k, checked))
+            self.marking_boxes[key] = box
+        markings = dials.Markings(
+            **{k: box.isChecked() for k, box in self.marking_boxes.items()}
+        )
+        self.twilight_bands.setEnabled(not markings.hide_horizon)
+        self.twilight_bands.setStyleSheet("QCheckBox:disabled {color:#869399}")
+        self.face = Face(self.place, self.twilight_bands.isChecked(), markings)
         self.twilight_bands.toggled.connect(self.change_twilight)
         for item in (self.head, self.face, self.info):
             layout.addWidget(item, 1 if item == self.face else 0)
@@ -569,6 +589,7 @@ class Clock(QWidget):
         form = QFormLayout(self.preferences)
         form.setContentsMargins(18, 18, 18, 16)
         form.setSpacing(12)
+        form.setVerticalSpacing(7)
         form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self.window_mode = combo(["Standard", "Desktop"])
         self.window_mode.setToolTip(
@@ -619,6 +640,7 @@ class Clock(QWidget):
         self.planets.setChecked(self.settings.value("showPlanets", False, type=bool))
         self.planets.toggled.connect(self.change_planets)
         layers = QGridLayout()
+        layers.setVerticalSpacing(6)
         self.layer_boxes = {}
         for name, title, row_index, column in (
             ("sun", "Show Sun", 0, 0),
@@ -669,6 +691,8 @@ class Clock(QWidget):
         )
         self.analemma.toggled.connect(self.change_analemma)
         layers.addWidget(self.analemma, 4, 0, 1, 2)
+        for marking_row, box in enumerate(self.marking_boxes.values(), 5):
+            layers.addWidget(box, marking_row, 0, 1, 2)
         form.addRow(layers)
         self.info_dialog = QDialog(self.preferences)
         self.info_dialog.setWindowTitle("Info bubble settings")
@@ -793,6 +817,7 @@ class Clock(QWidget):
             analemma=self.analemma.isChecked(),
             **{name: box.isChecked() for name, box in self.layer_boxes.items()},
             **{name: box.isChecked() for name, box in self.info_boxes.items()},
+            **{name: box.isChecked() for name, box in self.marking_boxes.items()},
         )
 
     def apply_profile(self, profile):
@@ -812,6 +837,8 @@ class Clock(QWidget):
         self.twilight_bands.setChecked(profile.twilight)
         self.small_sun.setChecked(profile.small_sun)
         for name, box in self.layer_boxes.items():
+            box.setChecked(getattr(profile, name))
+        for name, box in self.marking_boxes.items():
             box.setChecked(getattr(profile, name))
         for name, box in self.info_boxes.items():
             box.setChecked(getattr(profile, name))
@@ -1248,6 +1275,12 @@ class Clock(QWidget):
             for w in self.bar, self.info, self.head:
                 w.hide()
             self.showFullScreen()
+
+    def change_marking(self, name, enabled):
+        self.settings.setValue("layers/" + name, enabled)
+        self.face.markings = replace(self.face.markings, **{name: enabled})
+        self.twilight_bands.setEnabled(not self.face.markings.hide_horizon)
+        self.face.set_backdrop(self.place, self.twilight_bands.isChecked())
 
     def change_twilight(self, enabled):
         self.settings.setValue("twilightBands", enabled)

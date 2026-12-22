@@ -125,7 +125,14 @@ def inscription(p, word, angle, altitude, length, lat=LAT):
         offset += width + tracking * scale
 
 
-def backdrop(p, lat=LAT, twilight_bands=False):
+@dataclass(frozen=True)
+class Markings:
+    hide_babylonian: bool = False
+    hide_horizon: bool = False
+    hide_tropics: bool = False
+
+
+def backdrop(p, lat=LAT, twilight_bands=False, markings=Markings()):
     frame(p)
     circle(p, 422, "#1b3140", G, 4)
     for i in range(24):
@@ -137,71 +144,76 @@ def backdrop(p, lat=LAT, twilight_bands=False):
     clip = QPainterPath()
     clip.addEllipse(QPointF(), 360, 360)
     p.setClipPath(clip)
-    # Nested altitude regions. Keep gold outlines only at daylight and night.
-    bands = (
-        (
-            (0, "#cb633a"),  # civil
-            (-6, "#a33c36"),  # nautical
-            (-12, "#66283b"),  # astronomical
-        )
-        if twilight_bands
-        else ((0, "#b65131"),)
-    )
-    for h, col in (*bands, (-18, "#121822")):
-        outline = h in (0, -18)
-        # A negative denominator puts the lower sky outside the circle.
-        # At zero the projected boundary is a straight line.
-        k = sin(lat) - sin(radians(h))
-        if abs(k) < 0.001:
-            y = -EQ * tan(radians(h))
-            p.fillRect(QRectF(-361, y, 722, 722), QColor(col))
-            if outline:
-                line(p, QPointF(-361, y), QPointF(361, y), G, 2)
-        else:
-            radius, center = altitude_circle(h, lat)
-            region = QPainterPath()
-            if k < 0:
-                region.addRect(QRectF(-370, -370, 740, 740))
-            region.addEllipse(QPointF(0, center), abs(radius), abs(radius))
-            if outline:
-                pen(p, G, 2)
-            else:
-                p.setPen(Qt.NoPen)
-            p.setBrush(QColor(col))
-            p.drawPath(region)
-    # Beyond the polar circles only a band of declinations has two crossings.
-    span = min(TILT, pi / 2 - abs(lat))
-    for i in range(13 if span > 0.005 else 0):
-        path = QPainterPath()
-        for j in range(101):
-            dec = (j / 50 - 1) * span
-            half = degrees(acos(max(-1, min(1, -tan(lat) * tan(dec)))))
-            v = pt((i / 6 - 1) * half, EQ * tan(pi / 4 + dec / 2))
-            if j:
-                path.lineTo(v)
-            else:
-                path.moveTo(v)
-        p.setBrush(Qt.NoBrush)
-        pen(p, L, 1.6)
-        p.drawPath(path)
-        if i < 12 and span > radians(7):
-            dec = span * 0.85
-            half = degrees(acos(max(-1, min(1, -tan(lat) * tan(dec)))))
-            if lat == LAT:
-                half = 112
-            label(
-                p,
-                ((i + 0.5) / 6 - 1) * half,
-                325 if lat == LAT else EQ * tan(pi / 4 + dec / 2),
-                i + 1,
-                25 if lat < 0 else 28,
-                L,
+    if not markings.hide_horizon:
+        # Nested altitude regions. Keep gold outlines only at daylight and night.
+        bands = (
+            (
+                (0, "#cb633a"),  # civil
+                (-6, "#a33c36"),  # nautical
+                (-12, "#66283b"),  # astronomical
             )
-    for r in (INNER, EQ, OUTER):
-        circle(p, r, None, L, 3)
+            if twilight_bands
+            else ((0, "#b65131"),)
+        )
+        for h, col in (*bands, (-18, "#121822")):
+            outline = h in (0, -18)
+            # A negative denominator puts the lower sky outside the circle.
+            # At zero the projected boundary is a straight line.
+            k = sin(lat) - sin(radians(h))
+            if abs(k) < 0.001:
+                y = -EQ * tan(radians(h))
+                p.fillRect(QRectF(-361, y, 722, 722), QColor(col))
+                if outline:
+                    line(p, QPointF(-361, y), QPointF(361, y), G, 2)
+            else:
+                radius, center = altitude_circle(h, lat)
+                region = QPainterPath()
+                if k < 0:
+                    region.addRect(QRectF(-370, -370, 740, 740))
+                region.addEllipse(QPointF(0, center), abs(radius), abs(radius))
+                if outline:
+                    pen(p, G, 2)
+                else:
+                    p.setPen(Qt.NoPen)
+                p.setBrush(QColor(col))
+                p.drawPath(region)
+    if not markings.hide_babylonian:
+        # Beyond the polar circles only a band of declinations has two crossings.
+        span = min(TILT, pi / 2 - abs(lat))
+        for i in range(13 if span > 0.005 else 0):
+            # The first and last boundaries coincide with the horizon.
+            if not markings.hide_horizon or 0 < i < 12:
+                path = QPainterPath()
+                for j in range(101):
+                    dec = (j / 50 - 1) * span
+                    half = degrees(acos(max(-1, min(1, -tan(lat) * tan(dec)))))
+                    v = pt((i / 6 - 1) * half, EQ * tan(pi / 4 + dec / 2))
+                    if j:
+                        path.lineTo(v)
+                    else:
+                        path.moveTo(v)
+                p.setBrush(Qt.NoBrush)
+                pen(p, L, 1.6)
+                p.drawPath(path)
+            if i < 12 and span > radians(7):
+                dec = span * 0.85
+                half = degrees(acos(max(-1, min(1, -tan(lat) * tan(dec)))))
+                if lat == LAT:
+                    half = 112
+                label(
+                    p,
+                    ((i + 0.5) / 6 - 1) * half,
+                    325 if lat == LAT else EQ * tan(pi / 4 + dec / 2),
+                    i + 1,
+                    25 if lat < 0 else 28,
+                    L,
+                )
+    if not markings.hide_tropics:
+        for r in (INNER, EQ, OUTER):
+            circle(p, r, None, L, 3)
     # Sunrise and sunset lie just above the horizon. Dawn and dusk
     # follow a lower altitude inside the twilight band.
-    if abs(lat) < radians(65):
+    if not markings.hide_horizon and abs(lat) < radians(65):
         inscription(p, "ORTVS", -56, 4, 95, lat)
         inscription(p, "OCCASVS", 55.7, 4, 104, lat)
         inscription(p, "AVRORA", -86, -8, 123, lat)

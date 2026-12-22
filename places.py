@@ -248,7 +248,7 @@ class Store:
                         self.db.execute(
                             "ALTER TABLE locations ADD COLUMN notes TEXT NOT NULL DEFAULT ''"
                         )
-                if version < 7:
+                if version < 8:
                     # Preserve profile IDs, unknown fields and any existing choices.
                     for row in self.profiles():
                         try:
@@ -266,11 +266,17 @@ class Store:
                             "info_mode",
                         ):
                             data.setdefault(section, True)
+                        for key_name in (
+                            "hide_babylonian",
+                            "hide_horizon",
+                            "hide_tropics",
+                        ):
+                            data.setdefault(key_name, False)
                         self.db.execute(
                             "UPDATE profiles SET settings=? WHERE id=?",
                             (json.dumps(data), row["id"]),
                         )
-                    self.db.execute("PRAGMA user_version=7")
+                    self.db.execute("PRAGMA user_version=8")
         except Exception:
             self.db.close()
             raise
