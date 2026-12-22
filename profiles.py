@@ -49,6 +49,8 @@ class Profile:
     hide_babylonian: bool = False
     hide_horizon: bool = False
     hide_tropics: bool = False
+    hide_old_czech: bool = False
+    hide_german: bool = False
 
     def encode(self):
         return json.dumps(asdict(self))
@@ -153,6 +155,8 @@ class ProfilesDialog(QDialog):
                         ("Horizon and night", not p.hide_horizon),
                         ("Twilight shades", p.twilight and not p.hide_horizon),
                         ("Tropics and equator", not p.hide_tropics),
+                        ("Old Czech time ring", not p.hide_old_czech),
+                        ("German time ring", not p.hide_german),
                         ("Analemma when paused", p.analemma and p.model == "Sky"),
                     )
                     if enabled

@@ -137,7 +137,14 @@ class Face(QWidget):
                 box = QRectF(-500, -500, 1000, 1000)
                 if i == 0:
                     p.drawImage(box, self.cache[side][0])
-                    dials.arms(p, self.s, self.gothic, self.layers, self.trajectory)
+                    dials.arms(
+                        p,
+                        self.s,
+                        self.gothic,
+                        self.layers,
+                        self.trajectory,
+                        self.markings,
+                    )
                 else:
                     dials.frame(p)
                     p.save()
@@ -492,6 +499,8 @@ class Clock(QWidget):
             ("hide_babylonian", "Hide Babylonian hours"),
             ("hide_horizon", "Hide horizon and astronomical night"),
             ("hide_tropics", "Hide tropics and equator"),
+            ("hide_old_czech", "Hide Old Czech time ring"),
+            ("hide_german", "Hide German (standard) time ring"),
         ):
             box = QCheckBox(title)
             box.setChecked(self.settings.value("layers/" + key, False, type=bool))

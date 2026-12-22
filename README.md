@@ -93,6 +93,7 @@ values. The dialogue stays open so you can review them.
 | Info bubble sections | All six on |
 | Show Sun, Show Moon, Show hand, Show zodiac ring | On |
 | Hide Babylonian hours, Hide horizon and astronomical night, Hide tropics and equator | Off |
+| Hide Old Czech time ring, Hide German (standard) time ring | Off |
 | Small Sun, Show planets on the zodiac, Show three twilight shades, Show analemma when paused (Sky) | Off |
 
 **Window mode**, **View dials**, **Arrangement** and **Info bubble timeout**
@@ -523,7 +524,7 @@ are on by default. Changes take effect immediately and persist between sessions.
   the star. Hiding the ring also hides the planets and disables their checkbox.
   Showing the ring again restores your previous planet setting.
 
-Three more checkboxes control the fixed markings on the dial. All three
+Five more checkboxes control the markings on the dial. All five
 start unchecked, including in older profiles. **Defaults…** clears them.
 
 - **Hide Babylonian hours** removes the curved hour lines and their numbers.
@@ -533,6 +534,18 @@ start unchecked, including in older profiles. **Defaults…** clears them.
   available again with its previous setting when you restore the horizon.
 - **Hide tropics and equator** removes the three circles marking the
   Tropics of Cancer and Capricorn and the celestial equator.
+
+- **Hide Old Czech time ring** removes the rotating outer scale, including
+  its Gothic or Arabic numerals and half-hour marks.
+- **Hide German (standard) time ring** removes the inner scale with Roman
+  numerals and half-hour marks.
+
+The sky extends into the space left by either ring. The horizon, twilight
+and night boundaries continue along their curves. With the horizon hidden,
+the entire exposed area is blue. Both scales retain their usual positions
+when restored.
+
+![Both rings visible, then the outer ring hidden, the inner ring hidden and both hidden](screenshots/hour-rings.png)
 
 These choices affect only the drawing. The information bubble still
 reports the same times.

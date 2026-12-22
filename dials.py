@@ -130,19 +130,18 @@ class Markings:
     hide_babylonian: bool = False
     hide_horizon: bool = False
     hide_tropics: bool = False
+    hide_old_czech: bool = False
+    hide_german: bool = False
 
 
 def backdrop(p, lat=LAT, twilight_bands=False, markings=Markings()):
     frame(p)
-    circle(p, 422, "#1b3140", G, 4)
-    for i in range(24):
-        label(p, i * 15, 391, roman[i % 12], 36, L)
-        a = i * 15 + 7.5
-        poly(p, [pt(a, 375), pt(a + 0.6, 391), pt(a, 407), pt(a - 0.6, 391)], G)
-    circle(p, 361, radial(361, "#92cdd0", "#4597ae", "#135274"), G, 3)
+    # Extend the same projected sky under any hidden scales.
+    edge = 477 if markings.hide_old_czech else (422 if markings.hide_german else 361)
+    circle(p, edge, radial(edge, "#92cdd0", "#4597ae", "#135274"), G, 3)
     p.save()
     clip = QPainterPath()
-    clip.addEllipse(QPointF(), 360, 360)
+    clip.addEllipse(QPointF(), edge - 1, edge - 1)
     p.setClipPath(clip)
     if not markings.hide_horizon:
         # Nested altitude regions. Keep gold outlines only at daylight and night.
@@ -162,14 +161,14 @@ def backdrop(p, lat=LAT, twilight_bands=False, markings=Markings()):
             k = sin(lat) - sin(radians(h))
             if abs(k) < 0.001:
                 y = -EQ * tan(radians(h))
-                p.fillRect(QRectF(-361, y, 722, 722), QColor(col))
+                p.fillRect(QRectF(-edge, y, 2 * edge, 2 * edge), QColor(col))
                 if outline:
-                    line(p, QPointF(-361, y), QPointF(361, y), G, 2)
+                    line(p, QPointF(-edge, y), QPointF(edge, y), G, 2)
             else:
                 radius, center = altitude_circle(h, lat)
                 region = QPainterPath()
                 if k < 0:
-                    region.addRect(QRectF(-370, -370, 740, 740))
+                    region.addRect(QRectF(-500, -500, 1000, 1000))
                 region.addEllipse(QPointF(0, center), abs(radius), abs(radius))
                 if outline:
                     pen(p, G, 2)
@@ -225,6 +224,14 @@ def backdrop(p, lat=LAT, twilight_bands=False, markings=Markings()):
         p.drawEllipse(QPointF(), w, 81)
         p.drawEllipse(QPointF(), 81, w)
     p.restore()
+    if not markings.hide_german:
+        circle(p, 391.5, None, "#1b3140", 61)
+        circle(p, 422, None, G, 4)
+        circle(p, 361, None, G, 3)
+        for i in range(24):
+            label(p, i * 15, 391, roman[i % 12], 36, L)
+            a = i * 15 + 7.5
+            poly(p, [pt(a, 375), pt(a + 0.6, 391), pt(a, 407), pt(a - 0.6, 391)], G)
 
 
 def zodiac_point(longitude, radius, offset=OFFSET):
@@ -534,9 +541,9 @@ def draw_analemma(p, positions):
     p.restore()
 
 
-def arms(p, s, gothic=False, layers=Layers(), trajectory=()):
+def arms(p, s, gothic=False, layers=Layers(), trajectory=(), markings=Markings()):
     p.save()
-    if s.setting is not None:
+    if not markings.hide_old_czech and s.setting is not None:
         p.rotate((hour(s.setting) - 12) * 15)
         for i in range(24):
             if gothic:

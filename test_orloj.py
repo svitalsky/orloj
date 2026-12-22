@@ -299,7 +299,7 @@ class Model(unittest.TestCase):
             w = Clock()
             w.twilight_bands.setChecked(True)
             images = []
-            for flags in product((False, True), repeat=3):
+            for flags in product((False, True), repeat=5):
                 for box, flag in zip(w.marking_boxes.values(), flags):
                     box.setChecked(flag)
                 self.assertEqual(w.face.markings, dials.Markings(*flags))
@@ -313,6 +313,41 @@ class Model(unittest.TestCase):
             self.assertFalse(other.twilight_bands.isEnabled())
             other.close()
             w.close()
+
+    def test_hidden_hour_rings(self):
+        from orloj import layer, dials
+        from dataclasses import replace
+        from math import radians
+
+        app = QApplication.instance() or QApplication([])
+        both = dials.Markings(hide_old_czech=True, hide_german=True)
+        for lat in (0, -12, 50):
+            for flags in (
+                both,
+                replace(both, hide_german=False),
+                replace(both, hide_old_czech=False),
+            ):
+                disk = layer(1000, dials.backdrop, radians(lat), True, flags)
+                for radius, hidden, colour in (
+                    (391, flags.hide_german, "#1b3140"),
+                    (449, flags.hide_old_czech, dials.D),
+                ):
+                    # Sample between the hour markers, clear of the numerals.
+                    x = 500 + round(radius * 0.0654)
+                    y = 500 + round(radius * 0.99786)
+                    # At 50° N the night circle ends before either ring.
+                    sky = "#121822"
+                    if lat == 50:
+                        sky = "#a33c36" if radius == 391 else "#cb633a"
+                    self.assertEqual(
+                        disk.pixelColor(x, y).name(), sky if hidden else colour
+                    )
+        s = state(datetime(2026, 3, 20, 12, tzinfo=CET))
+        bare = dials.Layers(sun=False, moon=False, hand=False, zodiac=False)
+        blank = layer(500, lambda p: None)
+        for gothic in (True, False):
+            self.assertEqual(layer(500, dials.arms, s, gothic, bare, (), both), blank)
+            self.assertNotEqual(layer(500, dials.arms, s, gothic, bare), blank)
 
     def test_twilight_shades(self):
         from orloj import layer, dials
@@ -903,6 +938,8 @@ class Model(unittest.TestCase):
                 hide_babylonian=True,
                 hide_horizon=True,
                 hide_tropics=True,
+                hide_old_czech=True,
+                hide_german=True,
                 info_time=False,
                 info_mode=False,
             )
@@ -1016,6 +1053,8 @@ class Model(unittest.TestCase):
                 hide_babylonian=False,
                 hide_horizon=False,
                 hide_tropics=False,
+                hide_old_czech=False,
+                hide_german=False,
             )
             self.assertEqual(
                 [json.loads(r["settings"]) for r in store.profiles()], [expected] * 2
