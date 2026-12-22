@@ -40,6 +40,12 @@ class Profile:
     planets: bool = False
     twilight: bool = False
     analemma: bool = False
+    info_location: bool = True
+    info_time: bool = True
+    info_clocks: bool = True
+    info_light: bool = True
+    info_seasons: bool = True
+    info_mode: bool = True
 
     def encode(self):
         return json.dumps(asdict(self))

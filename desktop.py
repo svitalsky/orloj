@@ -121,6 +121,39 @@ SEASON_NAMES = (
 )
 
 
+# Each section owns the separator immediately above it.
+BUBBLE_SECTIONS = {
+    "info_location": ("Location", ("GPS", "Altitude")),
+    "info_time": (
+        "Time and calendar",
+        (
+            "Standard time",
+            "Local mean solar time",
+            "Civil time",
+            "Part of day",
+            "Calendar",
+        ),
+    ),
+    "info_clocks": (
+        "Astronomical clock times",
+        ("Old Czech time", "Star time", "Babylonian time"),
+    ),
+    "info_light": (
+        "Daylight and twilight",
+        (
+            "Daylight",
+            "Dawn",
+            "Dawn stages",
+            "Dusk",
+            "Dusk stages",
+            "Astronomical night",
+        ),
+    ),
+    "info_seasons": ("Equinoxes and solstices", SEASON_NAMES),
+    "info_mode": ("Astrolabe mode", ("Playback", "Projection", "Model")),
+}
+
+
 def duration(minutes):
     return f"{minutes//60}:{minutes%60:02}"
 
@@ -195,43 +228,21 @@ class InfoBubble(QWidget):
         self.location = label("location", 1, 0, 2)
         self.dial = label("dial", 2, 0, 2)
         self.fields = {}
-        for row, name in enumerate(
-            (
-                None,
-                "GPS",
-                "Altitude",
-                "Standard time",
-                "Local mean solar time",
-                "Civil time",
-                "Part of day",
-                "Calendar",
-                None,
-                "Old Czech time",
-                "Star time",
-                "Babylonian time",
-                None,
-                "Daylight",
-                "Dawn",
-                "Dawn stages",
-                "Dusk",
-                "Dusk stages",
-                "Astronomical night",
-                None,
-                *SEASON_NAMES,
-                None,
-                "Playback",
-                "Projection",
-                "Model",
-            ),
-            3,
-        ):
-            if name is None:
-                rule = QWidget()
-                rule.setFixedHeight(1)
-                rule.setStyleSheet("background:#475457")
-                grid.addWidget(rule, row, 0, 1, 2)
-                continue
-            self.fields[name] = (label("key", row, text=name), label("value", row, 1))
+        self.rules = {}
+        row = 3
+        for section, (_, names) in BUBBLE_SECTIONS.items():
+            rule = QWidget()
+            rule.setFixedHeight(1)
+            rule.setStyleSheet("background:#475457")
+            grid.addWidget(rule, row, 0, 1, 2)
+            self.rules[section] = rule
+            row += 1
+            for name in names:
+                self.fields[name] = (
+                    label("key", row, text=name),
+                    label("value", row, 1),
+                )
+                row += 1
 
         self.fields["Dawn stages"][0].setText("Astro / Naut / Civil")
         self.fields["Dusk stages"][0].setText("Civil / Naut / Astro")
@@ -293,39 +304,58 @@ class InfoBubble(QWidget):
         t = c.face.s.time
         self.location.setText(c.location_text)
         self.dial.setText(f"{c.date_text}   ·   {t:%H:%M:%S %Z}")
-        lat = format_dms(c.place.lat, "NS")
-        lon = format_dms(c.place.lon, "EW")
-        self.fields["GPS"][1].setText(f"{lat}   ·   {lon}")
-        self.fields["Altitude"][1].setText(f"{c.place.elevation} m")
-        self.fields["Standard time"][1].setText(c.time_text(t, c.standard_place.clock))
-        self.fields["Local mean solar time"][1].setText(
-            c.time_text(t, c.solar_place.clock, seconds=True)
-        )
-        self.fields["Civil time"][1].setText(c.civil_text)
-        phase = part_of_day(t, c.active_place)
-        self.fields["Part of day"][1].setText(phase)
-        self.show_dial_times(c.face.s, c.active_place, c.polar, phase)
-        self.fields["Daylight"][1].setText(
-            daylight_summary(c.face.s, c.active_place, c.polar)
-        )
-        self.show_twilight(t.date(), c.active_place)
-        for i, (_, stamp, zone, julian) in enumerate(c.season_events):
-            label, value = self.fields[SEASON_NAMES[i]]
-            label.setText(SEASON_NAMES[(i + 2) % 4 if c.place.lat < 0 else i])
-            value.setText(f"{stamp} {zone}" + (" (Julian)" if julian else ""))
-        self.fields["Calendar"][1].setText(c.feast)
-        rate = c.rate.currentText()
-        n = c.factor.value()
-        if rate == "Day per N seconds":
-            rate = f"1 day per {n} second" + ("s" if n != 1 else "")
-        elif rate == "N days per second":
-            rate = f"{n} day" + ("s" if n != 1 else "") + " per second"
-        self.fields["Playback"][1].setText(rate)
-        self.fields["Projection"][1].setText(PROJECTIONS[2 if c.place.southern else 1])
-        model = c.model.currentText()
-        if c.model.currentIndex() == 1:
-            model += f"   ·   Start {c.calendar.label(c.gear_date).text()}"
-        self.fields["Model"][1].setText(model)
+        enabled = {k for k, box in c.info_boxes.items() if box.isChecked()}
+        for section, rule in self.rules.items():
+            visible = section in enabled
+            if rule.isHidden() == visible:
+                rule.setVisible(visible)
+                for name in BUBBLE_SECTIONS[section][1]:
+                    for field in self.fields[name]:
+                        field.setVisible(visible)
+        if "info_location" in enabled:
+            lat = format_dms(c.place.lat, "NS")
+            lon = format_dms(c.place.lon, "EW")
+            self.fields["GPS"][1].setText(f"{lat}   ·   {lon}")
+            self.fields["Altitude"][1].setText(f"{c.place.elevation} m")
+        if enabled.intersection(("info_time", "info_clocks")):
+            phase = part_of_day(t, c.active_place)
+        if "info_time" in enabled:
+            self.fields["Standard time"][1].setText(
+                c.time_text(t, c.standard_place.clock)
+            )
+            self.fields["Local mean solar time"][1].setText(
+                c.time_text(t, c.solar_place.clock, seconds=True)
+            )
+            self.fields["Civil time"][1].setText(c.civil_text)
+            self.fields["Part of day"][1].setText(phase)
+            self.fields["Calendar"][1].setText(c.feast)
+        if "info_clocks" in enabled:
+            self.show_dial_times(c.face.s, c.active_place, c.polar, phase)
+        if "info_light" in enabled:
+            self.fields["Daylight"][1].setText(
+                daylight_summary(c.face.s, c.active_place, c.polar)
+            )
+            self.show_twilight(t.date(), c.active_place)
+        if "info_seasons" in enabled:
+            for i, (_, stamp, zone, julian) in enumerate(c.season_events):
+                label, value = self.fields[SEASON_NAMES[i]]
+                label.setText(SEASON_NAMES[(i + 2) % 4 if c.place.lat < 0 else i])
+                value.setText(f"{stamp} {zone}" + (" (Julian)" if julian else ""))
+        if "info_mode" in enabled:
+            rate = c.rate.currentText()
+            n = c.factor.value()
+            if rate == "Day per N seconds":
+                rate = f"1 day per {n} second" + ("s" if n != 1 else "")
+            elif rate == "N days per second":
+                rate = f"{n} day" + ("s" if n != 1 else "") + " per second"
+            self.fields["Playback"][1].setText(rate)
+            self.fields["Projection"][1].setText(
+                PROJECTIONS[2 if c.place.southern else 1]
+            )
+            model = c.model.currentText()
+            if c.model.currentIndex() == 1:
+                model += f"   ·   Start {c.calendar.label(c.gear_date).text()}"
+            self.fields["Model"][1].setText(model)
         area = host.screen().availableGeometry()
         width = min(450, area.width())
         self.setFixedWidth(width)

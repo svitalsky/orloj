@@ -60,7 +60,7 @@ from profiles import Profile, ProfilesDialog
 from location_dialog import LocationDialog
 import dials
 from saints import ENTRIES, entry
-from desktop import Ornament
+from desktop import Ornament, BUBBLE_SECTIONS
 
 
 def layer(n, draw, *args):
@@ -670,6 +670,31 @@ class Clock(QWidget):
         self.analemma.toggled.connect(self.change_analemma)
         layers.addWidget(self.analemma, 4, 0, 1, 2)
         form.addRow(layers)
+        self.info_dialog = QDialog(self.preferences)
+        self.info_dialog.setWindowTitle("Info bubble settings")
+        sections = QVBoxLayout(self.info_dialog)
+        sections.setContentsMargins(18, 18, 18, 16)
+        sections.setSpacing(12)
+        self.info_boxes = {}
+        for key, (title, names) in BUBBLE_SECTIONS.items():
+            box = QCheckBox(title)
+            box.setToolTip(", ".join(names))
+            box.setChecked(self.settings.value("desktop/" + key, True, type=bool))
+            box.toggled.connect(
+                lambda checked, k=key: self.settings.setValue("desktop/" + k, checked)
+            )
+            self.info_boxes[key] = box
+            sections.addWidget(box)
+        note = QLabel("The header is always visible.")
+        note.setStyleSheet("color:#b4cbd0")
+        sections.addWidget(note)
+        done = QDialogButtonBox(QDialogButtonBox.Close)
+        done.rejected.connect(self.info_dialog.close)
+        sections.addWidget(done)
+        self.info_button = QPushButton("Info bubble settings")
+        self.info_button.setAutoDefault(False)
+        self.info_button.clicked.connect(self.info_dialog.exec)
+        form.addRow(self.info_button)
         self.info_timeout = QSpinBox()
         self.info_timeout.setRange(0, 3600)
         self.info_timeout.setSuffix(" s")
@@ -686,7 +711,7 @@ class Clock(QWidget):
         self.defaults_button = close.addButton("Defaults…", QDialogButtonBox.ResetRole)
         self.defaults_button.setAutoDefault(False)
         self.defaults_button.setToolTip(
-            "Restore model, calendar, automatic dial time and astrolabe settings."
+            "Restore model, calendar, automatic dial time, astrolabe and info bubble sections."
         )
         self.defaults_button.clicked.connect(self.restore_defaults)
         self.profiles_button = close.addButton("Profiles…", QDialogButtonBox.ActionRole)
@@ -742,7 +767,7 @@ class Clock(QWidget):
             QMessageBox.question(
                 self.preferences,
                 "Restore defaults",
-                "Restore the model, calendar, automatic dial time and astrolabe settings, "
+                "Restore the model, calendar, automatic dial time, astrolabe and info bubble sections, "
                 "including the Gears start date and custom reform date?\n\n"
                 "Window mode, view dials, arrangement and info bubble timeout will stay unchanged.",
                 QMessageBox.Yes | QMessageBox.Cancel,
@@ -767,6 +792,7 @@ class Clock(QWidget):
             twilight=self.twilight_bands.isChecked(),
             analemma=self.analemma.isChecked(),
             **{name: box.isChecked() for name, box in self.layer_boxes.items()},
+            **{name: box.isChecked() for name, box in self.info_boxes.items()},
         )
 
     def apply_profile(self, profile):
@@ -786,6 +812,8 @@ class Clock(QWidget):
         self.twilight_bands.setChecked(profile.twilight)
         self.small_sun.setChecked(profile.small_sun)
         for name, box in self.layer_boxes.items():
+            box.setChecked(getattr(profile, name))
+        for name, box in self.info_boxes.items():
             box.setChecked(getattr(profile, name))
         self.history_changed()
 

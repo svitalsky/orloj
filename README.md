@@ -13,7 +13,7 @@ in a minute. You can display either dial on its own or both together.
 - [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic Dial time](#automatic-dial-time)
 - [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
 - [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Analemma](#analemma) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
-- [Startup and desktop settings](#startup-and-desktop-settings) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
+- [Startup and desktop settings](#startup-and-desktop-settings) · [Info bubble settings](#info-bubble-settings) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
 - [The app and the Prague clock](#how-the-app-differs-from-the-clock-in-prague) · [The 2016–18 restoration](#the-201618-restoration)
 - [Artwork and sources](#artwork-and-sources) · [The Orloj in 3D](#inside-the-orloj-in-3d) · [Astrolabe video](#how-to-read-the-astrolabe)
 
@@ -86,6 +86,7 @@ values. The dialogue stays open so you can review them.
 | First Gregorian day for a custom reform | 15 October 1582 |
 | Automatic Dial time | Off |
 | Outer numerals | Gothic |
+| Info bubble sections | All six on |
 | Show Sun, Show Moon, Show hand, Show zodiac ring | On |
 | Small Sun, Show planets on the zodiac, Show three twilight shades, Show analemma when paused (Sky) | Off |
 
@@ -718,8 +719,32 @@ bash run.sh --window
 bash run.sh --desktop
 ```
 
-Press `I` or choose **Information** from the ornament’s right-click menu
-to see the location, dial date and time, and the day’s saint or feast.
+### Info bubble settings
+
+In desktop ornament mode, press `I` or choose **Information** from the
+right-click menu. To choose what appears, press `S` and open **Info bubble settings**.
+
+![The six section checkboxes](screenshots/bubble-settings.png)
+
+| Section | Contents |
+| --- | --- |
+| Location | Coordinates and altitude |
+| Time and calendar | Standard, local mean solar and civil time, part of day, and the day’s saint or feast |
+| Astronomical clock times | Old Czech, star and Babylonian time |
+| Daylight and twilight | Daylight, dawn, dusk, twilight phases and astronomical night |
+| Equinoxes and solstices | Dates and times of the four events in the displayed year |
+| Astrolabe mode | Playback, projection and model |
+
+All six sections start enabled, including in existing profiles. Saving a
+profile records your choices. **Defaults…** turns all six back on and
+leaves the timeout unchanged.
+
+Each visible section has a line above it. Clear all six checkboxes to
+keep just the header with the clock name, location, country, dial date
+and time.
+
+![Header with all six sections hidden](screenshots/bubble-header.png)
+
 The bubble shows **Standard time**, **Local mean solar time** and
 **Civil time** together for the same instant. Standard time uses the
 location’s fixed offset, including any override. Solar time includes

@@ -871,6 +871,8 @@ class Model(unittest.TestCase):
                 True,
                 True,
                 True,
+                info_time=False,
+                info_mode=False,
             )
             w.apply_profile(snapshot)
             self.assertEqual(w.current_profile(), snapshot)
@@ -923,6 +925,64 @@ class Model(unittest.TestCase):
             self.assertEqual(w.face.s.planets, ())
             w.toggle_desktop()
             w.close()
+
+    def test_bubble_sections(self):
+        from itertools import product
+        from unittest.mock import patch
+        from PySide6.QtCore import QSettings
+        from desktop import BUBBLE_SECTIONS
+        from profiles import Profile
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ):
+            w = Clock()
+            w.show()
+            w.freeze(datetime(2026, 3, 20, 12, 30, tzinfo=CET))
+            w.toggle_desktop()
+            b = w.ornament.bubble
+            b.toggle()
+            app.processEvents()
+            self.assertEqual(len(w.info_boxes), 6)
+            for flags in product((False, True), repeat=6):
+                for box, flag in zip(w.info_boxes.values(), flags):
+                    box.setChecked(flag)
+                b.refresh()
+                self.assertTrue(b.location.isVisible())
+                for key, flag in zip(BUBBLE_SECTIONS, flags):
+                    self.assertEqual(b.rules[key].isVisible(), flag)
+                    names = BUBBLE_SECTIONS[key][1]
+                    for name in names:
+                        for field in b.fields[name]:
+                            self.assertEqual(field.isVisible(), flag, name)
+                if not any(flags):
+                    self.assertLess(b.height(), 150)
+            w.apply_profile(Profile())
+            self.assertTrue(all(box.isChecked() for box in w.info_boxes.values()))
+            w.close()
+
+    def test_bubble_profile_upgrade(self):
+        import json
+        from pathlib import Path
+        from desktop import BUBBLE_SECTIONS
+        from places import Store
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "locations.sqlite3"
+            store = Store(path)
+            old = {"model": "Gears", "moon": False}
+            for name in ("One", "Two"):
+                store.save_profile(name, json.dumps(old))
+            store.db.execute("PRAGMA user_version=6")
+            store.db.close()
+            store = Store(path)
+            expected = dict(old, **dict.fromkeys(BUBBLE_SECTIONS, True))
+            self.assertEqual(
+                [json.loads(r["settings"]) for r in store.profiles()], [expected] * 2
+            )
+            store.db.close()
 
     def test_profile_management(self):
         from profiles import ProfilesDialog, Profile

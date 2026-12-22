@@ -248,8 +248,29 @@ class Store:
                         self.db.execute(
                             "ALTER TABLE locations ADD COLUMN notes TEXT NOT NULL DEFAULT ''"
                         )
-                if version < 6:
-                    self.db.execute("PRAGMA user_version=6")
+                if version < 7:
+                    # Preserve profile IDs, unknown fields and any existing choices.
+                    for row in self.profiles():
+                        try:
+                            data = json.loads(row["settings"])
+                        except (TypeError, ValueError):
+                            continue
+                        if not isinstance(data, dict):
+                            continue
+                        for section in (
+                            "info_location",
+                            "info_time",
+                            "info_clocks",
+                            "info_light",
+                            "info_seasons",
+                            "info_mode",
+                        ):
+                            data.setdefault(section, True)
+                        self.db.execute(
+                            "UPDATE profiles SET settings=? WHERE id=?",
+                            (json.dumps(data), row["id"]),
+                        )
+                    self.db.execute("PRAGMA user_version=7")
         except Exception:
             self.db.close()
             raise
