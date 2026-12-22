@@ -73,6 +73,12 @@ Changes take effect immediately. Settings reopens where you last closed
 it, even if you switch between standard and ornament modes. Orloj forgets
 the dialogue’s position when you quit.
 
+**Enable Left/Right keys in ornament mode** lets you press `←` to go back
+one day or `→` to go forward one day while the ornament has focus. Either
+key pauses playback, including Live. Press `N` to return to the present.
+This option starts off. Orloj remembers your choice between sessions,
+independently of **Defaults…** and **Profiles…**.
+
 **Info bubble timeout** sets how long
 the ornament’s information bubble stays open. Choose 1 to 3,600 seconds
 or set it to 0 for **Until dismissed**. Orloj remembers your choice.
@@ -96,7 +102,8 @@ values. The dialogue stays open so you can review them.
 | Hide Old Czech time ring, Hide German (standard) time ring | Off |
 | Small Sun, Show planets on the zodiac, Show three twilight shades, Show analemma when paused (Sky) | Off |
 
-**Window mode**, **View dials**, **Arrangement** and **Info bubble timeout**
+**Window mode**, **View dials**, **Arrangement**,
+**Enable Left/Right keys in ornament mode** and **Info bubble timeout**
 keep their current values. Everything outside Settings also stays unchanged,
 including the location, home location, selected instant and playback speed.
 The same instant may display a different date or time under the restored
@@ -145,7 +152,7 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `L` | Choose **Location…** to change the observer or the time on the dial. | All modes |
 | `H` | **Home** restores your home location and its dial settings. | All modes |
 | `F` | Open **Feast…** to find a date by saint or feast. | Normal window, full screen, Date dialogue |
-| `←` / `→` | The left and right cursor keys step back and forward by 24 hours and pause the clock. | Normal window, full screen |
+| `←` / `→` | The left and right cursor keys step back and forward by 24 hours and pause the clock. | Normal window, full screen, ornament if enabled |
 | `Space` | Pause or resume from the displayed time. | All modes except desktop ornament during **Live** playback |
 | `N` | Return to **Live**. The **Now** button is disabled while already live. | All modes |
 | Left-drag either dial | Move the ornament. | Ornament |
@@ -569,7 +576,7 @@ or select a date with `D`. The curve traces the centre of the Sun at 24-hour
 intervals throughout the year. A small golden dot marks the displayed instant.
 Clear **Show Sun** to see the whole figure eight without the dot.
 
-In a normal window or full screen, hold `←` or `→` to watch the dot travel
+In a normal window, full screen or an ornament with arrow keys enabled, hold `←` or `→` to watch the dot travel
 around the curve. Each step keeps the same UTC time, even across a daylight
 saving change. Resuming playback hides the curve and restores the selected Sun size.
 **Gears** keeps the Sun on the hand, so the analemma is available only in **Sky**.

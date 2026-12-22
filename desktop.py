@@ -481,6 +481,11 @@ class Ornament(QWidget):
         self.setWindowFlag(Qt.WindowStaysOnBottomHint, self.below)
         info = QShortcut(QKeySequence("I"), self, activated=self.bubble.toggle)
         info.setAutoRepeat(False)
+        for key, days in (("Left", -1), ("Right", 1)):
+            shortcut = QShortcut(QKeySequence(key), self)
+            shortcut.activated.connect(lambda d=days: clock.step(d))
+            shortcut.setEnabled(clock.ornament_arrows.isChecked())
+            clock.ornament_arrows.toggled.connect(shortcut.setEnabled)
         for key, fn in [
             ("O", clock.toggle_desktop),
             ("Escape", self.bubble.hide),

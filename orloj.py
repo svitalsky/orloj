@@ -728,6 +728,17 @@ class Clock(QWidget):
         self.info_button = QPushButton("Info bubble settings")
         self.info_button.setAutoDefault(False)
         self.info_button.clicked.connect(self.info_dialog.exec)
+        self.ornament_arrows = QCheckBox("Enable Left/Right keys in ornament mode")
+        self.ornament_arrows.setToolTip(
+            "Step back or forward by one day and pause playback."
+        )
+        self.ornament_arrows.setChecked(
+            self.settings.value("desktop/dayKeys", False, type=bool)
+        )
+        self.ornament_arrows.toggled.connect(
+            lambda enabled: self.settings.setValue("desktop/dayKeys", enabled)
+        )
+        form.addRow(self.ornament_arrows)
         form.addRow(self.info_button)
         self.info_timeout = QSpinBox()
         self.info_timeout.setRange(0, 3600)
@@ -803,7 +814,7 @@ class Clock(QWidget):
                 "Restore defaults",
                 "Restore the model, calendar, automatic dial time, astrolabe and info bubble sections, "
                 "including the Gears start date and custom reform date?\n\n"
-                "Window mode, view dials, arrangement and info bubble timeout will stay unchanged.",
+                "Window mode, view dials, arrangement, ornament arrow keys and info bubble timeout will stay unchanged.",
                 QMessageBox.Yes | QMessageBox.Cancel,
                 QMessageBox.Cancel,
             )

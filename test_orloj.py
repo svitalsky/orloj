@@ -2040,6 +2040,51 @@ class Model(unittest.TestCase):
         self.assertIsNone(w.speed)
         w.close()
 
+    def test_ornament_day_keys(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QSettings, Qt
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QMessageBox
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ):
+            w = Clock()
+            w.show()
+            w.toggle_desktop()
+            host = w.ornament
+            host.activateWindow()
+            app.processEvents()
+            w.live()
+            QTest.keyClick(host, Qt.Key_Left)
+            self.assertIsNone(w.speed)
+            profile = w.current_profile()
+            w.ornament_arrows.setChecked(True)
+            self.assertEqual(w.current_profile(), profile)
+            QTest.keyClick(host, Qt.Key_Right)
+            self.assertEqual(w.speed, 0)
+            start = datetime(2026, 12, 31, 14, tzinfo=CET)
+            w.freeze(start)
+            QTest.keyClick(host, Qt.Key_Right)
+            self.assertEqual(w.now(), start + timedelta(days=1))
+            QTest.keyClick(host, Qt.Key_Left)
+            self.assertEqual(w.now(), start)
+            w.ornament_arrows.setChecked(False)
+            QTest.keyClick(host, Qt.Key_Right)
+            self.assertEqual(w.now(), start)
+            w.ornament_arrows.setChecked(True)
+            w.apply_profile(profile)
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+                w.restore_defaults()
+            self.assertTrue(w.ornament_arrows.isChecked())
+            w.toggle_desktop()
+            w.close()
+            fresh = Clock()
+            self.assertTrue(fresh.ornament_arrows.isChecked())
+            fresh.close()
+
     def test_ornament_playback(self):
         from PySide6.QtCore import Qt
         from PySide6.QtWidgets import QComboBox, QSpinBox
