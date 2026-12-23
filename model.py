@@ -400,6 +400,13 @@ def _annual_sun(start, place):
     return tuple(positions)
 
 
+SKY = "Sky"
+MEDIEVAL = "Medieval gears"
+MODERN = "Modern gears"
+MODELS = (SKY, MEDIEVAL, MODERN)
+# Petr Skála, Astroláb orloje a nebeská mechanika, p. 1. The lunar arm
+# loses one revolution relative to the hand in this many solar days.
+MODERN_SYNODIC_DAYS = 29.53229294
 DEFAULT_GEAR_DATE = date(2025, 1, 1)
 
 
@@ -421,13 +428,24 @@ def state(
         raise ValueError("An aware datetime is required")
     t = place.wall(t)
     hand = (hour(t) - 12) * 15
-    if gears:
+    # Preserve the original boolean calling convention for existing callers.
+    mode = MEDIEVAL if gears is True else SKY if gears is False else gears
+    if mode not in MODELS:
+        raise ValueError("Unknown clock model")
+    if mode != SKY:
         start, (z, _, m, p) = reference(gear_place or place, gear_date)
         d = (t.astimezone(timezone.utc) - start).total_seconds() / 86400
         star = z + 360 * d * 366 / 365
         sun = hand
-        moon = m + 360 * d * 366 / 379
-        phase = p + 360 * d / 29.5
+        if mode == MEDIEVAL:
+            moon = m + 360 * d * 366 / 379
+            phase = p + 360 * d / 29.5
+        else:
+            turns = d * (1 - 1 / MODERN_SYNODIC_DAYS)
+            moon = m + 360 * turns
+            # The two-start worm advances the 57-tooth phase wheel twice
+            # per turn of the lunar arm, independently of solar alignment.
+            phase = p + 360 * turns * 2 / 57
     else:
         star, sun, moon, phase = sky(t, place)
     return State(

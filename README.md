@@ -12,7 +12,7 @@ in a minute. You can display either dial on its own or both together.
 - [Getting started](#getting-started) · [Display modes](#display-modes) · [Controls and shortcuts](#controls-and-shortcuts) · [Settings profiles](#settings-profiles)
 - [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic dial time](#automatic-dial-time)
 - [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
-- [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Analemma](#analemma) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
+- [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Analemma](#analemma) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Clock models](#sky-medieval-gears-and-modern-gears) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
 - [Backups](#exporting-and-importing-saved-data) · [Startup and desktop settings](#startup-and-desktop-settings) · [Info bubble sections](#info-bubble-sections) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
 - [The app and the Prague clock](#how-the-app-differs-from-the-clock-in-prague) · [The 2016–18 restoration](#the-201618-restoration)
 - [Artwork and sources](#artwork-and-sources) · [The Orloj in 3D](#inside-the-orloj-in-3d) · [Astrolabe video](#how-to-read-the-astrolabe)
@@ -46,8 +46,8 @@ the seasons. Press **N** to return to the present.
 | Desktop ornament | A movable, borderless window with a transparent background. The controls stay hidden. The ornament remembers whether to show the text. | Choose **Desktop ornament** in **Settings** or press `O` from the window or full screen. |
 
 Switching modes preserves the displayed time, playback speed and astronomical
-model. In ornament mode, press `R` to change the speed. To choose **Sky**
-or **Gears**, press `S` in any mode. The ornament and normal window keep separate sizes and positions.
+model. In ornament mode, press `R` to change the speed. Press `S` in any mode
+to choose **Sky**, **Medieval gears** or **Modern gears**. The ornament and normal window keep separate sizes and positions.
 
 ## Controls and shortcuts
 
@@ -76,7 +76,7 @@ any control for a hint.
 
 | Tab | Controls |
 | --- | --- |
-| Astrolabe mode and rings | Model, calendar, automatic dial time, both hour rings and the style of the outer numerals. **Gears** reveals **Start date…** below **Model** and **Custom reform** reveals **First Gregorian day**. |
+| Astrolabe mode and rings | Model, calendar, automatic dial time, both hour rings and the style of the outer numerals. Either gear model reveals **Start date…** below **Model** and **Custom reform** reveals **First Gregorian day**. |
 | [Desk elements](screenshots/settings-desk.png) | Tropics and equator, horizon, Babylonian hours, twilight and its shades, night, Earth and the analemma. |
 | [Astrolabe objects](screenshots/settings-objects.png) | Hand, Sun and its size, Moon, zodiac, star bar, outer zodiac ring and planets. |
 
@@ -107,7 +107,7 @@ values. The dialogue stays open so you can review them.
 | Setting | Default |
 | --- | --- |
 | Model | Sky |
-| Gears start date | Your saved default, initially 1 January 2025 |
+| Shared gear start date | Your saved default, initially 1 January 2025 |
 | Calendar | Automatic |
 | First Gregorian day for a custom reform | 15 October 1582 |
 | Automatic dial time | Off |
@@ -146,8 +146,8 @@ and the saved profile stays unchanged. Changing the window mode, visible
 dials, arrangement, ornament arrow keys or bubble timeout keeps the name
 selected.
 
-Orloj remembers the selected profile across restarts, including its Sky
-or Gears model. After an edit clears the name, it stays blank even if
+Orloj remembers the selected profile across restarts, including its
+model. After an edit clears the name, it stays blank even if
 you change the setting back. Select the profile again to restore the
 name. Orloj also leaves the field blank if the saved profile is missing
 or its settings no longer match.
@@ -195,7 +195,7 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `V` | Cycle through **Both dials**, **Astrolabe** and **Calendar**. | All modes |
 | `A` | Switch between **Horizontal** and **Vertical**. | All modes |
 | `G` | Switch the outer 24-hour ring between Arabic and Gothic numerals. | All modes while **Show Old Czech time ring** is ticked |
-| `Ctrl+G` | Set the start date for **Gears**. | Normal window, full screen |
+| `Ctrl+G` | Set the shared start date for both gear models. | Normal window, full screen |
 | `D` | Open **Date…** and select a date and time on the dial. Confirming pauses the clock. | All modes |
 | `L` | Choose **Location…** to change the observer or the time on the dial. | All modes |
 | `H` | **Home** restores your home location and its dial settings. | All modes |
@@ -261,12 +261,12 @@ changes to 17 January, and `←` takes you back to the 6th. One day has
 elapsed. The calendar plate skips ten inscriptions while the Sun and
 Moon continue along their paths.
 
-Julian dates carry a **(Julian)** label. The date and Gears editors
+Julian dates carry a **(Julian)** label. The date and gear start date editors
 show the active calendar below the field. When entering a Julian leap
 day, set the year first. Dates skipped by a reform cannot be confirmed
-in the date, feast or Gears dialogues. The calendar pointer and feast
+in the date, feast or gear start date dialogues. The calendar pointer and feast
 follow the displayed date. A calendar change keeps the same instant
-and the same Gears reference day wherever the date range permits.
+and the same gear reference day wherever the date range permits.
 
 #### How Automatic chooses the calendar
 
@@ -314,7 +314,7 @@ location’s selected time mode. It is a common simulation rule, not a
 claim that every country adopted standard time in 1880.
 
 The date and feast selectors, sunrise and sunset use the effective
-dial time. Gears uses the rule separately at midnight on its start date.
+dial time. Both gear models apply the rule at midnight on their shared start date.
 **Civil time** continues to follow the selected IANA zone. Early zone
 data can be approximate. The model also keeps a fixed ecliptic tilt,
 so the extended range is intended for exploration rather than precise
@@ -332,7 +332,7 @@ Press `I` in ornament mode for four rows after the twilight details, including
 the time zone. The season names follow the location’s hemisphere,
 regardless of the projection. On the equator the northern names are used.
 
-Both Sky and Gears show astronomical events calculated by PyEphem.
+All three models show astronomical events calculated by PyEphem.
 Rounding and model differences can give a minute’s difference from
 published tables. Uncertainty increases for distant years.
 
@@ -635,7 +635,7 @@ These choices affect only the drawing. The information bubble still
 reports the same times.
 
 In **Astrolabe objects**, tick **Small Sun** directly below **Show Sun**
-to use a small golden dot in both **Sky** and **Gears**, even while the
+to use a small golden dot in all three models, even while the
 clock is running. On short winter days, the dot makes it easier to see
 which Babylonian hour contains the Sun. The option is off by default. Hiding the Sun disables **Small Sun**
 but preserves your choice.
@@ -660,7 +660,7 @@ and clear **Show Sun**.
 In a normal window, full screen or an ornament with arrow keys enabled, hold `←` or `→` to watch the dot travel
 around the curve. Each step keeps the same UTC time, even across a daylight
 saving change. Resuming playback hides the curve and restores the selected Sun size.
-**Gears** keeps the Sun on the hand, so the analemma is available only in **Sky**.
+Both gear models keep the Sun on the hand, so the analemma is available only in **Sky**.
 
 The Sun moves between the tropics as its declination changes. Its sideways
 motion reflects the difference between apparent and mean solar time, called
@@ -726,9 +726,8 @@ enlarged for legibility.
 
 Each disc marks the planet’s longitude as seen from Earth, projected
 onto the zodiac ring. If two bodies would overlap, a fine line connects
-the displaced disc to its position on the ring. In both **Sky** and
-**Gears**, PyEphem calculates the planetary longitudes for the displayed
-instant. In **Gears** the planets ride on the mechanically driven zodiac.
+the displaced disc to its position on the ring. In all three models, PyEphem calculates the planetary longitudes for the displayed
+instant. In both gear models the planets ride on the mechanically driven zodiac.
 
 Try **Year / min** and follow Mars against the signs. Occasionally it
 appears to reverse direction as Earth overtakes it in its orbit.
@@ -737,7 +736,7 @@ The example below also has **Show three twilight shades** enabled.
 
 [![The seven planets on the Prague astrolabe, 2 August 2026](screenshots/planets.png)](screenshots/planets.png)
 
-### Sky and Gears
+### Sky, Medieval gears and Modern gears
 
 **Sky** calculates the positions of the Sun, Moon and zodiac for the selected
 location, initially Prague (50.087° N, 14.421° E). The Sun can move slightly to either side of the
@@ -745,16 +744,39 @@ golden hand because apparent solar time differs from the time on the dial.
 The difference can be substantial near a time zone boundary or during
 daylight saving time.
 
-**Gears** keeps the Sun on the hand. It models the 366-, 365- and
-379-tooth wheels for the Sun, zodiac and Moon, with a separate 29.5-day
-lunar phase cycle. The zodiac and Moon start from calculated positions at
-midnight on the chosen start date, in dial time. The mechanism then runs without manual
-corrections, so its indications can drift away from those in Sky mode.
-Both models use the same sunset and calendar calculations.
+Both gear models keep the Sun on the golden hand. The 366-tooth Sun
+wheel and the 365-tooth zodiac wheel give the zodiac one extra revolution
+per 365 days. The two models differ in how they drive the Moon.
 
-In **Settings → Astrolabe mode and rings**, select **Gears** and click
+| Model | Time for the Moon to return to the same angle relative to the hand | Lunar phase |
+| --- | --- | --- |
+| **Medieval gears** | 29.15385 days, from the original 379-tooth Moon wheel | A separate 29.5-day cycle |
+| **Modern gears** | 29.53229 days, with the 1866 correction | One cycle per 28½ turns of the lunar arm, about 29.49887 days |
+
+**Medieval gears** preserves the former **Gears** simulation. Older saved
+profiles and imported backups that specify **Gears** use this model.
+Its phase cycle is a simplification. **Modern gears** models the corrective
+transmission designed by Čeněk Daněk and calculated by Gustav Schmidt.
+The Moon’s position relative to the hand now tracks the mean lunar month
+(about 29.53059 days) much more closely. The sphere turns independently
+through two teeth of its 57-tooth wheel per revolution of the lunar arm,
+so the phase can still drift.
+
+All three models use the same sunset and calendar calculations. The gear
+models run continuously from the chosen date, with no automatic leap-year
+or keeper corrections. You can compare them at any date, even before 1866.
+
+**Simulating an adjustment**
+
+In **Settings → Astrolabe mode and rings**, select either gear model and click
 **Start date…** below **Model**. In the normal window or full screen,
-`Ctrl+G` opens the same dialogue in either model. Choose a date from 1400 to 3000.
+`Ctrl+G` opens the same dialogue in all three models. Choose a date from 1400 to 3000.
+Both gear models share this date. At midnight in dial time, the zodiac,
+lunar arm and lunar phase start at their **Sky** values. The Sun stays
+on the hand. To simulate a fresh adjustment, choose **Dial date** and
+press **OK**. This resets the calculations for the whole timeline. The
+real keeper can adjust the parts separately and uses mean positions.
+
 The dialogue shows the active start date and your saved default.
 
 - **Set default** makes the date in the editor your personal default.
@@ -767,14 +789,16 @@ both changes. To save the date on the dial as your default, click **Dial date**,
 pressing **OK** to keep a different active date.
 
 **Settings → Defaults…** restores your personal default. Profiles store
-the active Gears start date and leave your personal default unchanged.
+the active gear start date and leave your personal default unchanged.
 
 The clock keeps its displayed instant and playback speed. Earlier
 dates are calculated by running the same gear ratios backwards.
 
 To compare the models, use Prague and a start date of 1 January 2025. Pause
-at 15 February 2028 at 08:00 CET and switch between **Sky** and **Gears**.
-The Moon appears on almost opposite sides of the dial in the two models.
+at 08:00 CET on 15 February 2028 and switch between the three models.
+The **Medieval gears** Moon is almost opposite the **Sky** Moon. With
+**Modern gears** the difference is about 8.5°. Set the start date to
+15 February 2028 and compare again.
 
 ### Calendar and feast days
 
@@ -827,7 +851,7 @@ Press `S` and choose **Export…** at the bottom left of Settings. The ZIP
 contains one UTF-8 file, `orloj.json`. It includes your saved preferences,
 current and home locations, custom locations, notes, favourites, categories
 and memberships, changes to predefined locations, and all named profiles.
-Each profile keeps its Sky or Gears model and its Gears start date. The
+Each profile keeps its model and gear start date. The
 archive is unencrypted and may contain private notes and coordinates.
 
 Choose **Import…** and select an Orloj backup ZIP to restore it. Backups
@@ -839,7 +863,7 @@ existing data first if you want to keep it. The bundled city catalogue
 comes with the application and is never overwritten.
 
 Only saved data travels with the backup. The running clock keeps its
-instant, playback mode and speed, and current Sky or Gears selection.
+instant, playback mode and speed, and current model.
 Restoring another location or calendar may change how that instant is
 displayed. If the profile selected at export uses a different model, its
 name stays in the list but the selector is blank. Select the profile to apply its model.
@@ -857,7 +881,7 @@ Gothic numerals are the default on first launch. The clock remembers the
 active location, dial selection, layout, numeral style and window geometry. It also saves the ornament’s text visibility and window preferences.
 Quitting in ornament mode restores the ornament on the next launch.
 Otherwise the clock opens in the normal window. Playback always starts in **Live**. The model starts in **Sky** unless
-a selected profile restores **Gears**.
+a selected profile restores a gear model.
 
 Orloj stores the current settings in the `preferences` table of
 `locations/locations.sqlite3`. Named profiles remain independent snapshots.
@@ -924,7 +948,7 @@ hide its moving parts in Settings.
 - **Old Czech time** reads the golden hand against the outer ring. The
   dial date’s sunset marks 24:00:00. Without a sunset the row is hidden.
 - **Star time** reads the zodiac star on a 24-hour scale. In **Sky** this
-  is local sidereal time. In **Gears** it follows the mechanical zodiac.
+  is local sidereal time. In both gear models it follows the mechanical zodiac.
 - **Babylonian time** divides the Sun’s path above the geometric horizon
   into twelve hours. The elapsed time **06:20:14** places the Sun in
   **Hour 7**. The row appears only during daylight when the Sun is on
@@ -968,8 +992,8 @@ in the information bubble.
 The bubble updates while the clock runs. **Playback** shows **Live**,
 **Paused** or the selected speed. **Projection** shows
 **Northern (Prague)** or **Southern**, even when the location is set
-to **Automatic**. **Model** shows **Sky** or **Gears**
-and includes the start date for **Gears**.
+to **Automatic**. **Model** shows the selected model
+and includes the start date for either gear model.
 The bubble sits above the ornament and follows **Keep below other windows**.
 You can leave it open while working in another application. Left-click
 anywhere on the bubble to dismiss it, even when the dial is covered.
@@ -1090,10 +1114,10 @@ the zodiac was enlarged, [measurements of the Prague dial](https://www.orloj.eu/
 showed that its rim still fell short of the painted tropics.
 
 In the app, **use the centre of the Sun**. It follows the calculated
-ecliptic in both models. In **Sky** the Sun reaches the tropics and
+ecliptic in all three models. In **Sky** the Sun reaches the tropics and
 crosses the equator according to its calculated longitude. The golden
 hand keeps CET in the default Prague configuration, so the Sun can move slightly to either side of it.
-In **Gears** the Sun stays on the hand as it does on the tower, and the
+In both gear models the Sun stays on the hand as it does on the tower, and the
 gear ratios determine when it reaches each seasonal point.
 
 **When the hand obscures the hour.** The broad golden hand can hide a
@@ -1178,6 +1202,7 @@ the [zodiac in the Cambridge Illustrated Dictionary of Astronomy](https://www.ca
 
 Further reading in Czech on [orloj.eu](https://www.orloj.eu/)
 
+- [Petr Skála on the gear ratios, lunar phase and manual adjustments (PDF)](https://orloj.eu/download/serizovani_astrolabu_orloje.pdf)
 - [Astrolabe gearing](https://www.orloj.eu/cs/zuby_kol_astrolabu.htm)
 - [The Old Czech hour ring](https://www.orloj.eu/cs/orloj_ctyriadvacetnik.htm)
 - [Mánes’s calendar](https://www.orloj.eu/cs/orloj_manes_kalendar.htm)

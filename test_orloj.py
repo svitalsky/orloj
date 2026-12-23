@@ -107,7 +107,7 @@ class Model(unittest.TestCase):
         self.assertEqual(len(path), 365)
         w.step(-1)
         self.assertIs(path, w.face.trajectory)
-        w.model.setCurrentText("Gears")
+        w.model.setCurrentText("Medieval gears")
         self.assertFalse(w.face.trajectory)
         w.model.setCurrentText("Sky")
         self.assertIs(path, w.face.trajectory)
@@ -283,7 +283,7 @@ class Model(unittest.TestCase):
         self.assertIn("Equinox 20.03. 15:46", w.season_text)
         self.assertIn("Equinox 23.09. 02:05", w.season_text)
         first = w.season_text
-        w.model.setCurrentText("Gears")
+        w.model.setCurrentText("Medieval gears")
         self.assertEqual(w.season_text, first)
         w.step(-1)
         self.assertNotEqual(w.season_text, first)
@@ -952,6 +952,71 @@ class Model(unittest.TestCase):
         self.assertAlmostEqual((b.zodiac - a.zodiac) % 360, 360 / 365)
         self.assertAlmostEqual((a.moon - b.moon) % 360, 360 * 13 / 379)
 
+    def test_modern_transmission(self):
+        from model import MODELS
+
+        start = datetime(2025, 1, 1, tzinfo=CET)
+        sky = state(start)
+        for days in (-1000, -1, 0, 1, 29.53229294, 1461):
+            t = start + timedelta(days=days)
+            medieval = state(t, "Medieval gears")
+            self.assertEqual(medieval, state(t, True))
+            modern = state(t, "Modern gears")
+            for key in ("hand", "sun", "zodiac", "rise", "setting"):
+                self.assertEqual(getattr(medieval, key), getattr(modern, key))
+            turns = days * (366 / 379) * (2198 / 2197)
+            self.assertAlmostEqual(
+                modern.moon, (sky.moon + 360 * turns) % 360, delta=0.00002
+            )
+            self.assertAlmostEqual(
+                modern.phase, (sky.phase + 360 * turns / 28.5) % 360, delta=0.00002
+            )
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.assertEqual(
+            tuple(w.model.itemText(i) for i in range(w.model.count())), MODELS
+        )
+        w.freeze(start + timedelta(days=1461))
+        w.analemma.setChecked(True)
+        for name in MODELS[1:]:
+            w.model.setCurrentText(name)
+            self.assertEqual(w.face.s, state(w.now(), name))
+            self.assertTrue(w.gear_button.isVisibleTo(w.preferences))
+            self.assertFalse(w.face.trajectory)
+        w.close()
+
+    def test_legacy_and_modern_profiles(self):
+        from profiles import Profile
+        from pathlib import Path
+        import backups
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.store.save_profile("Old", '{"model":"Gears"}')
+        w.store.save_profile("New", Profile(model="Modern gears").encode())
+        w.refresh_profiles()
+        w.profile_picker.setCurrentText("Old")
+        self.assertEqual(w.model.currentText(), "Medieval gears")
+        w.profile_picker.setCurrentText("New")
+        self.assertEqual(w.model.currentText(), "Modern gears")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "backup.zip"
+            backups.write_backup(path, w.settings, w.store)
+            backup = backups.read_backup(path)
+            self.addCleanup(backup[2].db.close)
+            self.assertEqual(
+                {
+                    row["name"]: Profile.decode(row["settings"]).model
+                    for row in backup[2].profiles()
+                },
+                {"Old": "Medieval gears", "New": "Modern gears"},
+            )
+        w.close()
+        fresh = Clock()
+        self.assertEqual(fresh.model.currentText(), "Modern gears")
+        self.assertEqual(fresh.profile_picker.currentText(), "New")
+        fresh.close()
+
     def test_help_and_quit(self):
         from PySide6.QtTest import QTest
         from PySide6.QtCore import Qt
@@ -1117,7 +1182,7 @@ class Model(unittest.TestCase):
             store.assign(pid, "czech", True)
             store.assign(preset, "czech", False)
             saved = Profile(
-                model="Gears",
+                model="Medieval gears",
                 gear_date="1945-05-09",
                 show_horizon=False,
                 info_time=False,
@@ -1137,7 +1202,7 @@ class Model(unittest.TestCase):
                 data = json.loads(z.read("orloj.json"))
             self.assertNotIn("model", data["preferences"])
             self.assertNotIn("1701-04-03", str(data))
-            self.assertEqual(data["profiles"][0]["settings"]["model"], "Gears")
+            self.assertEqual(data["profiles"][0]["settings"]["model"], "Medieval gears")
             w.toggle_desktop()
             w.set_place(HOME)
             w.set_home(HOME)
@@ -1268,7 +1333,10 @@ class Model(unittest.TestCase):
             store = Store(path)
             self.addCleanup(store.db.close)
             gears = Profile(
-                model="Gears", numerals="Arabic", show_earth=False, info_time=False
+                model="Medieval gears",
+                numerals="Arabic",
+                show_earth=False,
+                info_time=False,
             )
             store.save_profile("First", gears.encode())
             ident = store.save_profile("Žlutý", gears.encode())
@@ -1308,7 +1376,7 @@ class Model(unittest.TestCase):
         w.show()
         self.assertFalse(w.profile_shortcut.isEnabled())
         first = Profile(small_sun=True)
-        second = Profile(model="Gears", moon=False)
+        second = Profile(model="Modern gears", moon=False)
         w.store.save_profile("First", first.encode())
         w.store.save_profile("Second", second.encode())
         w.refresh_profiles()
@@ -1413,7 +1481,10 @@ class Model(unittest.TestCase):
             w.preferences.close()
             store = Store(path)
             custom = Profile(
-                model="Gears", gear_date="1666-05-04", show_earth=False, info_time=False
+                model="Medieval gears",
+                gear_date="1666-05-04",
+                show_earth=False,
+                info_time=False,
             )
             ident = store.save_profile("Another", custom.encode())
             store.db.close()
@@ -1453,7 +1524,7 @@ class Model(unittest.TestCase):
             w.set_place(next(p for p, r in CITIES if p.name == "Vienna"))
             w.freeze(datetime(1700, 2, 1, 16, tzinfo=CET))
             snapshot = Profile(
-                "Gears",
+                "Medieval gears",
                 "2010-03-04",
                 "Custom reform",
                 "1752-09-14",
@@ -1699,7 +1770,7 @@ class Model(unittest.TestCase):
             w.view.setCurrentIndex(1)
             w.arrangement.setCurrentIndex(1)
             w.info_timeout.setValue(0)
-            w.model.setCurrentText("Gears")
+            w.model.setCurrentText("Medieval gears")
             w.gear_date = date(2020, 4, 5)
             w.settings.setValue("gearDate", w.gear_date.isoformat())
             w.calendar_mode.setCurrentText("Custom reform")
@@ -1720,7 +1791,7 @@ class Model(unittest.TestCase):
             with patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel):
                 w.defaults_button.click()
             self.assertTrue(all(b.isChecked() for b in options))
-            self.assertEqual(w.model.currentText(), "Gears")
+            self.assertEqual(w.model.currentText(), "Medieval gears")
             with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
                 w.defaults_button.click()
             self.assertIs(w.ornament, host)
@@ -1819,14 +1890,14 @@ class Model(unittest.TestCase):
             self.assertFalse(w.reform_date.isVisible())
             app.processEvents()
             sky_y = w.calendar_mode.y()
-            w.model.setCurrentText("Gears")
+            w.model.setCurrentText("Medieval gears")
             app.processEvents()
             self.assertGreater(w.gear_button.y(), w.model.geometry().bottom())
             self.assertGreater(w.calendar_mode.y(), w.gear_button.geometry().bottom())
             w.model.setCurrentText("Sky")
             app.processEvents()
             self.assertEqual(w.calendar_mode.y(), sky_y)
-            w.model.setCurrentText("Gears")
+            w.model.setCurrentText("Modern gears")
             w.calendar_mode.setCurrentText("Custom reform")
             self.assertTrue(w.gear_button.isVisible() and w.reform_date.isVisible())
             always = (
@@ -1879,7 +1950,7 @@ class Model(unittest.TestCase):
         def change():
             dialog = app.activeModalWidget()
             observed.append(dialog)
-            w.model.setCurrentText("Gears")
+            w.model.setCurrentText("Medieval gears")
             observed.append(w.gear_button.isVisible())
             w.info_timeout.setValue(25)
             dialog.close()
@@ -2057,7 +2128,7 @@ class Model(unittest.TestCase):
         instant = datetime(2032, 2, 29, tzinfo=CET)
         w.freeze(instant)
         sky = w.face.s
-        w.model.setCurrentText("Gears")
+        w.model.setCurrentText("Medieval gears")
         self.assertTrue(w.gear_button.isVisibleTo(w.preferences))
 
         def set_start():
@@ -2952,8 +3023,10 @@ class Model(unittest.TestCase):
         self.assertTrue(all(field.isVisible() for field in b.fields["Playback"]))
         self.assertEqual(value("Playback"), "Paused")
         w.gear_date = date(2027, 3, 14)
-        w.model.setCurrentText("Gears")
-        self.assertIn("14. 03. 2027", value("Model"))
+        for name in ("Medieval gears", "Modern gears"):
+            w.model.setCurrentText(name)
+            self.assertIn(name, value("Model"))
+            self.assertIn("14. 03. 2027", value("Model"))
         w.set_place(next(p for p, r in CITIES if p.name == "Tromsø"))
         self.assertEqual(value("Daylight"), "Polar day")
         for key in ("Dawn", "Dusk", "Dawn stages", "Dusk stages"):

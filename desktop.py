@@ -3,7 +3,7 @@
 import sys
 from datetime import timedelta, timezone
 from saints import ENTRIES
-from model import dial_times, daylight, light_intervals, part_of_day
+from model import SKY, dial_times, daylight, light_intervals, part_of_day
 from places import PROJECTIONS
 from PySide6.QtCore import Qt, QTimer, QPoint, QEvent, QRect
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication
@@ -353,7 +353,7 @@ class InfoBubble(QWidget):
                 PROJECTIONS[2 if c.place.southern else 1]
             )
             model = c.model.currentText()
-            if c.model.currentIndex() == 1:
+            if model != SKY:
                 model += f"   ·   Start {c.calendar.label(c.gear_date).text()}"
             self.fields["Model"][1].setText(model)
         area = host.screen().availableGeometry()

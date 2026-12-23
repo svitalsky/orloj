@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 import chronology
-from model import DEFAULT_GEAR_DATE
+from model import DEFAULT_GEAR_DATE, MEDIEVAL, MODELS
 from places import HOME, key, upgrade_layers
 
 
@@ -65,6 +65,8 @@ class Profile:
         data = json.loads(text)
         if isinstance(data, dict):
             upgrade_layers(data)
+            if data.get("model") == "Gears":
+                data["model"] = MEDIEVAL
         defaults = asdict(cls())
         if not isinstance(data, dict) or any(
             k not in defaults or type(v) is not type(defaults[k])
@@ -73,7 +75,7 @@ class Profile:
             raise ValueError("Invalid profile settings.")
         profile = cls(**data)
         if (
-            profile.model not in ("Sky", "Gears")
+            profile.model not in MODELS
             or profile.calendar not in chronology.MODES
             or profile.numerals not in ("Gothic", "Arabic")
             or not date(1401, 1, 1)

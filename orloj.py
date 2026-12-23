@@ -56,7 +56,17 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QMessageBox,
 )
-from model import analemma, seasons, DEFAULT_GEAR_DATE, state, index, CET, polar_status
+from model import (
+    MODELS,
+    SKY,
+    analemma,
+    seasons,
+    DEFAULT_GEAR_DATE,
+    state,
+    index,
+    CET,
+    polar_status,
+)
 from list_navigation import connect_search_arrows
 from places import HOME, Place, Store, DATABASE
 from preferences import Preferences
@@ -551,7 +561,7 @@ class Clock(QWidget):
         self.factor.hide()
         row.addWidget(self.factor)
         self.factor.valueChanged.connect(self.change_factor)
-        self.model = combo(["Sky", "Gears"])
+        self.model = combo(MODELS)
 
         def gear_day(key, fallback):
             try:
@@ -565,11 +575,13 @@ class Clock(QWidget):
         self.default_gear_date = gear_day("defaultGearDate", DEFAULT_GEAR_DATE)
         self.gear_date = gear_day("gearDate", self.default_gear_date)
         self.gear_button = QPushButton("Start date…")
-        self.gear_button.setToolTip("Set the Gears start date (Ctrl+G)")
+        self.gear_button.setToolTip(
+            "Set the shared start date for both gear models (Ctrl+G)"
+        )
         self.gear_button.clicked.connect(self.choose_gear_date)
         self.gear_button.hide()
-        self.model.currentIndexChanged.connect(
-            lambda i: self.gear_button.setVisible(i == 1)
+        self.model.currentTextChanged.connect(
+            lambda name: self.gear_button.setVisible(name != SKY)
         )
         self.view = combo(["Both dials", "Astrolabe", "Calendar"])
         self.view.setCurrentIndex(self.settings.value("view", 0, type=int))
@@ -691,7 +703,7 @@ class Clock(QWidget):
         general.addRow("View dials", self.view)
         general.addRow("Arrangement", self.arrangement)
         self.model.setToolTip(
-            "Sky uses astronomical positions. Gears simulates the clockwork from its start date."
+            "Sky calculates astronomical positions. Medieval gears uses the original ratios. Modern gears includes the 1866 lunar correction."
         )
         form.addRow("Model", self.model)
         form.setWidget(form.rowCount(), QFormLayout.FieldRole, self.gear_button)
@@ -1077,7 +1089,7 @@ class Clock(QWidget):
                 self.preferences,
                 "Restore defaults",
                 "Restore the model, calendar, automatic dial time, astrolabe and info bubble sections, "
-                "including the Gears start date and custom reform date?\n\n"
+                "including the shared gear start date and custom reform date?\n\n"
                 "Window mode, view dials, arrangement, ornament arrow keys and info bubble timeout will stay unchanged.",
                 QMessageBox.Yes | QMessageBox.Cancel,
                 QMessageBox.Cancel,
@@ -1563,10 +1575,10 @@ class Clock(QWidget):
     def choose_gear_date(self):
 
         dialog = QDialog(self.preferences if self.preferences.isVisible() else self)
-        dialog.setWindowTitle("Gears · Start date")
+        dialog.setWindowTitle("Gear models · Start date")
         layout = QVBoxLayout(dialog)
         hint = QLabel(
-            "Set the zodiac and Moon to their Sky positions at midnight on this date, in dial time."
+            "Both gear models start with the Sky positions of the zodiac and Moon and the Sky lunar phase at midnight on this date, in dial time."
         )
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -1799,7 +1811,7 @@ class Clock(QWidget):
             return
         s = state(
             t,
-            self.model.currentIndex() == 1,
+            self.model.currentText(),
             dial,
             self.gear_date,
             self.dial_place(self.gear_date),
@@ -1813,7 +1825,7 @@ class Clock(QWidget):
             analemma(t, dial)
             if self.speed == 0
             and self.analemma.isChecked()
-            and self.model.currentIndex() == 0
+            and self.model.currentText() == SKY
             else ()
         )
         self.face.gothic = self.numerals.isChecked()
