@@ -1010,8 +1010,8 @@ class Clock(QWidget):
             *self.info_boxes.values(),
         ):
             box.toggled.connect(self.check_profile)
-        if self.settings.value("selectedProfile", "", type=str):
-            self.refresh_profiles(startup=True)
+        self.profile_shortcut = self.make_profile_shortcut(self)
+        self.refresh_profiles(startup=True)
 
     def remember_profile(self):
         name = self.profile_picker.currentText()
@@ -1049,7 +1049,11 @@ class Clock(QWidget):
             picker.setCurrentIndex(
                 picker.findData(selected_id) if selected_id is not None else -1
             )
-        self.profile_header.setRowVisible(picker, picker.count() > 0)
+        available = picker.count() > 0
+        self.profile_header.setRowVisible(picker, available)
+        self.profile_shortcut.setEnabled(available)
+        if self.ornament:
+            self.ornament.profile_shortcut.setEnabled(available)
         if startup and picker.currentIndex() >= 0:
             # The model is normally session-only. Restore it only for a matching profile.
             saved = self.profile_values[picker.currentData()]
@@ -1129,6 +1133,50 @@ class Clock(QWidget):
             box.setChecked(getattr(profile, name))
         self.history_changed()
         self.check_profile()
+
+    def make_profile_shortcut(self, owner):
+        shortcut = QShortcut(QKeySequence("P"), owner, activated=self.choose_profile)
+        shortcut.setAutoRepeat(False)
+        shortcut.setEnabled(bool(self.profile_picker.count()))
+        return shortcut
+
+    def choose_profile(self):
+        picker = self.profile_picker
+        if not picker.count():
+            return
+        original = self.current_profile()
+        index = picker.currentIndex()
+        owner = self.ornament or self
+        dialog = QDialog(owner)
+        dialog.setWindowTitle("Profiles · Pražský orloj")
+        dialog.setStyleSheet(self.styleSheet())
+        layout = QVBoxLayout(dialog)
+        items = QListWidget()
+        items.setAccessibleName("Profiles")
+        items.setStyleSheet(
+            "QListWidget {background:#0b141c; border:1px solid #536069}"
+            "QListWidget::item {padding:5px}"
+            "QListWidget::item:selected {background:#865032;color:white}"
+        )
+        items.addItems([picker.itemText(i) for i in range(picker.count())])
+        layout.addWidget(items)
+        items.setCurrentRow(max(index, 0))
+        items.setFocus()
+        items.currentRowChanged.connect(picker.setCurrentIndex)
+        items.itemDoubleClicked.connect(dialog.accept)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec():
+            picker.setCurrentIndex(items.currentRow())
+        elif picker.currentIndex() != index:
+            # An unnamed combination cannot be restored by selecting a row.
+            if index < 0:
+                self.apply_profile(original)
+            picker.setCurrentIndex(index)
+        dialog.deleteLater()
+        owner.activateWindow()
 
     def show_profiles(self):
         try:
@@ -1426,7 +1474,7 @@ class Clock(QWidget):
 
     def choose_playback(self):
         dialog = QDialog(self.ornament or self)
-        dialog.setWindowTitle("Playback · Pražský orloj")
+        dialog.setWindowTitle("Playback rate · Pražský orloj")
         dialog.setStyleSheet(self.styleSheet())
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(14, 14, 14, 14)

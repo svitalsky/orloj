@@ -46,7 +46,7 @@ the seasons. Press **N** to return to the present.
 | Desktop ornament | A movable, borderless window with a transparent background. The controls stay hidden. The ornament remembers whether to show the text. | Choose **Desktop ornament** in **Settings** or press `O` from the window or full screen. |
 
 Switching modes preserves the displayed time, playback speed and astronomical
-model. In ornament mode, press `P` to change the speed. To choose **Sky**
+model. In ornament mode, press `R` to change the speed. To choose **Sky**
 or **Gears**, press `S` in any mode. The ornament and normal window keep separate sizes and positions.
 
 ## Controls and shortcuts
@@ -128,6 +128,16 @@ calendar and dial-time rules.
 
 ### Settings profiles
 
+Press `P` in any display mode to switch between saved profiles. In ornament
+mode you can also right-click a dial and choose **Profiles…**. Both are
+available once you have saved a profile.
+
+The list opens with keyboard focus on the active profile, or on the first
+entry if none is active. Opening the list leaves the clock unchanged.
+Use `↑` and `↓` to see each selection on the clock immediately. Press
+`Enter` or double-click to keep the highlighted profile. Press `Esc` to
+restore your previous settings, including any unsaved changes.
+
 When you have saved profiles, the **Profile** list appears at the top of
 the lower pane in **Settings**. Choosing a name immediately loads its settings. The name
 clears as soon as you change a setting the profile controls, even through
@@ -177,7 +187,8 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `Esc` | Leave full screen. | Full screen |
 | `F11` | Enter full screen. Press again to return to the normal window. | All modes |
 | `O` | Enter the desktop ornament. Press again to return to the normal window. | All modes |
-| `P` | Open **Playback…** to choose a speed, set **N** or enable the arrow keys. | Ornament |
+| `P` | Switch profiles with `↑` and `↓`. Press `Enter` to keep the selection or `Esc` to cancel. | All modes with saved profiles |
+| `R` | Open **Playback rate…** to choose a speed, set **N** or enable the arrow keys. | Ornament |
 | `I` | Show or dismiss the information bubble. | Ornament |
 | `Esc` | Dismiss the information bubble without leaving ornament mode. | Ornament |
 | `T` | Show or hide the upper and lower text together. | Full screen, ornament |
@@ -204,7 +215,7 @@ arrangement.
 
 ### Time and playback
 
-In ornament mode, press `P` or right-click a dial and choose **Playback…**.
+In ornament mode, press `R` or right-click a dial and choose **Playback rate…**.
 Select a mode and enter **N** if the field appears. **Enable Left/Right keys**
 controls the same one-day steps as **Enable Left/Right keys in ornament mode**
 in Settings. Press **OK** to apply your changes or `Esc` to cancel. The normal window

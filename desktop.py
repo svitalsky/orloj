@@ -481,6 +481,7 @@ class Ornament(QWidget):
         self.setWindowFlag(Qt.WindowStaysOnBottomHint, self.below)
         info = QShortcut(QKeySequence("I"), self, activated=self.bubble.toggle)
         info.setAutoRepeat(False)
+        self.profile_shortcut = clock.make_profile_shortcut(self)
         for key, days in (("Left", -1), ("Right", 1)):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.activated.connect(lambda d=days: clock.step(d))
@@ -499,7 +500,7 @@ class Ornament(QWidget):
             ("A", clock.cycle_layout),
             ("V", clock.cycle_view),
             ("G", clock.cycle_gothic),
-            ("P", clock.choose_playback),
+            ("R", clock.choose_playback),
             ("N", clock.live),
             ("Space", clock.pause),
             ("F11", self.full),
@@ -873,7 +874,10 @@ class Ornament(QWidget):
         option(m, "Keep below other windows", self.toggle_below, self.below)
         option(m, "All workspaces", self.toggle_every, self.every).setEnabled(self.x11)
         m.addSeparator()
-        option(m, "Playback…\tP", c.choose_playback)
+        option(m, "Profiles…\tP", c.choose_profile).setEnabled(
+            self.profile_shortcut.isEnabled()
+        )
+        option(m, "Playback rate…\tR", c.choose_playback)
         option(m, "Date…\tD", c.choose)
         option(m, "Location…\tL", c.choose_location)
         option(m, "Home\tH", c.home_button.click).setEnabled(c.home_button.isEnabled())

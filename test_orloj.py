@@ -1297,6 +1297,75 @@ class Model(unittest.TestCase):
             self.assertFalse(w.settings.contains("selectedProfile"))
             w.close()
 
+    def test_profile_shortcut(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QListWidget
+        from PySide6.QtTest import QTest
+        from profiles import Profile
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        self.assertFalse(w.profile_shortcut.isEnabled())
+        first = Profile(small_sun=True)
+        second = Profile(model="Gears", moon=False)
+        w.store.save_profile("First", first.encode())
+        w.store.save_profile("Second", second.encode())
+        w.refresh_profiles()
+        for mode in ("window", "full", "ornament"):
+            if mode == "full":
+                w.full()
+            if mode == "ornament":
+                w.toggle_desktop()
+            host = w.ornament or w
+            self.assertTrue(host.profile_shortcut.isEnabled())
+            w.apply_profile(Profile(hand=False))
+            for key, end, expected in [
+                (Qt.Key_Down, Qt.Key_Escape, -1),
+                (Qt.Key_Down, Qt.Key_Return, 1),
+                (Qt.Key_Up, Qt.Key_Escape, 1),
+                (Qt.Key_Up, Qt.Key_Return, 0),
+            ]:
+                host.activateWindow()
+                app.processEvents()
+                index = w.profile_picker.currentIndex()
+                original = w.current_profile()
+                seen = []
+
+                def choose():
+                    dialog = app.activeModalWidget()
+                    items = dialog.findChild(QListWidget)
+                    seen.extend(
+                        [
+                            items.hasFocus(),
+                            items.currentRow() == max(index, 0),
+                            w.current_profile() == original,
+                        ]
+                    )
+                    QTest.keyClick(items, key)
+                    seen.append(
+                        w.current_profile() == (second if key == Qt.Key_Down else first)
+                    )
+                    QTest.keyClick(items, end)
+                    if dialog.isVisible():
+                        dialog.reject()
+
+                QTimer.singleShot(30, choose)
+                QTest.keyClick(host, Qt.Key_P)
+                app.processEvents()
+                self.assertEqual(seen, [True] * 4, mode)
+                self.assertEqual(w.profile_picker.currentIndex(), expected)
+                self.assertEqual(
+                    w.current_profile(),
+                    original if end == Qt.Key_Escape else (first, second)[expected],
+                )
+            self.assertEqual(w.isFullScreen(), mode == "full")
+        w.fill_profiles([], None)
+        self.assertFalse(w.ornament.profile_shortcut.isEnabled())
+        self.assertFalse(w.profile_shortcut.isEnabled())
+        w.toggle_desktop()
+        w.close()
+
     def test_quick_profile(self):
         from unittest.mock import patch
         from pathlib import Path
@@ -2685,6 +2754,7 @@ class Model(unittest.TestCase):
 
             def edit():
                 dialog = app.activeModalWidget()
+                seen.append(dialog.windowTitle().startswith("Playback rate"))
                 arrows = dialog.findChild(QCheckBox)
                 seen.append(arrows.text() == "Enable Left/Right keys")
                 seen.append(arrows.isChecked() == enabled)
@@ -2702,9 +2772,9 @@ class Model(unittest.TestCase):
                     dialog.reject()
 
             QTimer.singleShot(20, edit)
-            QTest.keyClick(d, Qt.Key_P)
+            QTest.keyClick(d, Qt.Key_R)
             app.processEvents()
-            self.assertEqual(seen, [True] * 4)
+            self.assertEqual(seen, [True] * 5)
             self.assertEqual(w.ornament_arrows.isChecked(), enabled != accept)
             self.assertEqual(w.speed, speed)
             self.assertIs(w.ornament, d)
