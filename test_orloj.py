@@ -1038,7 +1038,12 @@ class Model(unittest.TestCase):
             self.assertEqual(w.ornament is not None, desktop)
             self.assertIs(w.preferences.parentWidget(), w)
         self.assertEqual(
-            observed, [(True, "Standard"), (True, "Desktop"), (True, "Desktop")]
+            observed,
+            [
+                (True, "Standard"),
+                (True, "Desktop ornament"),
+                (True, "Desktop ornament"),
+            ],
         )
         w.close()
 
@@ -1401,7 +1406,7 @@ class Model(unittest.TestCase):
             w.settings.setValue("gearDate", w.gear_date.isoformat())
             w.calendar_mode.setCurrentText("Custom reform")
             w.reform_date.setDate(date(1752, 9, 14))
-            w.numerals.setCurrentText("Arabic")
+            w.numerals.setChecked(False)
             options = (
                 w.auto_time,
                 w.small_sun,
@@ -1433,7 +1438,7 @@ class Model(unittest.TestCase):
                 self.assertEqual(
                     clock.reform_date.date().toPython(), date(1582, 10, 15)
                 )
-                self.assertEqual(clock.numerals.currentText(), "Gothic")
+                self.assertTrue(clock.numerals.isChecked())
                 self.assertEqual(clock.face.layers, dials.Layers())
                 self.assertEqual(clock.face.markings, dials.Markings())
                 self.assertTrue(
@@ -1455,6 +1460,120 @@ class Model(unittest.TestCase):
                 self.assertEqual(clock.arrangement.currentIndex(), 1)
                 self.assertEqual(clock.info_timeout.value(), 0)
                 clock.close()
+
+    def test_numerals_require_old_czech_ring(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QSettings
+        from profiles import Profile
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ):
+            w = Clock()
+            ring = w.marking_boxes["show_old_czech"]
+            for gothic in (True, False):
+                w.numerals.setChecked(gothic)
+                ring.setChecked(False)
+                self.assertFalse(w.numerals.isEnabled())
+                w.cycle_gothic()
+                self.assertEqual(w.face.gothic, gothic)
+                ring.setChecked(True)
+                self.assertTrue(w.numerals.isEnabled())
+                self.assertEqual(w.numerals.isChecked(), gothic)
+            ring.setChecked(False)
+            w.close()
+            restored = Clock()
+            self.assertFalse(restored.numerals.isEnabled())
+            self.assertFalse(restored.numerals.isChecked())
+            restored.apply_profile(Profile(show_old_czech=False))
+            self.assertFalse(restored.numerals.isEnabled())
+            self.assertTrue(restored.numerals.isChecked())
+            restored.apply_profile(Profile())
+            self.assertTrue(restored.numerals.isEnabled())
+            restored.close()
+
+    def test_settings_tabs_and_hints(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QSettings, Qt
+        from PySide6.QtWidgets import (
+            QWidget,
+            QCheckBox,
+            QComboBox,
+            QPushButton,
+            QSpinBox,
+            QDateEdit,
+        )
+        from PySide6.QtTest import QTest
+        from profiles import Profile
+        from places import Store
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ):
+            w = Clock()
+            db = Store(":memory:")
+            self.addCleanup(db.db.close)
+            db.save_profile("Arabic", Profile(numerals="Arabic").encode())
+            w.fill_profiles(db.profiles(), None)
+            w.preferences.show()
+            app.processEvents()
+            self.assertTrue(w.numerals.isChecked())
+            self.assertEqual(w.window_mode.itemText(1), "Desktop ornament")
+            self.assertEqual(w.info_button.text(), "Info bubble sections")
+            self.assertFalse(w.gear_button.isVisible())
+            self.assertFalse(w.reform_date.isVisible())
+            app.processEvents()
+            sky_y = w.calendar_mode.y()
+            w.model.setCurrentText("Gears")
+            app.processEvents()
+            self.assertGreater(w.gear_button.y(), w.model.geometry().bottom())
+            self.assertGreater(w.calendar_mode.y(), w.gear_button.geometry().bottom())
+            w.model.setCurrentText("Sky")
+            app.processEvents()
+            self.assertEqual(w.calendar_mode.y(), sky_y)
+            w.model.setCurrentText("Gears")
+            w.calendar_mode.setCurrentText("Custom reform")
+            self.assertTrue(w.gear_button.isVisible() and w.reform_date.isVisible())
+            always = (
+                w.window_mode,
+                w.view,
+                w.arrangement,
+                w.info_timeout,
+                w.ornament_arrows,
+                w.profile_picker,
+                w.profiles_button,
+                w.defaults_button,
+                w.info_button,
+            )
+            samples = (w.numerals, w.marking_boxes["show_earth"], w.layer_boxes["hand"])
+            for index in range(3):
+                if index:
+                    QTest.keyClick(w.settings_tabs, Qt.Key_Down)
+                self.assertEqual(w.settings_pages.currentIndex(), index)
+                self.assertTrue(all(control.isVisible() for control in always))
+                for i, control in enumerate(samples):
+                    self.assertEqual(control.isVisible(), i == index)
+                for widget in w.preferences.findChildren(QWidget):
+                    if (
+                        isinstance(
+                            widget,
+                            (QCheckBox, QComboBox, QSpinBox, QPushButton, QDateEdit),
+                        )
+                        and widget.isVisible()
+                    ):
+                        self.assertTrue(widget.toolTip(), repr(widget))
+            w.profile_picker.setCurrentIndex(0)
+            self.assertFalse(w.face.gothic)
+            self.assertEqual(w.settings_pages.currentIndex(), 2)
+            w.cycle_gothic()
+            self.assertTrue(w.numerals.isChecked() and w.face.gothic)
+            self.assertEqual(w.profile_picker.currentIndex(), -1)
+            w.preferences.close()
+            w.close()
 
     def test_settings_dialog(self):
         from PySide6.QtCore import Qt

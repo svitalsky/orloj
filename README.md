@@ -10,10 +10,10 @@ in a minute. You can display either dial on its own or both together.
 ## Contents
 
 - [Getting started](#getting-started) · [Display modes](#display-modes) · [Controls and shortcuts](#controls-and-shortcuts) · [Settings profiles](#settings-profiles)
-- [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic Dial time](#automatic-dial-time)
+- [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic dial time](#automatic-dial-time)
 - [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
 - [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Analemma](#analemma) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
-- [Startup and desktop settings](#startup-and-desktop-settings) · [Info bubble settings](#info-bubble-settings) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
+- [Startup and desktop settings](#startup-and-desktop-settings) · [Info bubble sections](#info-bubble-sections) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
 - [The app and the Prague clock](#how-the-app-differs-from-the-clock-in-prague) · [The 2016–18 restoration](#the-201618-restoration)
 - [Artwork and sources](#artwork-and-sources) · [The Orloj in 3D](#inside-the-orloj-in-3d) · [Astrolabe video](#how-to-read-the-astrolabe)
 
@@ -43,7 +43,7 @@ the seasons. Press **N** to return to the present.
 | --- | --- | --- |
 | Normal window | A resizable window with the title, location and dial time above the dials, daily information below and one row of controls. | Press `Esc` in full screen or `O` in ornament mode. |
 | Full screen | The dials fill the available screen. The controls stay hidden. The text starts hidden each time. | Press `F11` from the window or ornament. |
-| Desktop ornament | A movable, borderless window with a transparent background. The controls stay hidden. The ornament remembers whether to show the text. | Choose **Desktop** in **Settings** or press `O` from the window or full screen. |
+| Desktop ornament | A movable, borderless window with a transparent background. The controls stay hidden. The ornament remembers whether to show the text. | Choose **Desktop ornament** in **Settings** or press `O` from the window or full screen. |
 
 Switching modes preserves the displayed time, playback speed and astronomical
 model. In ornament mode, press `P` to change the speed. To choose **Sky**
@@ -65,10 +65,25 @@ to move back. `F3` and `Shift+F3` also work. The search wraps at either end.
 Press `S` in any mode to open **Settings**. You can also click the gear
 at the right end of the normal window’s control row or choose **Settings…**
 from the ornament’s right-click menu. Under **Window mode**, choosing
-**Desktop** or **Standard** switches modes and closes the dialogue.
-The other settings control the model, calendar, automatic dial time,
-dial arrangement, visible dials, outer numerals, astrolabe layers,
-twilight shades and the information bubble.
+**Desktop ornament** or **Standard** switches modes and closes the dialogue.
+
+The upper pane contains the five settings that stay independent of profiles
+and defaults. The lower pane keeps the profile selector, **Profiles…**,
+**Defaults…** and **Info bubble sections** above the tabs. Click a tab on
+the left or focus the list and use the up and down arrow keys. Hover over
+any control for a hint.
+
+| Tab | Controls |
+| --- | --- |
+| Astrolabe mode and rings | Model, calendar, automatic dial time, both hour rings and the style of the outer numerals. **Gears** reveals **Start date…** below **Model** and **Custom reform** reveals **First Gregorian day**. |
+| [Desk elements](screenshots/settings-desk.png) | Tropics and equator, horizon, Babylonian hours, twilight and its shades, night, Earth and the analemma. |
+| [Astrolabe objects](screenshots/settings-objects.png) | Hand, Sun and its size, Moon, zodiac, star bar, outer zodiac ring and planets. |
+
+Clear **Gothic outer ring numerals** to use Arabic numerals on the Old
+Czech time ring. The `G` shortcut toggles the same checkbox. Hiding the
+ring disables the checkbox, shortcut and ornament menu entry. Showing
+the ring again restores your chosen numeral style.
+
 Changes take effect immediately. Settings reopens where you last closed
 it, even if you switch between standard and ornament modes. Orloj forgets
 the dialogue’s position when you quit.
@@ -94,14 +109,14 @@ values. The dialogue stays open so you can review them.
 | Gears start date | Your saved default, initially 1 January 2025 |
 | Calendar | Automatic |
 | First Gregorian day for a custom reform | 15 October 1582 |
-| Automatic Dial time | Off |
-| Outer numerals | Gothic |
+| Automatic dial time | Off |
+| Gothic outer ring numerals | On |
 | Info bubble sections | All six on |
 | Show Sun, Show Moon, Show hand, Show zodiac ring | On |
 | Show bar with star, Show outer zodiac ring, Show Earth | On |
 | Show Babylonian hours, Show horizon, Show twilight, Show night, Show tropics and equator | On |
-| Show Old Czech time ring, Show German (standard) time ring | On |
-| Small Sun, Show planets on the zodiac, Show three twilight shades, Show analemma when paused (Sky) | Off |
+| Show Old Czech time ring, Show standard time ring | On |
+| Small Sun, Show planets on the zodiac, Show three twilight shades, Show analemma when paused (Sky model) | Off |
 
 **Window mode**, **View dials**, **Arrangement**,
 **Enable Left/Right keys in ornament mode** and **Info bubble timeout**
@@ -113,14 +128,14 @@ calendar and dial-time rules.
 ### Settings profiles
 
 When you have saved profiles, the **Profile** list appears at the top of
-**Settings**. Choosing a name immediately loads its settings. The name
+the lower pane in **Settings**. Choosing a name immediately loads its settings. The name
 clears as soon as you change a setting the profile controls, even through
-a keyboard shortcut or **Info bubble settings**. Your edits stay in effect
+a keyboard shortcut or **Info bubble sections**. Your edits stay in effect
 and the saved profile stays unchanged. Changing the window mode, visible
 dials, arrangement, ornament arrow keys or bubble timeout keeps the name
 selected.
 
-![Profile selector at the top of Settings](screenshots/settings-profile.png)
+![Settings with a profile selected above the tabs](screenshots/settings-profile.png)
 
 Press `S` and choose **Profiles…** to save or recall exactly the settings
 listed in the defaults table above. For example, to demonstrate Babylonian
@@ -264,9 +279,9 @@ one Julian-to-Gregorian change, with the year beginning on 1 January.
 It does not reproduce other historical calendars, temporary reversals
 or changes to the feast list over the centuries.
 
-#### Automatic Dial time
+#### Automatic dial time
 
-Tick **Automatic Dial time** in **Settings** to use **Local mean solar
+Tick **Automatic dial time** in **Settings** to use **Local mean solar
 time** (LMT) before 1880. From 1 January 1880 in the chosen calendar,
 the clock resumes whichever **Dial time** you selected in **Location…**.
 The checkbox starts unchecked. Clearing it restores the location’s
@@ -452,7 +467,7 @@ journal files from Git.
 | Civil time (DST) | Local wall time according to the selected IANA zone, including seasonal clock changes. |
 | Local mean solar time | UTC plus four minutes per degree east, or minus four minutes per degree west, rounded to the nearest second. |
 
-With [Automatic Dial time](#automatic-dial-time) enabled, local mean solar
+With [Automatic dial time](#automatic-dial-time) enabled, local mean solar
 time takes precedence before 1880. Changing location normally preserves
 the instant and playback speed. The date,
 calendar pointer, feast, sunrise and sunset follow the selected dial
@@ -540,7 +555,7 @@ Press `S` to open **Settings**. Each of the layers described below starts visibl
 - **Show Sun** controls the solar disc and its rays independently of the hand.
 - **Show Moon** controls the Moon and its supporting bar.
 - **Show hand** controls the golden hand and its bar. The T-ended
-  counterarm appears only when the German time ring is also visible.
+  counterarm appears only when the standard time ring is also visible.
 - **Show zodiac ring** controls the twelve signs, their divisions and the
   seasonal cross joining the equinoxes and solstices.
   Planets require this ring. Hiding it preserves your planet setting.
@@ -571,7 +586,7 @@ bar alone and the outer rim with its tick marks.
   Tropics of Cancer and Capricorn and the celestial equator.
 - **Show Old Czech time ring** controls the rotating outer scale with
   Gothic or Arabic numerals and half-hour marks.
-- **Show German (standard) time ring** controls the Roman numerals and
+- **Show standard time ring** controls the Roman numerals and
   half-hour marks on the inner time scale. Hiding this ring also hides
   the hand’s counterarm. The Moon bar stays unchanged.
 
@@ -601,7 +616,8 @@ across the sky. Then add the zodiac to see which sign the Sun occupies.
 
 ### Analemma
 
-In **Settings** (`S`), choose **Sky** and tick **Show analemma when paused (Sky)**.
+In **Settings** (`S`), choose **Sky** under **Astrolabe mode and rings**.
+Open **Desk elements** and tick **Show analemma when paused (Sky model)**.
 The option is off by default and remembered between sessions. Pause playback
 or select a date with `D`. The curve traces the centre of the Sun at 24-hour
 intervals throughout the year. A small golden dot marks the displayed instant.
@@ -701,7 +717,7 @@ midnight on the chosen start date, in dial time. The mechanism then runs without
 corrections, so its indications can drift away from those in Sky mode.
 Both models use the same sunset and calendar calculations.
 
-In **Settings**, select **Gears** and click **Start date…** beside the model selector,
+In **Settings**, select **Gears** and click **Start date…** below the model selector,
 or press `Ctrl+G` in either model. Choose a date from 1400 to 3000.
 The dialogue shows the active start date and your saved default.
 
@@ -789,10 +805,10 @@ bash run.sh --window
 bash run.sh --desktop
 ```
 
-### Info bubble settings
+### Info bubble sections
 
 In desktop ornament mode, press `I` or choose **Information** from the
-right-click menu. To choose what appears, press `S` and open **Info bubble settings**.
+right-click menu. To choose what appears, press `S` and open **Info bubble sections**.
 
 ![The six section checkboxes](screenshots/bubble-settings.png)
 

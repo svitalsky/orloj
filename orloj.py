@@ -38,7 +38,8 @@ from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QFormLayout,
-    QGridLayout,
+    QFrame,
+    QStackedWidget,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -527,7 +528,7 @@ class Clock(QWidget):
             ("show_horizon", "Show horizon"),
             ("show_tropics", "Show tropics and equator"),
             ("show_old_czech", "Show Old Czech time ring"),
-            ("show_german", "Show German (standard) time ring"),
+            ("show_german", "Show standard time ring"),
             ("show_earth", "Show Earth"),
             ("show_twilight", "Show twilight"),
             ("show_night", "Show night"),
@@ -624,21 +625,96 @@ class Clock(QWidget):
         self.arrangement.setCurrentIndex(
             int(self.settings.value("layout", 1, type=int) == 2)
         )
-        self.numerals = combo(["Arabic", "Gothic"])
-        self.numerals.setToolTip("Outer hour ring numerals (G)")
-        self.numerals.setCurrentIndex(
-            int(self.settings.value("gothic", True, type=bool))
+        self.numerals = QCheckBox("Gothic outer ring numerals")
+        self.numerals.setToolTip(
+            "Use Gothic numerals on the Old Czech time ring. Clear for Arabic numerals (G)."
         )
-        self.numerals.currentIndexChanged.connect(self.change_numerals)
+        self.numerals.setChecked(self.settings.value("gothic", True, type=bool))
+        old_czech = self.marking_boxes["show_old_czech"]
+        self.numerals.setEnabled(old_czech.isChecked())
+        self.numerals.setStyleSheet("QCheckBox:disabled {color:#869399}")
+        old_czech.toggled.connect(self.numerals.setEnabled)
+        self.numerals.toggled.connect(self.change_numerals)
         button("Help", self.show_help, "Open README (F1)")
         self.settings_position = None
         self.preferences = QDialog(self)
         self.preferences.setWindowTitle("Settings · Pražský orloj")
-        self.preferences.setMinimumWidth(560)
-        form = QFormLayout(self.preferences)
-        form.setContentsMargins(18, 18, 18, 16)
-        form.setSpacing(12)
-        form.setVerticalSpacing(5)
+        panes = QVBoxLayout(self.preferences)
+        panes.setContentsMargins(14, 14, 14, 12)
+        panes.setSpacing(12)
+
+        def pane():
+            frame = QFrame(objectName="settingsPane")
+            frame.setStyleSheet(
+                "QFrame#settingsPane {border:1px solid #405461;border-radius:6px}"
+            )
+            panes.addWidget(frame)
+            return frame
+
+        general = QFormLayout(pane())
+        general.setContentsMargins(12, 12, 12, 12)
+        general.setSpacing(7)
+        general.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        profiled = QVBoxLayout(pane())
+        profiled.setContentsMargins(12, 14, 12, 14)
+        profiled.setSpacing(12)
+        self.profile_header = QFormLayout()
+        profiled.addLayout(self.profile_header)
+        self.profile_header.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        actions = QHBoxLayout()
+        profiled.addLayout(actions)
+        divider = QFrame()
+        divider.setFixedHeight(1)
+        divider.setStyleSheet("background:#405461")
+        profiled.addWidget(divider)
+        tabs = QHBoxLayout()
+        tabs.setSpacing(12)
+        profiled.addLayout(tabs)
+        self.settings_tabs = QListWidget()
+        self.settings_tabs.setAccessibleName("Settings tabs")
+        self.settings_tabs.setToolTip(
+            "Select a settings tab. Use Up and Down to change tabs."
+        )
+        self.settings_tabs.setStyleSheet("""
+            QListWidget {border:0;background:#101820}
+            QListWidget::item {padding:10px 9px;border-left:3px solid transparent}
+            QListWidget::item:hover {background:#20303b}
+            QListWidget::item:selected {background:#2b414e;border-left:3px solid #edc375;color:#ffdf9a}
+        """)
+        self.settings_tabs.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.settings_pages = QStackedWidget()
+        tabs.addWidget(self.settings_tabs)
+        tabs.addWidget(self.settings_pages, 1)
+        for title, hint in (
+            ("Astrolabe mode and rings", "Set the model, calendar and hour rings."),
+            ("Desk elements", "Choose the markings and colours on the fixed dial."),
+            ("Astrolabe objects", "Choose the moving parts of the astrolabe."),
+        ):
+            self.settings_tabs.addItem(title)
+            self.settings_tabs.item(self.settings_tabs.count() - 1).setToolTip(hint)
+            page = QWidget()
+            page.setAccessibleName(title)
+            self.settings_pages.addWidget(page)
+        self.settings_tabs.ensurePolished()
+        self.settings_tabs.setWordWrap(True)
+        self.settings_tabs.setTextElideMode(Qt.ElideNone)
+        # Let the longer first title wrap, keeping the other tabs on one line.
+        self.settings_tabs.setFixedWidth(
+            max(
+                self.settings_tabs.sizeHintForIndex(
+                    self.settings_tabs.model().index(i, 0)
+                ).width()
+                for i in (1, 2)
+            )
+            + 10
+        )
+        self.settings_tabs.currentRowChanged.connect(
+            self.settings_pages.setCurrentIndex
+        )
+        self.settings_tabs.setCurrentRow(0)
+        form = self.mode_form = QFormLayout(self.settings_pages.widget(0))
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setSpacing(9)
         form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self.profile_picker = combo([])
         self.profile_picker.setToolTip("Load a saved profile immediately")
@@ -647,20 +723,30 @@ class Clock(QWidget):
         )
         self.profile_picker.currentIndexChanged.connect(self.pick_profile)
         self.profile_values = {}
-        form.addRow("Profile", self.profile_picker)
-        form.setRowVisible(self.profile_picker, False)
-        self.window_mode = combo(["Standard", "Desktop"])
+        self.profile_header.addRow("Profile", self.profile_picker)
+        self.profile_header.setRowVisible(self.profile_picker, False)
+        self.window_mode = combo(["Standard", "Desktop ornament"])
         self.window_mode.setToolTip(
             "Switch between the standard window and desktop ornament (O)"
         )
         self.window_mode.activated.connect(self.select_window_mode)
-        models = QHBoxLayout()
-        models.addWidget(self.model, 1)
-        models.addWidget(self.gear_button)
-        form.addRow("Model", models)
+        self.view.setToolTip(
+            "Choose both dials, the astrolabe alone or the calendar alone (V)."
+        )
+        general.addRow("Window mode", self.window_mode)
+        general.addRow("View dials", self.view)
+        general.addRow("Arrangement", self.arrangement)
+        self.model.setToolTip(
+            "Sky uses astronomical positions. Gears simulates the clockwork from its start date."
+        )
+        form.addRow("Model", self.model)
+        form.setWidget(form.rowCount(), QFormLayout.FieldRole, self.gear_button)
         self.calendar_mode = combo(chronology.MODES)
         self.calendar_mode.setCurrentText(
             self.settings.value("calendarMode", "Automatic")
+        )
+        self.calendar_mode.setToolTip(
+            "Choose a calendar or let the location determine the historical reform date."
         )
         form.addRow("Calendar", self.calendar_mode)
         self.reform_date = QDateEdit()
@@ -674,11 +760,17 @@ class Clock(QWidget):
         except (ValueError, TypeError):
             reform = date(1582, 10, 15)
         self.reform_date.setDate(reform)
+        self.reform_date.setToolTip(
+            "Choose the first date that uses the Gregorian calendar."
+        )
         form.addRow("First Gregorian day", self.reform_date)
         self.reform_note = QLabel()
+        self.reform_note.setToolTip(
+            "The last Julian date and the first Gregorian date for this calendar."
+        )
         self.reform_note.setStyleSheet("color:#b4cbd0;font-size:12px")
         form.addRow(self.reform_note)
-        self.auto_time = QCheckBox("Automatic Dial time")
+        self.auto_time = QCheckBox("Automatic dial time")
         self.auto_time.setChecked(
             self.settings.value("automaticDialTime", False, type=bool)
         )
@@ -690,24 +782,20 @@ class Clock(QWidget):
         self.reform_date.dateChanged.connect(self.history_changed)
         self.auto_time.toggled.connect(self.history_changed)
         self.configure_history()
-        form.addRow("Window mode", self.window_mode)
-        form.addRow("View dials", self.view)
-        form.addRow("Arrangement", self.arrangement)
-        form.addRow("Outer numerals", self.numerals)
+        form.addRow(self.marking_boxes["show_old_czech"])
+        form.addRow(self.numerals)
+        form.addRow(self.marking_boxes["show_german"])
         self.planets = QCheckBox("Show planets on the zodiac")
         self.planets.setChecked(self.settings.value("showPlanets", False, type=bool))
         self.planets.toggled.connect(self.change_planets)
-        layers = QGridLayout()
-        layers.setVerticalSpacing(6)
-        layers.setHorizontalSpacing(22)
         self.layer_boxes = {}
-        for name, title, row_index, column in (
-            ("sun", "Show Sun", 0, 0),
-            ("moon", "Show Moon", 1, 0),
-            ("hand", "Show hand", 1, 1),
-            ("zodiac", "Show zodiac ring", 2, 0),
-            ("show_star", "Show bar with star", 3, 0),
-            ("show_outer_zodiac", "Show outer zodiac ring", 3, 1),
+        for name, title in (
+            ("sun", "Show Sun"),
+            ("moon", "Show Moon"),
+            ("hand", "Show hand"),
+            ("zodiac", "Show zodiac ring"),
+            ("show_star", "Show bar with star"),
+            ("show_outer_zodiac", "Show outer zodiac ring"),
         ):
             box = QCheckBox(title)
             box.setChecked(self.settings.value("layers/" + name, True, type=bool))
@@ -715,7 +803,6 @@ class Clock(QWidget):
                 lambda checked, key=name: self.change_layer(key, checked)
             )
             self.layer_boxes[name] = box
-            layers.addWidget(box, row_index, column)
         self.small_sun = QCheckBox("Small Sun")
         self.small_sun.setChecked(
             self.settings.value("layers/small_sun", False, type=bool)
@@ -727,9 +814,8 @@ class Clock(QWidget):
             lambda checked: self.change_layer("small_sun", checked)
         )
         self.layer_boxes["sun"].toggled.connect(self.small_sun.setEnabled)
-        layers.addWidget(self.small_sun, 0, 1)
         self.layer_boxes["hand"].setToolTip(
-            "The T-ended counterarm appears only with the German time ring."
+            "The T-ended counterarm appears only with the standard time ring."
         )
         self.layer_boxes["zodiac"].setToolTip("Includes the seasonal cross.")
         self.layer_boxes["show_outer_zodiac"].setToolTip(
@@ -744,30 +830,71 @@ class Clock(QWidget):
         self.planets.setToolTip(
             "Planets are visible only when the zodiac ring is shown."
         )
-        layers.addWidget(self.twilight_bands, 7, 1)
-        layers.addWidget(self.planets, 2, 1)
-        self.analemma = QCheckBox("Show analemma when paused (Sky)")
+        self.analemma = QCheckBox("Show analemma when paused (Sky model)")
         self.analemma.setChecked(self.settings.value("showAnalemma", False, type=bool))
         self.analemma.setToolTip(
             "Trace the Sun at 24-hour intervals for a year. Hide the Sun to see the entire curve."
         )
         self.analemma.toggled.connect(self.change_analemma)
-        for grid_row, pair in enumerate(
+        for name, tip in {
+            "show_tropics": "Draw the two tropics and the celestial equator.",
+            "show_horizon": "Draw the horizon and shade the area below it where twilight or night is hidden.",
+            "show_babylonian": "Divide daylight into twelve unequal hours with curves and numerals.",
+            "show_earth": "Draw the central globe and its grid.",
+            "show_old_czech": "Show the rotating 24-hour scale that counts from sunset.",
+        }.items():
+            self.marking_boxes[name].setToolTip(tip)
+        self.twilight_bands.setToolTip(
+            "Distinguish civil, nautical and astronomical twilight by colour."
+        )
+        self.layer_boxes["sun"].setToolTip(
+            "Show the Sun independently of the golden hand."
+        )
+        self.layer_boxes["moon"].setToolTip(
+            "Show the Moon, its phase and its supporting bar."
+        )
+        self.layer_boxes["show_star"].setToolTip(
+            "Show the star time pointer independently of the zodiac ring."
+        )
+
+        def checks(index, controls):
+            layout = QVBoxLayout(self.settings_pages.widget(index))
+            layout.setContentsMargins(0, 4, 0, 0)
+            layout.setSpacing(10)
+            for box in controls:
+                layout.addWidget(box)
+            layout.addStretch()
+
+        marks = self.marking_boxes
+        checks(
+            1,
             (
-                ("show_earth", "show_babylonian"),
-                ("show_tropics", "show_german"),
-                ("show_horizon", "show_old_czech"),
-                ("show_twilight",),
+                marks["show_tropics"],
+                marks["show_horizon"],
+                marks["show_babylonian"],
+                marks["show_twilight"],
+                self.twilight_bands,
+                marks["show_night"],
+                marks["show_earth"],
+                self.analemma,
             ),
-            4,
-        ):
-            for column, key in enumerate(pair):
-                layers.addWidget(self.marking_boxes[key], grid_row, column)
-        layers.addWidget(self.marking_boxes["show_night"], 8, 0)
-        layers.addWidget(self.analemma, 8, 1)
-        form.addRow(layers)
+        )
+        objects = self.layer_boxes
+        checks(
+            2,
+            (
+                objects["hand"],
+                objects["sun"],
+                self.small_sun,
+                objects["moon"],
+                objects["zodiac"],
+                objects["show_star"],
+                objects["show_outer_zodiac"],
+                self.planets,
+            ),
+        )
         self.info_dialog = QDialog(self.preferences)
-        self.info_dialog.setWindowTitle("Info bubble settings")
+        self.info_dialog.setWindowTitle("Info bubble sections")
         sections = QVBoxLayout(self.info_dialog)
         sections.setContentsMargins(18, 18, 18, 16)
         sections.setSpacing(12)
@@ -787,7 +914,7 @@ class Clock(QWidget):
         done = QDialogButtonBox(QDialogButtonBox.Close)
         done.rejected.connect(self.info_dialog.close)
         sections.addWidget(done)
-        self.info_button = QPushButton("Info bubble settings")
+        self.info_button = QPushButton("Info bubble sections")
         self.info_button.setAutoDefault(False)
         self.info_button.clicked.connect(self.info_dialog.exec)
         self.ornament_arrows = QCheckBox("Enable Left/Right keys in ornament mode")
@@ -800,8 +927,6 @@ class Clock(QWidget):
         self.ornament_arrows.toggled.connect(
             lambda enabled: self.settings.setValue("desktop/dayKeys", enabled)
         )
-        form.addRow(self.ornament_arrows)
-        form.addRow(self.info_button)
         self.info_timeout = QSpinBox()
         self.info_timeout.setRange(0, 3600)
         self.info_timeout.setSuffix(" s")
@@ -812,20 +937,37 @@ class Clock(QWidget):
         self.info_timeout.valueChanged.connect(
             lambda seconds: self.settings.setValue("desktop/infoTimeout", seconds)
         )
-        form.addRow("Info bubble timeout", self.info_timeout)
-        form.addRow(QLabel("Set the timeout to 0 to keep the bubble open."))
+        self.info_timeout.setToolTip(
+            "Seconds before the bubble closes. Set to 0 to keep it open until dismissed."
+        )
+        general.addRow("Info bubble timeout", self.info_timeout)
+        general.addRow(self.ornament_arrows)
         close = QDialogButtonBox(QDialogButtonBox.Close)
-        self.defaults_button = close.addButton("Defaults…", QDialogButtonBox.ResetRole)
+        close.button(QDialogButtonBox.Close).setToolTip(
+            "Close Settings and keep your changes (Esc)."
+        )
+        done.button(QDialogButtonBox.Close).setToolTip(
+            "Return to Settings and keep your section choices."
+        )
+        self.defaults_button = QPushButton("Defaults…")
         self.defaults_button.setAutoDefault(False)
         self.defaults_button.setToolTip(
             "Restore model, calendar, automatic dial time, astrolabe and info bubble sections."
         )
         self.defaults_button.clicked.connect(self.restore_defaults)
-        self.profiles_button = close.addButton("Profiles…", QDialogButtonBox.ActionRole)
+        self.profiles_button = QPushButton("Profiles…")
+        self.profiles_button.setToolTip(
+            "Save, update, load, rename or delete a settings profile."
+        )
+        self.info_button.setToolTip(
+            "Choose which sections appear in the ornament’s info bubble (I)."
+        )
+        for action in (self.profiles_button, self.defaults_button, self.info_button):
+            actions.addWidget(action, 1)
         self.profiles_button.setAutoDefault(False)
         self.profiles_button.clicked.connect(self.show_profiles)
         close.rejected.connect(self.preferences.close)
-        form.addRow(close)
+        panes.addWidget(close)
         self.settings_button = button("⚙", self.show_settings, "Settings (S)")
         self.settings_button.setAccessibleName("Settings")
         self.settings_button.setStyleSheet(
@@ -868,8 +1010,9 @@ class Clock(QWidget):
         if self.settings.contains("geometry"):
             self.restoreGeometry(self.settings.value("geometry"))
         self.change(0)
-        for control in (self.model, self.calendar_mode, self.numerals):
+        for control in (self.model, self.calendar_mode):
             control.currentIndexChanged.connect(self.check_profile)
+        self.numerals.toggled.connect(self.check_profile)
         self.reform_date.dateChanged.connect(self.check_profile)
         for box in (
             self.auto_time,
@@ -908,7 +1051,7 @@ class Clock(QWidget):
             picker.setCurrentIndex(
                 picker.findData(selected_id) if selected_id is not None else -1
             )
-        self.preferences.layout().setRowVisible(picker, picker.count() > 0)
+        self.profile_header.setRowVisible(picker, picker.count() > 0)
         self.check_profile()
 
     def pick_profile(self, index):
@@ -943,7 +1086,7 @@ class Clock(QWidget):
             calendar=self.calendar_mode.currentText(),
             reform_date=self.reform_date.date().toPython().isoformat(),
             automatic_time=self.auto_time.isChecked(),
-            numerals=self.numerals.currentText(),
+            numerals="Gothic" if self.numerals.isChecked() else "Arabic",
             small_sun=self.small_sun.isChecked(),
             planets=self.planets.isChecked(),
             twilight=self.twilight_bands.isChecked(),
@@ -964,7 +1107,7 @@ class Clock(QWidget):
             self.calendar_mode.setCurrentText(profile.calendar)
             self.reform_date.setDate(date.fromisoformat(profile.reform_date))
             self.auto_time.setChecked(profile.automatic_time)
-        self.numerals.setCurrentText(profile.numerals)
+        self.numerals.setChecked(profile.numerals == "Gothic")
         self.analemma.setChecked(profile.analemma)
         self.planets.setChecked(profile.planets)
         self.twilight_bands.setChecked(profile.twilight)
@@ -1003,9 +1146,7 @@ class Clock(QWidget):
         self.calendar = chronology.Calendar(
             self.place, mode, self.reform_date.date().toPython()
         )
-        self.preferences.layout().setRowVisible(
-            self.reform_date, mode == "Custom reform"
-        )
+        self.mode_form.setRowVisible(self.reform_date, mode == "Custom reform")
         self.reform_note.setText(self.calendar.transition())
         self.standard_place = replace(self.place, mode=0)
         self.solar_place = replace(self.place, mode=2)
@@ -1096,7 +1237,7 @@ class Clock(QWidget):
         self.view.setCurrentIndex((self.view.currentIndex() + 1) % 3)
 
     def cycle_gothic(self):
-        self.numerals.setCurrentIndex(1 - self.numerals.currentIndex())
+        self.numerals.click()
 
     def layout_changed(self):
         self.settings.setValue("layout", self.arrangement.currentIndex() + 1)
@@ -1461,8 +1602,8 @@ class Clock(QWidget):
         self.settings.setValue("showPlanets", enabled)
         self.refresh()
 
-    def change_numerals(self, index):
-        self.face.gothic = bool(index)
+    def change_numerals(self, gothic):
+        self.face.gothic = gothic
         self.settings.setValue("gothic", self.face.gothic)
         self.face.update()
 
@@ -1537,7 +1678,7 @@ class Clock(QWidget):
             and self.model.currentIndex() == 0
             else ()
         )
-        self.face.gothic = bool(self.numerals.currentIndex())
+        self.face.gothic = self.numerals.isChecked()
         self.face.horizontal = self.arrangement.currentIndex() == 0
         self.face.mode = self.view.currentIndex()
         self.face.update()

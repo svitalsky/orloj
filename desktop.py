@@ -863,7 +863,9 @@ class Ornament(QWidget):
                 )
         option(m, "Information\tI", self.bubble.toggle)
         option(m, "Show text\tT", self.toggle_text, self.text)
-        option(m, "Gothic numerals\tG", c.cycle_gothic, c.face.gothic)
+        option(m, "Gothic numerals\tG", c.cycle_gothic, c.face.gothic).setEnabled(
+            c.numerals.isEnabled()
+        )
         option(m, "Larger\t+", lambda: self.zoom(1))
         option(m, "Smaller\t−", lambda: self.zoom(-1))
         m.addSeparator()

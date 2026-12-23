@@ -174,7 +174,7 @@ class ProfilesDialog(QDialog):
                         ("Twilight shades", p.twilight and p.show_twilight),
                         ("Tropics and equator", p.show_tropics),
                         ("Old Czech time ring", p.show_old_czech),
-                        ("German time ring", p.show_german),
+                        ("Standard time ring", p.show_german),
                         ("Analemma when paused", p.analemma and p.model == "Sky"),
                     )
                     if enabled
