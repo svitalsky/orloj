@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 import chronology
 from model import DEFAULT_GEAR_DATE
-from places import HOME, key
+from places import HOME, key, upgrade_layers
 
 
 @dataclass(frozen=True)
@@ -46,11 +46,16 @@ class Profile:
     info_light: bool = True
     info_seasons: bool = True
     info_mode: bool = True
-    hide_babylonian: bool = False
-    hide_horizon: bool = False
-    hide_tropics: bool = False
-    hide_old_czech: bool = False
-    hide_german: bool = False
+    show_babylonian: bool = True
+    show_horizon: bool = True
+    show_tropics: bool = True
+    show_old_czech: bool = True
+    show_german: bool = True
+    show_earth: bool = True
+    show_twilight: bool = True
+    show_star: bool = True
+    show_outer_zodiac: bool = True
+    show_night: bool = True
 
     def encode(self):
         return json.dumps(asdict(self))
@@ -58,6 +63,8 @@ class Profile:
     @classmethod
     def decode(cls, text):
         data = json.loads(text)
+        if isinstance(data, dict):
+            upgrade_layers(data)
         defaults = asdict(cls())
         if not isinstance(data, dict) or any(
             k not in defaults or type(v) is not type(defaults[k])
@@ -105,9 +112,13 @@ class ProfilesDialog(QDialog):
         actions = QHBoxLayout()
         layout.addLayout(actions)
         self.save = QPushButton("Save current…")
+        self.update_button = QPushButton("Update profile")
+        self.update_button.setToolTip(
+            "Replace the selected profile with the current settings."
+        )
         self.rename = QPushButton("Rename…")
         self.delete = QPushButton("Delete…")
-        for button in (self.save, self.rename, self.delete):
+        for button in (self.save, self.update_button, self.rename, self.delete):
             actions.addWidget(button)
             button.setAutoDefault(False)
         buttons = QDialogButtonBox(QDialogButtonBox.Close)
@@ -119,6 +130,7 @@ class ProfilesDialog(QDialog):
         self.items.currentRowChanged.connect(self.selection)
         self.items.itemDoubleClicked.connect(self.load_profile)
         self.save.clicked.connect(self.save_current)
+        self.update_button.clicked.connect(self.update_profile)
         self.rename.clicked.connect(self.rename_profile)
         self.delete.clicked.connect(self.delete_profile)
         self.reload()
@@ -135,7 +147,7 @@ class ProfilesDialog(QDialog):
 
     def selection(self, i):
         self.selected = None
-        for button in (self.rename, self.delete):
+        for button in (self.update_button, self.rename, self.delete):
             button.setEnabled(i >= 0)
         if i < 0:
             self.status.setText("Choose Save current… to create your first profile.")
@@ -151,12 +163,17 @@ class ProfilesDialog(QDialog):
                         ("Hand", p.hand),
                         ("Zodiac", p.zodiac),
                         ("Planets", p.planets and p.zodiac),
-                        ("Babylonian hours", not p.hide_babylonian),
-                        ("Horizon and night", not p.hide_horizon),
-                        ("Twilight shades", p.twilight and not p.hide_horizon),
-                        ("Tropics and equator", not p.hide_tropics),
-                        ("Old Czech time ring", not p.hide_old_czech),
-                        ("German time ring", not p.hide_german),
+                        ("Babylonian hours", p.show_babylonian),
+                        ("Star bar", p.show_star),
+                        ("Outer zodiac ring", p.show_outer_zodiac),
+                        ("Earth", p.show_earth),
+                        ("Horizon", p.show_horizon),
+                        ("Twilight", p.show_twilight),
+                        ("Night", p.show_night),
+                        ("Twilight shades", p.twilight and p.show_twilight),
+                        ("Tropics and equator", p.show_tropics),
+                        ("Old Czech time ring", p.show_old_czech),
+                        ("German time ring", p.show_german),
                         ("Analemma when paused", p.analemma and p.model == "Sky"),
                     )
                     if enabled
@@ -200,6 +217,15 @@ class ProfilesDialog(QDialog):
         if not name:
             return
         match = next((r for r in self.rows if r["normalized"] == key(name)), None)
+        self.write_profile(name, match)
+
+    def update_profile(self):
+        index = self.items.currentRow()
+        if index >= 0:
+            row = self.rows[index]
+            self.write_profile(row["name"], row)
+
+    def write_profile(self, name, match):
         if match and not self.confirm(
             "Replace profile", f"Replace the settings in “{match['name']}”?"
         ):

@@ -127,23 +127,29 @@ def inscription(p, word, angle, altitude, length, lat=LAT):
 
 @dataclass(frozen=True)
 class Markings:
-    hide_babylonian: bool = False
-    hide_horizon: bool = False
-    hide_tropics: bool = False
-    hide_old_czech: bool = False
-    hide_german: bool = False
+    show_babylonian: bool = True
+    show_horizon: bool = True
+    show_tropics: bool = True
+    show_old_czech: bool = True
+    show_german: bool = True
+    show_earth: bool = True
+    show_twilight: bool = True
+    show_night: bool = True
 
 
 def backdrop(p, lat=LAT, twilight_bands=False, markings=Markings()):
     frame(p)
     # Extend the same projected sky under any hidden scales.
-    edge = 477 if markings.hide_old_czech else (422 if markings.hide_german else 361)
-    circle(p, edge, radial(edge, "#92cdd0", "#4597ae", "#135274"), G, 3)
+    edge = (
+        477 if not markings.show_old_czech else (361 if markings.show_german else 422)
+    )
+    sky = radial(edge, "#92cdd0", "#4597ae", "#135274")
+    circle(p, edge, sky, G, 3)
     p.save()
     clip = QPainterPath()
     clip.addEllipse(QPointF(), edge - 1, edge - 1)
     p.setClipPath(clip)
-    if not markings.hide_horizon:
+    if markings.show_horizon or markings.show_twilight or markings.show_night:
         # Nested altitude regions. Keep gold outlines only at daylight and night.
         bands = (
             (
@@ -154,14 +160,25 @@ def backdrop(p, lat=LAT, twilight_bands=False, markings=Markings()):
             if twilight_bands
             else ((0, "#b65131"),)
         )
-        for h, col in (*bands, (-18, "#121822")):
-            outline = h in (0, -18)
+        below = QColor("#354c46") if markings.show_horizon else sky
+        regions = (
+            [(h, QColor(col)) for h, col in bands] if markings.show_twilight else []
+        )
+        if markings.show_horizon and not markings.show_twilight:
+            regions.append((0, below))
+        # End twilight at -18° even when the night layer is switched off.
+        if markings.show_night or markings.show_twilight:
+            regions.append((-18, QColor("#121822") if markings.show_night else below))
+        for h, fill in regions:
+            outline = (
+                markings.show_night if h == -18 else h == 0 and markings.show_horizon
+            )
             # A negative denominator puts the lower sky outside the circle.
             # At zero the projected boundary is a straight line.
             k = sin(lat) - sin(radians(h))
             if abs(k) < 0.001:
                 y = -EQ * tan(radians(h))
-                p.fillRect(QRectF(-edge, y, 2 * edge, 2 * edge), QColor(col))
+                p.fillRect(QRectF(-edge, y, 2 * edge, 2 * edge), fill)
                 if outline:
                     line(p, QPointF(-edge, y), QPointF(edge, y), G, 2)
             else:
@@ -174,14 +191,14 @@ def backdrop(p, lat=LAT, twilight_bands=False, markings=Markings()):
                     pen(p, G, 2)
                 else:
                     p.setPen(Qt.NoPen)
-                p.setBrush(QColor(col))
+                p.setBrush(fill)
                 p.drawPath(region)
-    if not markings.hide_babylonian:
+    if markings.show_babylonian:
         # Beyond the polar circles only a band of declinations has two crossings.
         span = min(TILT, pi / 2 - abs(lat))
         for i in range(13 if span > 0.005 else 0):
             # The first and last boundaries coincide with the horizon.
-            if not markings.hide_horizon or 0 < i < 12:
+            if markings.show_horizon or 0 < i < 12:
                 path = QPainterPath()
                 for j in range(101):
                     dec = (j / 50 - 1) * span
@@ -207,24 +224,25 @@ def backdrop(p, lat=LAT, twilight_bands=False, markings=Markings()):
                     25 if lat < 0 else 28,
                     L,
                 )
-    if not markings.hide_tropics:
+    if markings.show_tropics:
         for r in (INNER, EQ, OUTER):
             circle(p, r, None, L, 3)
     # Sunrise and sunset lie just above the horizon. Dawn and dusk
     # follow a lower altitude inside the twilight band.
-    if not markings.hide_horizon and abs(lat) < radians(65):
+    if markings.show_twilight and abs(lat) < radians(65):
         inscription(p, "ORTVS", -56, 4, 95, lat)
         inscription(p, "OCCASVS", 55.7, 4, 104, lat)
         inscription(p, "AVRORA", -86, -8, 123, lat)
         inscription(p, "CREPVSCVLVM", 86, -8, 178, lat)
-    circle(p, 83, radial(83, "#488492", "#183443"), G, 3)
-    for w in [28, 56, 78]:
-        pen(p, G, 1)
-        p.setBrush(Qt.NoBrush)
-        p.drawEllipse(QPointF(), w, 81)
-        p.drawEllipse(QPointF(), 81, w)
+    if markings.show_earth:
+        circle(p, 83, radial(83, "#488492", "#183443"), G, 3)
+        for w in [28, 56, 78]:
+            pen(p, G, 1)
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(QPointF(), w, 81)
+            p.drawEllipse(QPointF(), 81, w)
     p.restore()
-    if not markings.hide_german:
+    if markings.show_german:
         circle(p, 391.5, None, "#1b3140", 61)
         circle(p, 422, None, G, 4)
         circle(p, 361, None, G, 3)
@@ -242,48 +260,54 @@ def zodiac_point(longitude, radius, offset=OFFSET):
     return pt(a, along)
 
 
-def zodiac(p, offset=OFFSET):
-    # Equinox is at 12 o'clock in this local frame.
-    p.save()
-    p.translate(-offset, 0)
-    circle(p, RADIUS - 26, None, "#302219", 61)
-    circle(p, RADIUS - 26, None, "#162334", 55)
-    for r in (RADIUS + 3, RADIUS - 5, RADIUS - 52):
-        circle(p, r, None, L, 2)
-    p.restore()
-
-    # Each axis spans the entire eccentric ring through the clock pivot.
-    for lon in (0, 90):
-        start = zodiac_point(lon, RADIUS + 3, offset)
-        end = zodiac_point(lon + 180, RADIUS + 3, offset)
-        line(p, start, end, "#392818", 6)
-        line(p, start, end, G, 4)
-    for lon in range(0, 360, 5):
-        if lon % 90 == 0:
-            continue
-        inner = RADIUS - (52 if lon % 30 == 0 else 5)
-        line(
-            p,
-            zodiac_point(lon, inner, offset),
-            zodiac_point(lon, RADIUS + 3, offset),
-            G,
-            2,
-        )
-    for i, s in enumerate("♈♉♊♋♌♍♎♏♐♑♒♓"):
+def zodiac(p, offset=OFFSET, *, signs=True, outer=True, star=True):
+    # The sign band and the graduated rim share a boundary.
+    inner = RADIUS - (52 if signs else 5)
+    edge = RADIUS + (3 if outer else -5)
+    if signs or outer:
         p.save()
-        v = zodiac_point(i * 30 + 15, RADIUS - 29, offset)
-        p.translate(v)
-        p.rotate(degrees(atan2(v.x() + offset, -v.y())))
-        f = QFont("DejaVu Sans")
-        f.setPixelSize(36)
-        shape = QPainterPath()
-        shape.addText(QPointF(), f, s + "\ufe0e")
-        p.translate(-shape.boundingRect().center())
-        p.fillPath(shape, QColor(L))
+        p.translate(-offset, 0)
+        mid = (inner + edge) / 2
+        circle(p, mid, None, "#302219", edge - inner + 6)
+        circle(p, mid, None, "#162334", edge - inner)
+        for r in sorted({inner, RADIUS - 5, edge}):
+            circle(p, r, None, L, 2)
         p.restore()
-    line(p, pt(0, EQ), pt(0, 354), G, 4)
-    p.translate(pt(0, 351))
-    poly(p, [pt(i * 22.5, 23 if i % 2 == 0 else 7) for i in range(16)], L, B, 1)
+        if signs:
+            for lon in (0, 90):
+                start = zodiac_point(lon, edge, offset)
+                end = zodiac_point(lon + 180, edge, offset)
+                line(p, start, end, "#392818", 6)
+                line(p, start, end, G, 4)
+        for lon in range(0, 360, 5 if outer else 30):
+            if signs and lon % 90 == 0:
+                continue
+            tick = inner if lon % 30 == 0 else RADIUS - 5
+            line(
+                p,
+                zodiac_point(lon, tick, offset),
+                zodiac_point(lon, edge, offset),
+                G,
+                2,
+            )
+    if signs:
+        for i, s in enumerate("♈♉♊♋♌♍♎♏♐♑♒♓"):
+            p.save()
+            v = zodiac_point(i * 30 + 15, RADIUS - 29, offset)
+            p.translate(v)
+            p.rotate(degrees(atan2(v.x() + offset, -v.y())))
+            f = QFont("DejaVu Sans")
+            f.setPixelSize(36)
+            shape = QPainterPath()
+            shape.addText(QPointF(), f, s + "\ufe0e")
+            p.translate(-shape.boundingRect().center())
+            p.fillPath(shape, QColor(L))
+            p.restore()
+    if star:
+        start = zodiac_point(0, edge, offset) if signs else QPointF()
+        line(p, start, pt(0, 354), G, 4)
+        p.translate(pt(0, 351))
+        poly(p, [pt(i * 22.5, 23 if i % 2 == 0 else 7) for i in range(16)], L, B, 1)
 
 
 # Hand-drawn forms after the Prague čtyřiadvacetník.
@@ -471,6 +495,8 @@ class Layers:
     hand: bool = True
     zodiac: bool = True
     small_sun: bool = False
+    show_star: bool = True
+    show_outer_zodiac: bool = True
 
 
 def planet_positions(s, layers=Layers()):
@@ -543,7 +569,7 @@ def draw_analemma(p, positions):
 
 def arms(p, s, gothic=False, layers=Layers(), trajectory=(), markings=Markings()):
     p.save()
-    if not markings.hide_old_czech and s.setting is not None:
+    if markings.show_old_czech and s.setting is not None:
         p.rotate((hour(s.setting) - 12) * 15)
         for i in range(24):
             if gothic:
@@ -553,10 +579,16 @@ def arms(p, s, gothic=False, layers=Layers(), trajectory=(), markings=Markings()
             a = i * 15 + 7.5
             poly(p, [pt(a, 439), pt(a + 0.6, 449), pt(a, 459), pt(a - 0.6, 449)], L)
     p.restore()
-    if layers.zodiac:
+    if layers.zodiac or layers.show_star or layers.show_outer_zodiac:
         p.save()
         p.rotate(s.zodiac)
-        zodiac(p, s.offset)
+        zodiac(
+            p,
+            s.offset,
+            signs=layers.zodiac,
+            outer=layers.show_outer_zodiac,
+            star=layers.show_star,
+        )
         p.restore()
     if layers.hand:
         draw_hand(p, s)
@@ -577,7 +609,7 @@ def arms(p, s, gothic=False, layers=Layers(), trajectory=(), markings=Markings()
         p.restore()
     if layers.hand:
         draw_hour_index(p, s)
-    if layers.hand or layers.moon or layers.zodiac:
+    if layers.hand or layers.moon or layers.show_star or layers.zodiac:
         circle(p, 19, B, L, 3)
         circle(p, 11, L, G, 2)
 

@@ -98,8 +98,9 @@ values. The dialogue stays open so you can review them.
 | Outer numerals | Gothic |
 | Info bubble sections | All six on |
 | Show Sun, Show Moon, Show hand, Show zodiac ring | On |
-| Hide Babylonian hours, Hide horizon and astronomical night, Hide tropics and equator | Off |
-| Hide Old Czech time ring, Hide German (standard) time ring | Off |
+| Show bar with star, Show outer zodiac ring, Show Earth | On |
+| Show Babylonian hours, Show horizon, Show twilight, Show night, Show tropics and equator | On |
+| Show Old Czech time ring, Show German (standard) time ring | On |
 | Small Sun, Show planets on the zodiac, Show three twilight shades, Show analemma when paused (Sky) | Off |
 
 **Window mode**, **View dials**, **Arrangement**,
@@ -113,19 +114,22 @@ calendar and dial-time rules.
 
 Press `S` and choose **Profiles…** to save or recall exactly the settings
 listed in the defaults table above. For example, to demonstrate Babylonian
-hours, enable **Small Sun**, hide the Moon, hand and zodiac, then choose
+hours, enable **Small Sun**, hide the Moon, hand and all three zodiac parts, then choose
 **Profiles…** → **Save current…** and enter a name.
 
 [![Example settings profiles](screenshots/profiles.png)](screenshots/profiles.png)
 
 - Select a profile to preview its settings. Click **Load** or double-click
   its name to apply it immediately and return to Settings.
-- **Save current…** saves the settings in the main Settings dialogue.
+- To change a profile, adjust the settings, open **Profiles…**, select
+  the name and click **Update profile**. Confirm to replace its settings
+  and keep its name. Selecting a name only previews the saved settings.
+- **Save current…** lets you save the current settings under a new name.
   Enter an existing name and confirm to update that profile. Names are
   matched without regard to case or diacritics.
 - **Rename…** changes the name only. **Delete…** asks for confirmation.
   Neither operation changes the current clock.
-- Loading a profile leaves the location, date, playback and the four
+- Loading a profile leaves the location, date, playback and the
   exceptions above alone. Subsequent edits and **Defaults…** leave
   saved profiles intact. Profiles are available at every location.
 
@@ -521,36 +525,51 @@ it is farthest away, on the Tropic of Cancer.
 
 #### Showing the astrolabe one layer at a time
 
-Press `S` to open **Settings**. The four visibility controls below **Outer numerals**
-are on by default. Changes take effect immediately and persist between sessions.
+Press `S` to open **Settings**. Each of the layers described below starts visible. Changes take effect immediately and persist between sessions.
 
 - **Show Sun** controls the solar disc and its rays independently of the hand.
 - **Show Moon** controls the Moon and its supporting bar.
 - **Show hand** includes the golden hand, the counterarm and its T-shaped tip.
-- **Show zodiac ring** includes the seasonal cross and the bar carrying
-  the star. Hiding the ring also hides the planets and disables their checkbox.
-  Showing the ring again restores your previous planet setting.
+- **Show zodiac ring** controls the twelve signs, their divisions and the
+  seasonal cross joining the equinoxes and solstices.
+  Planets require this ring. Hiding it preserves your planet setting.
+- **Show bar with star** controls the pointer for star time.
+- **Show outer zodiac ring** controls the narrow rim and its tick marks.
+  Each 30° sign has six 5° divisions. The Sun takes about five days to
+  cross each division.
 
-Five more checkboxes control the markings on the dial. All five
-start unchecked, including in older profiles. **Defaults…** clears them.
+The three parts of the zodiac rotate together. The top row below shows
+all three together and the signs with the seasonal cross. The bottom row shows the star
+bar alone and the outer rim with its tick marks.
 
-- **Hide Babylonian hours** removes the curved hour lines and their numbers.
-- **Hide horizon and astronomical night** leaves a blue sky across the dial.
-  It removes the horizon and night boundaries, twilight and night colours,
-  and the four Latin inscriptions. The twilight shade control becomes
-  available again with its previous setting when you restore the horizon.
-- **Hide tropics and equator** removes the three circles marking the
+![Four combinations of zodiac parts, with and without Earth, horizon and twilight](screenshots/zodiac-layers.png)
+
+- **Show Earth** controls the central globe and its grid. The pivot belongs
+  to the moving parts and can remain visible without the globe.
+- **Show Babylonian hours** controls the curved hour lines and numbers.
+- **Show horizon** draws the gold horizon line. Below it, any area left
+  uncovered by twilight or night appears dark green-grey. With the
+  horizon off, the blue sky shows through instead.
+- **Show twilight** controls the twilight band and all four inscriptions
+  (*AVRORA*, *ORTVS*, *OCCASVS* and *CREPVSCVLVM*). The three-shade
+  setting is remembered while twilight is hidden.
+- **Show night** controls the dark area and gold boundary of astronomical
+  night, starting 18° below the horizon.
+
+- **Show tropics and equator** controls the three circles marking the
   Tropics of Cancer and Capricorn and the celestial equator.
+- **Show Old Czech time ring** controls the rotating outer scale with
+  Gothic or Arabic numerals and half-hour marks.
+- **Show German (standard) time ring** controls the Roman numerals and
+  half-hour marks on the inner time scale.
 
-- **Hide Old Czech time ring** removes the rotating outer scale, including
-  its Gothic or Arabic numerals and half-hour marks.
-- **Hide German (standard) time ring** removes the inner scale with Roman
-  numerals and half-hour marks.
+With the horizon visible, the top row shows the background alone and
+then twilight. The bottom row shows night alone and both layers together.
 
-The sky extends into the space left by either ring. The horizon, twilight
-and night boundaries continue along their curves. With the horizon hidden,
-the entire exposed area is blue. Both scales retain their usual positions
-when restored.
+![Twilight and night switched independently](screenshots/sky-layers.png)
+
+The sky extends into the space left by either time ring. The horizon,
+twilight and night boundaries continue along their curves.
 
 ![Both rings visible, then the outer ring hidden, the inner ring hidden and both hidden](screenshots/hour-rings.png)
 
@@ -562,7 +581,7 @@ Tick **Small Sun** beside **Show Sun** to use a small golden dot in both
 easier to see which Babylonian hour contains the Sun on short winter
 days. The option is off by default. Hiding the Sun preserves your choice.
 
-For a demonstration, clear all four visibility boxes to reveal the Earth, the hour
+For a demonstration, clear the Sun, Moon, hand and all three zodiac checkboxes to reveal the Earth, the hour
 scales and the curves of the dial. Show just the Sun to follow its path
 across the sky. Then add the zodiac to see which sign the Sun occupies.
 
@@ -589,7 +608,7 @@ the *equation of time*. Longitude shifts the whole figure relative to the hand.
 
 In Kashgar (39.47° N, 75.99° E), choose **Asia/Shanghai** and standard time.
 At noon the hand points straight up, but the Sun is still nearly three hours
-short of the meridian. Hide the Moon and zodiac to make the separation clear.
+short of the meridian. Hide the Moon and all three zodiac parts to make the separation clear.
 
 ### The Sun in the zodiac
 

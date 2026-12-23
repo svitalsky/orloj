@@ -55,7 +55,7 @@ from PySide6.QtWidgets import (
 )
 from model import analemma, seasons, DEFAULT_GEAR_DATE, state, index, CET, polar_status
 from list_navigation import connect_search_arrows
-from places import HOME, Place, Store
+from places import HOME, Place, Store, DATABASE, OLD_MARKINGS, upgrade_layers
 from profiles import Profile, ProfilesDialog
 from location_dialog import LocationDialog
 import dials
@@ -453,6 +453,32 @@ def migrate_preferences(directory):
     old.unlink()
 
 
+def migrate_layers(settings):
+    settings.beginGroup("layers")
+    try:
+        keys = set(settings.childKeys())
+        legacy = {"hide_" + name for name in OLD_MARKINGS}
+        if (
+            not (keys & legacy)
+            and {"show_star", "show_outer_zodiac", "show_twilight", "show_night"}
+            <= keys
+        ):
+            return
+        data = {
+            key: settings.value(key, type=bool)
+            for key in keys
+            if key.startswith(("hide_", "show_")) or key == "zodiac"
+        }
+        upgrade_layers(data)
+        for key in data.keys() - keys:
+            settings.setValue(key, data[key])
+        for key in keys & legacy:
+            settings.remove(key)
+    finally:
+        settings.endGroup()
+    settings.sync()
+
+
 class Clock(QWidget):
     def __init__(self):
         super().__init__()
@@ -466,6 +492,7 @@ class Clock(QWidget):
             except OSError as exc:
                 print(f"Orloj: preferences migration failed: {exc}", file=sys.stderr)
         self.settings = QSettings("Orloj", "orloj")
+        migrate_layers(self.settings)
         self.setStyleSheet("""
         QWidget {background:#101820;color:#efdbb6;font:14px 'DejaVu Sans'}
         QLabel#time {font:bold 19px 'DejaVu Serif';color:#ffdc95}
@@ -496,20 +523,29 @@ class Clock(QWidget):
         )
         self.marking_boxes = {}
         for key, title in (
-            ("hide_babylonian", "Hide Babylonian hours"),
-            ("hide_horizon", "Hide horizon and astronomical night"),
-            ("hide_tropics", "Hide tropics and equator"),
-            ("hide_old_czech", "Hide Old Czech time ring"),
-            ("hide_german", "Hide German (standard) time ring"),
+            ("show_babylonian", "Show Babylonian hours"),
+            ("show_horizon", "Show horizon"),
+            ("show_tropics", "Show tropics and equator"),
+            ("show_old_czech", "Show Old Czech time ring"),
+            ("show_german", "Show German (standard) time ring"),
+            ("show_earth", "Show Earth"),
+            ("show_twilight", "Show twilight"),
+            ("show_night", "Show night"),
         ):
             box = QCheckBox(title)
-            box.setChecked(self.settings.value("layers/" + key, False, type=bool))
+            box.setChecked(self.settings.value("layers/" + key, True, type=bool))
             box.toggled.connect(lambda checked, k=key: self.change_marking(k, checked))
             self.marking_boxes[key] = box
         markings = dials.Markings(
             **{k: box.isChecked() for k, box in self.marking_boxes.items()}
         )
-        self.twilight_bands.setEnabled(not markings.hide_horizon)
+        self.marking_boxes["show_twilight"].setToolTip(
+            "Includes all four Latin inscriptions."
+        )
+        self.marking_boxes["show_night"].setToolTip(
+            "Astronomical night begins 18° below the horizon."
+        )
+        self.twilight_bands.setEnabled(markings.show_twilight)
         self.twilight_bands.setStyleSheet("QCheckBox:disabled {color:#869399}")
         self.face = Face(self.place, self.twilight_bands.isChecked(), markings)
         self.twilight_bands.toggled.connect(self.change_twilight)
@@ -651,12 +687,15 @@ class Clock(QWidget):
         self.planets.toggled.connect(self.change_planets)
         layers = QGridLayout()
         layers.setVerticalSpacing(6)
+        layers.setHorizontalSpacing(22)
         self.layer_boxes = {}
         for name, title, row_index, column in (
             ("sun", "Show Sun", 0, 0),
             ("moon", "Show Moon", 1, 0),
             ("hand", "Show hand", 1, 1),
             ("zodiac", "Show zodiac ring", 2, 0),
+            ("show_star", "Show bar with star", 3, 0),
+            ("show_outer_zodiac", "Show outer zodiac ring", 3, 1),
         ):
             box = QCheckBox(title)
             box.setChecked(self.settings.value("layers/" + name, True, type=bool))
@@ -680,8 +719,9 @@ class Clock(QWidget):
         self.layer_boxes["hand"].setToolTip(
             "Includes the counterarm and its T-shaped tip."
         )
-        self.layer_boxes["zodiac"].setToolTip(
-            "Includes the seasonal cross and the bar carrying the star."
+        self.layer_boxes["zodiac"].setToolTip("Includes the seasonal cross.")
+        self.layer_boxes["show_outer_zodiac"].setToolTip(
+            "Tick marks divide each zodiac sign into six equal parts."
         )
         self.face.layers = dials.Layers(
             small_sun=self.small_sun.isChecked(),
@@ -692,7 +732,7 @@ class Clock(QWidget):
         self.planets.setToolTip(
             "Planets are visible only when the zodiac ring is shown."
         )
-        layers.addWidget(self.twilight_bands, 3, 0, 1, 2)
+        layers.addWidget(self.twilight_bands, 7, 1)
         layers.addWidget(self.planets, 2, 1)
         self.analemma = QCheckBox("Show analemma when paused (Sky)")
         self.analemma.setChecked(self.settings.value("showAnalemma", False, type=bool))
@@ -700,9 +740,19 @@ class Clock(QWidget):
             "Trace the Sun at 24-hour intervals for a year. Hide the Sun to see the entire curve."
         )
         self.analemma.toggled.connect(self.change_analemma)
-        layers.addWidget(self.analemma, 4, 0, 1, 2)
-        for marking_row, box in enumerate(self.marking_boxes.values(), 5):
-            layers.addWidget(box, marking_row, 0, 1, 2)
+        for grid_row, pair in enumerate(
+            (
+                ("show_earth", "show_babylonian"),
+                ("show_tropics", "show_german"),
+                ("show_horizon", "show_old_czech"),
+                ("show_twilight",),
+            ),
+            4,
+        ):
+            for column, key in enumerate(pair):
+                layers.addWidget(self.marking_boxes[key], grid_row, column)
+        layers.addWidget(self.marking_boxes["show_night"], 8, 0)
+        layers.addWidget(self.analemma, 8, 1)
         form.addRow(layers)
         self.info_dialog = QDialog(self.preferences)
         self.info_dialog.setWindowTitle("Info bubble settings")
@@ -1305,7 +1355,7 @@ class Clock(QWidget):
     def change_marking(self, name, enabled):
         self.settings.setValue("layers/" + name, enabled)
         self.face.markings = replace(self.face.markings, **{name: enabled})
-        self.twilight_bands.setEnabled(not self.face.markings.hide_horizon)
+        self.twilight_bands.setEnabled(self.face.markings.show_twilight)
         self.face.set_backdrop(self.place, self.twilight_bands.isChecked())
 
     def change_twilight(self, enabled):
@@ -1481,6 +1531,11 @@ def main():
     if lock is None:
         return 0
     app = QApplication(sys.argv)
+    if DATABASE.exists():
+        try:
+            Store().db.close()
+        except (sqlite3.Error, OSError) as exc:
+            QMessageBox.warning(None, "Cannot open saved profiles", str(exc))
     clock = Clock()
     if "--desktop" in sys.argv or (
         "--window" not in sys.argv

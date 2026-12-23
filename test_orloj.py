@@ -132,7 +132,13 @@ class Model(unittest.TestCase):
         self.assertTrue(other.face.layers.small_sun)
         for gears in (False, True):
             s = state(datetime(2026, 12, 21, 10, 20, tzinfo=CET), gears, HOME)
-            layers = dials.Layers(moon=False, hand=False, zodiac=False)
+            layers = dials.Layers(
+                moon=False,
+                hand=False,
+                zodiac=False,
+                show_star=False,
+                show_outer_zodiac=False,
+            )
             small = replace(layers, small_sun=True)
             normal = layer(1000, dials.arms, s, True, layers)
             dot = layer(1000, dials.arms, s, True, small)
@@ -143,6 +149,26 @@ class Model(unittest.TestCase):
             self.assertTrue(normal.pixelColor(x + 20, y).alpha())
             hidden = layer(1000, dials.arms, s, True, replace(small, sun=False))
             self.assertFalse(hidden.pixelColor(x, y).alpha())
+
+    def test_zodiac_cross_and_ticks(self):
+        from orloj import dials, layer
+
+        app = QApplication.instance() or QApplication([])
+        for signs in (False, True):
+            for outer in (False, True):
+
+                def draw(p):
+                    dials.zodiac(p, signs=signs, outer=outer, star=False)
+
+                image = layer(1000, draw)
+                for x, y in ((0, -80), (80, 0), (0, 80), (-80, 0)):
+                    self.assertEqual(
+                        bool(image.pixelColor(500 + x, 500 + y).alpha()), signs
+                    )
+                for lon in range(0, 360, 5):
+                    point = dials.zodiac_point(lon, dials.RADIUS - 1)
+                    pixel = image.pixelColor(int(500 + point.x()), int(500 + point.y()))
+                    self.assertEqual(pixel.red() > 90, outer, (signs, outer, lon))
 
     def test_astrolabe_layers(self):
         from orloj import layer, dials
@@ -160,21 +186,26 @@ class Model(unittest.TestCase):
         w.planets.setChecked(True)
         s = w.face.s
         images = set()
-        for flags in product((False, True), repeat=4):
+        for flags in product((False, True), repeat=6):
             for box, flag in zip(w.layer_boxes.values(), flags):
                 box.setChecked(flag)
-            self.assertEqual(w.face.layers, dials.Layers(*flags))
-            self.assertEqual(w.planets.isEnabled(), flags[-1])
-            self.assertEqual(bool(w.face.s.planets), flags[-1])
+            self.assertEqual(
+                w.face.layers,
+                dials.Layers(
+                    *flags[:4], show_star=flags[4], show_outer_zodiac=flags[5]
+                ),
+            )
+            self.assertEqual(w.planets.isEnabled(), flags[3])
+            self.assertEqual(bool(w.face.s.planets), flags[3])
             self.assertTrue(w.planets.isChecked())
             image = layer(400, dials.arms, s, True, w.face.layers)
             images.add(bytes(image.constBits()))
-            if not flags[-1]:
+            if not flags[3]:
                 self.assertEqual(
                     image,
                     layer(400, dials.arms, replace(s, planets=()), True, w.face.layers),
                 )
-        self.assertEqual(len(images), 16)
+        self.assertEqual(len(images), 64)
         for box in w.layer_boxes.values():
             box.setChecked(False)
         bare = layer(1000, dials.arms, s, True, w.face.layers)
@@ -285,6 +316,80 @@ class Model(unittest.TestCase):
         self.assertIsNotNone(light_intervals(winter, north)[2])
         self.assertIsNone(light_intervals(winter, replace(HOME, lat=90))[2])
 
+    def test_visibility_upgrade(self):
+        from orloj import migrate_layers
+        from places import Store, OLD_MARKINGS
+        from profiles import Profile
+        from PySide6.QtCore import QSettings
+        from pathlib import Path
+        import json
+
+        with tempfile.TemporaryDirectory() as folder:
+            ini = QSettings(folder + "/legacy.ini", QSettings.IniFormat)
+            path = Path(folder) / "locations.sqlite3"
+            store = Store(path)
+            old = {"hide_" + k: i % 2 == 1 for i, k in enumerate(OLD_MARKINGS)}
+            old["zodiac"] = False
+            for key, value in old.items():
+                ini.setValue("layers/" + key, value)
+            store.save_profile("Old", json.dumps(old))
+            store.db.execute("PRAGMA user_version=9")
+            store.db.close()
+            store = Store(path)
+            migrate_layers(ini)
+            raw = json.loads(store.profiles()[0]["settings"])
+            profile = Profile.decode(json.dumps(raw))
+            self.assertEqual(
+                profile,
+                Profile(
+                    zodiac=False,
+                    show_star=False,
+                    show_outer_zodiac=False,
+                    show_horizon=False,
+                    show_twilight=False,
+                    show_night=False,
+                    show_old_czech=False,
+                ),
+            )
+            self.assertFalse(any(k.startswith("hide_") for k in raw))
+            self.assertFalse(any(k.startswith("layers/hide_") for k in ini.allKeys()))
+            for k, v in raw.items():
+                if k.startswith("show_"):
+                    self.assertTrue(ini.contains("layers/" + k))
+                    self.assertEqual(ini.value("layers/" + k, type=bool), v)
+            ini.setValue("layers/show_star", True)
+            migrate_layers(ini)
+            self.assertTrue(ini.value("layers/show_star", type=bool))
+            store.db.close()
+
+    def test_twilight_and_night_layers(self):
+        from orloj import dials, layer
+        from itertools import product
+        from unittest.mock import patch
+
+        app = QApplication.instance() or QApplication([])
+        for horizon, twilight, night in product((False, True), repeat=3):
+            m = dials.Markings(
+                show_horizon=horizon,
+                show_twilight=twilight,
+                show_night=night,
+                show_babylonian=False,
+                show_tropics=False,
+                show_earth=False,
+            )
+            with patch.object(dials, "inscription") as labels:
+                image = layer(1000, dials.backdrop, 0, False, m)
+                self.assertEqual(labels.call_count, 4 if twilight else 0)
+            for y, visible, colour in (
+                (525, twilight, "#b65131"),
+                (640, night, "#121822"),
+            ):
+                c = image.pixelColor(620, y)
+                if visible or horizon:
+                    self.assertEqual(c.name(), colour if visible else "#354c46")
+                else:
+                    self.assertGreater(c.blue(), c.red())
+
     def test_markings(self):
         from itertools import product
         from orloj import layer, dials
@@ -298,16 +403,17 @@ class Model(unittest.TestCase):
         ):
             w = Clock()
             w.twilight_bands.setChecked(True)
-            images = []
-            for flags in product((False, True), repeat=5):
+            images = set()
+            for flags in product((False, True), repeat=8):
                 for box, flag in zip(w.marking_boxes.values(), flags):
                     box.setChecked(flag)
                 self.assertEqual(w.face.markings, dials.Markings(*flags))
-                self.assertEqual(w.twilight_bands.isEnabled(), not flags[1])
+                self.assertEqual(w.twilight_bands.isEnabled(), flags[6])
                 self.assertTrue(w.twilight_bands.isChecked())
                 image = w.face.base.scaled(400, 400)
-                self.assertNotIn(image, images)
-                images.append(image)
+                images.add(hash(bytes(image.constBits())))
+            self.assertEqual(len(images), 256)
+            w.marking_boxes["show_twilight"].setChecked(False)
             other = Clock()
             self.assertEqual(other.face.markings, w.face.markings)
             self.assertFalse(other.twilight_bands.isEnabled())
@@ -320,17 +426,17 @@ class Model(unittest.TestCase):
         from math import radians
 
         app = QApplication.instance() or QApplication([])
-        both = dials.Markings(hide_old_czech=True, hide_german=True)
+        both = dials.Markings(show_old_czech=False, show_german=False)
         for lat in (0, -12, 50):
             for flags in (
                 both,
-                replace(both, hide_german=False),
-                replace(both, hide_old_czech=False),
+                replace(both, show_german=True),
+                replace(both, show_old_czech=True),
             ):
                 disk = layer(1000, dials.backdrop, radians(lat), True, flags)
                 for radius, hidden, colour in (
-                    (391, flags.hide_german, "#1b3140"),
-                    (449, flags.hide_old_czech, dials.D),
+                    (391, not flags.show_german, "#1b3140"),
+                    (449, not flags.show_old_czech, dials.D),
                 ):
                     # Sample between the hour markers, clear of the numerals.
                     x = 500 + round(radius * 0.0654)
@@ -343,7 +449,14 @@ class Model(unittest.TestCase):
                         disk.pixelColor(x, y).name(), sky if hidden else colour
                     )
         s = state(datetime(2026, 3, 20, 12, tzinfo=CET))
-        bare = dials.Layers(sun=False, moon=False, hand=False, zodiac=False)
+        bare = dials.Layers(
+            sun=False,
+            moon=False,
+            hand=False,
+            zodiac=False,
+            show_star=False,
+            show_outer_zodiac=False,
+        )
         blank = layer(500, lambda p: None)
         for gothic in (True, False):
             self.assertEqual(layer(500, dials.arms, s, gothic, bare, (), both), blank)
@@ -935,11 +1048,16 @@ class Model(unittest.TestCase):
                 True,
                 True,
                 True,
-                hide_babylonian=True,
-                hide_horizon=True,
-                hide_tropics=True,
-                hide_old_czech=True,
-                hide_german=True,
+                show_babylonian=False,
+                show_horizon=False,
+                show_tropics=False,
+                show_old_czech=False,
+                show_german=False,
+                show_twilight=False,
+                show_night=False,
+                show_earth=False,
+                show_star=False,
+                show_outer_zodiac=False,
                 info_time=False,
                 info_mode=False,
             )
@@ -1050,11 +1168,16 @@ class Model(unittest.TestCase):
             expected = dict(
                 old,
                 **dict.fromkeys(BUBBLE_SECTIONS, True),
-                hide_babylonian=False,
-                hide_horizon=False,
-                hide_tropics=False,
-                hide_old_czech=False,
-                hide_german=False,
+                show_babylonian=True,
+                show_horizon=True,
+                show_tropics=True,
+                show_old_czech=True,
+                show_german=True,
+                show_twilight=True,
+                show_night=True,
+                show_earth=True,
+                show_star=True,
+                show_outer_zodiac=True,
             )
             self.assertEqual(
                 [json.loads(r["settings"]) for r in store.profiles()], [expected] * 2
@@ -1079,6 +1202,16 @@ class Model(unittest.TestCase):
             with patch.object(d, "confirm", return_value=True):
                 d.save.click()
                 self.assertEqual(d.selected, p)
+        d.current = Profile(show_night=False)
+        with patch.object(d, "ask_name", side_effect=AssertionError), patch.object(
+            d, "confirm", side_effect=[False, True]
+        ):
+            d.update_button.click()
+            self.assertEqual(d.selected, p)
+            d.update_button.click()
+            self.assertEqual(d.selected, d.current)
+            self.assertEqual(d.rows[d.items.currentRow()]["id"], ident)
+            self.assertEqual(d.items.currentItem().text(), "Zimní")
         with patch.object(d, "ask_name", return_value="Winter"):
             d.rename.click()
         self.assertEqual(store.profiles()[0]["id"], ident)
@@ -1086,6 +1219,7 @@ class Model(unittest.TestCase):
         with patch.object(d, "confirm", return_value=True):
             d.delete.click()
         self.assertFalse(store.profiles())
+        self.assertFalse(d.update_button.isEnabled())
         self.assertFalse(d.load.isEnabled())
         store.save_profile("Invalid", '{"sun":"yes"}')
         d.reload()
@@ -1167,11 +1301,10 @@ class Model(unittest.TestCase):
                 w.twilight_bands,
                 w.planets,
                 w.analemma,
-                *w.marking_boxes.values(),
             )
             for box in options:
                 box.setChecked(True)
-            for box in w.layer_boxes.values():
+            for box in (*w.layer_boxes.values(), *w.marking_boxes.values()):
                 box.setChecked(False)
             before = w.now(), w.speed, w.rate.currentIndex(), w.home
             with patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel):

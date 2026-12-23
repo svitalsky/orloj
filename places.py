@@ -165,6 +165,23 @@ GROUPS = {
 }
 
 
+OLD_MARKINGS = ("babylonian", "horizon", "tropics", "old_czech", "german")
+
+
+def upgrade_layers(data):
+    """Convert visibility flags once, preserving any already independent choices."""
+    for name in OLD_MARKINGS:
+        hidden = data.pop("hide_" + name, False)
+        data.setdefault(
+            "show_" + name, not hidden if isinstance(hidden, bool) else hidden
+        )
+    data.setdefault("show_twilight", data["show_horizon"])
+    data.setdefault("show_night", data["show_twilight"])
+    data.setdefault("show_earth", True)
+    for name in ("show_star", "show_outer_zodiac"):
+        data.setdefault(name, data.get("zodiac", True))
+
+
 class Store:
     def __init__(self, path=DATABASE):
         self.db = sqlite3.connect(path)
@@ -248,7 +265,7 @@ class Store:
                         self.db.execute(
                             "ALTER TABLE locations ADD COLUMN notes TEXT NOT NULL DEFAULT ''"
                         )
-                if version < 9:
+                if version < 11:
                     # Preserve profile IDs, unknown fields and any existing choices.
                     for row in self.profiles():
                         try:
@@ -266,19 +283,12 @@ class Store:
                             "info_mode",
                         ):
                             data.setdefault(section, True)
-                        for key_name in (
-                            "hide_babylonian",
-                            "hide_horizon",
-                            "hide_tropics",
-                            "hide_old_czech",
-                            "hide_german",
-                        ):
-                            data.setdefault(key_name, False)
+                        upgrade_layers(data)
                         self.db.execute(
                             "UPDATE profiles SET settings=? WHERE id=?",
                             (json.dumps(data), row["id"]),
                         )
-                    self.db.execute("PRAGMA user_version=9")
+                    self.db.execute("PRAGMA user_version=11")
         except Exception:
             self.db.close()
             raise
