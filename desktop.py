@@ -150,7 +150,7 @@ BUBBLE_SECTIONS = {
         ),
     ),
     "info_seasons": ("Equinoxes and solstices", SEASON_NAMES),
-    "info_mode": ("Astrolabe mode", ("Playback", "Projection", "Model")),
+    "info_mode": ("Astrolabe mode", ("Playback", "Projection", "Model", "Start date")),
 }
 
 
@@ -353,9 +353,13 @@ class InfoBubble(QWidget):
                 PROJECTIONS[2 if c.place.southern else 1]
             )
             model = c.model.currentText()
-            if model != SKY:
-                model += f"   ·   Start {c.calendar.label(c.gear_date).text()}"
             self.fields["Model"][1].setText(model)
+            for field in self.fields["Start date"]:
+                field.setVisible(model != SKY)
+            if model != SKY:
+                self.fields["Start date"][1].setText(
+                    c.calendar.label(c.gear_date).text()
+                )
         area = host.screen().availableGeometry()
         width = min(450, area.width())
         self.setFixedWidth(width)

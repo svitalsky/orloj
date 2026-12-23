@@ -913,7 +913,7 @@ right-click menu. To choose what appears, press `S` and open **Info bubble secti
 | Astronomical clock times | Old Czech, star and Babylonian time |
 | Daylight and twilight | Daylight, dawn, dusk, twilight phases and astronomical night |
 | Equinoxes and solstices | Dates and times of the four events in the displayed year |
-| Astrolabe mode | Playback, projection and model |
+| Astrolabe mode | Playback, projection, model and gear start date when applicable |
 
 All six sections are enabled by default. Saving a
 profile records your choices. **Defaults…** turns all six back on and
@@ -992,8 +992,8 @@ in the information bubble.
 The bubble updates while the clock runs. **Playback** shows **Live**,
 **Paused** or the selected speed. **Projection** shows
 **Northern (Prague)** or **Southern**, even when the location is set
-to **Automatic**. **Model** shows the selected model
-and includes the start date for either gear model.
+to **Automatic**. For **Medieval gears** and **Modern gears**, **Start date**
+appears on its own line below **Model**. **Sky** omits this line.
 The bubble sits above the ornament and follows **Keep below other windows**.
 You can leave it open while working in another application. Left-click
 anywhere on the bubble to dismiss it, even when the dial is covered.

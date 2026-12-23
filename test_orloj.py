@@ -1631,7 +1631,9 @@ class Model(unittest.TestCase):
                     names = BUBBLE_SECTIONS[key][1]
                     for name in names:
                         for field in b.fields[name]:
-                            self.assertEqual(field.isVisible(), flag, name)
+                            self.assertEqual(
+                                field.isVisible(), flag and name != "Start date", name
+                            )
                 if not any(flags):
                     self.assertLess(b.height(), 150)
             w.apply_profile(Profile())
@@ -3025,8 +3027,14 @@ class Model(unittest.TestCase):
         w.gear_date = date(2027, 3, 14)
         for name in ("Medieval gears", "Modern gears"):
             w.model.setCurrentText(name)
-            self.assertIn(name, value("Model"))
-            self.assertIn("14. 03. 2027", value("Model"))
+            self.assertEqual(value("Model"), name)
+            self.assertEqual(value("Start date"), "14. 03. 2027")
+            self.assertTrue(all(f.isVisible() for f in b.fields["Start date"]))
+        w.calendar_mode.setCurrentText("Julian")
+        self.assertEqual(value("Start date"), "01. 03. 2027 (Julian)")
+        w.calendar_mode.setCurrentText("Automatic")
+        w.model.setCurrentText("Sky")
+        self.assertTrue(all(f.isHidden() for f in b.fields["Start date"]))
         w.set_place(next(p for p, r in CITIES if p.name == "Tromsø"))
         self.assertEqual(value("Daylight"), "Polar day")
         for key in ("Dawn", "Dusk", "Dawn stages", "Dusk stages"):
