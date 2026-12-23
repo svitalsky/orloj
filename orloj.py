@@ -820,7 +820,9 @@ class Clock(QWidget):
         self.layer_boxes["hand"].setToolTip(
             "The T-ended counterarm appears only with the standard time ring."
         )
-        self.layer_boxes["zodiac"].setToolTip("Includes the seasonal cross.")
+        self.layer_boxes["zodiac"].setToolTip(
+            "Hiding the zodiac also hides the star bar, outer zodiac ring and planets."
+        )
         self.layer_boxes["show_outer_zodiac"].setToolTip(
             "Tick marks divide each zodiac sign into six equal parts."
         )
@@ -828,8 +830,15 @@ class Clock(QWidget):
             small_sun=self.small_sun.isChecked(),
             **{key: box.isChecked() for key, box in self.layer_boxes.items()},
         )
-        self.planets.setEnabled(self.face.layers.zodiac)
-        self.planets.setStyleSheet("QCheckBox:disabled {color:#869399}")
+        zodiac = self.layer_boxes["zodiac"]
+        for dependent in (
+            self.layer_boxes["show_star"],
+            self.layer_boxes["show_outer_zodiac"],
+            self.planets,
+        ):
+            dependent.setEnabled(zodiac.isChecked())
+            dependent.setStyleSheet("QCheckBox:disabled {color:#869399}")
+            zodiac.toggled.connect(dependent.setEnabled)
         self.planets.setToolTip(
             "Planets are visible only when the zodiac ring is shown."
         )
@@ -857,7 +866,7 @@ class Clock(QWidget):
             "Show the Moon, its phase and its supporting bar."
         )
         self.layer_boxes["show_star"].setToolTip(
-            "Show the star time pointer independently of the zodiac ring."
+            "Show the star time pointer when the zodiac ring is visible."
         )
 
         def checks(index, controls):
@@ -1720,7 +1729,6 @@ class Clock(QWidget):
         self.face.layers = replace(self.face.layers, **{name: enabled})
         self.settings.setValue("layers/" + name, enabled)
         if name == "zodiac":
-            self.planets.setEnabled(enabled)
             self.refresh()
         else:
             self.face.update()

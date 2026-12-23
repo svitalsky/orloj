@@ -145,7 +145,7 @@ or its settings no longer match.
 
 Press `S` and choose **Profiles…** to save or recall exactly the settings
 listed in the defaults table above. For example, to demonstrate Babylonian
-hours, enable **Small Sun**, hide the Moon, hand and all three zodiac parts, then choose
+hours, enable **Small Sun**, hide the Moon, hand and zodiac ring, then choose
 **Profiles…** → **Save current…** and enter a name.
 
 [![Example settings profiles](screenshots/profiles.png)](screenshots/profiles.png)
@@ -564,15 +564,17 @@ Press `S` to open **Settings**. Each of the layers described below starts visibl
   counterarm appears only when the standard time ring is also visible.
 - **Show zodiac ring** controls the twelve signs, their divisions and the
   seasonal cross joining the equinoxes and solstices.
-  Planets require this ring. Hiding it preserves your planet setting.
+  Hiding the ring also hides the star bar, outer zodiac ring and planets.
+  Their checkboxes are disabled until you show the zodiac again. Each
+  retains its previous setting.
 - **Show bar with star** controls the pointer for star time.
 - **Show outer zodiac ring** controls the narrow rim and its tick marks.
   Each 30° sign has six 5° divisions. The Sun takes about five days to
   cross each division.
 
 The three parts of the zodiac rotate together. The top row below shows
-all three together and the signs with the seasonal cross. The bottom row shows the star
-bar alone and the outer rim with its tick marks.
+all three together and the signs with the seasonal cross. The bottom row shows
+the zodiac with the star bar on the left and with the outer rim on the right.
 
 ![Four combinations of zodiac parts, with and without Earth, horizon and twilight](screenshots/zodiac-layers.png)
 
@@ -614,7 +616,7 @@ Tick **Small Sun** beside **Show Sun** to use a small golden dot in both
 easier to see which Babylonian hour contains the Sun on short winter
 days. The option is off by default. Hiding the Sun preserves your choice.
 
-For a demonstration, clear the Sun, Moon, hand and all three zodiac checkboxes to reveal the Earth, the hour
+For a demonstration, clear the Sun, Moon, hand and zodiac ring checkboxes to reveal the Earth, the hour
 scales and the curves of the dial. Show just the Sun to follow its path
 across the sky. Then add the zodiac to see which sign the Sun occupies.
 
@@ -642,7 +644,7 @@ the *equation of time*. Longitude shifts the whole figure relative to the hand.
 
 In Kashgar (39.47° N, 75.99° E), choose **Asia/Shanghai** and standard time.
 At noon the hand points straight up, but the Sun is still nearly three hours
-short of the meridian. Hide the Moon and all three zodiac parts to make the separation clear.
+short of the meridian. Hide the Moon and zodiac ring to make the separation clear.
 
 ### The Sun in the zodiac
 

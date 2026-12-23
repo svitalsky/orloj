@@ -579,7 +579,7 @@ def arms(p, s, gothic=False, layers=Layers(), trajectory=(), markings=Markings()
             a = i * 15 + 7.5
             poly(p, [pt(a, 439), pt(a + 0.6, 449), pt(a, 459), pt(a - 0.6, 449)], L)
     p.restore()
-    if layers.zodiac or layers.show_star or layers.show_outer_zodiac:
+    if layers.zodiac:
         p.save()
         p.rotate(s.zodiac)
         zodiac(
@@ -609,7 +609,7 @@ def arms(p, s, gothic=False, layers=Layers(), trajectory=(), markings=Markings()
         p.restore()
     if layers.hand and markings.show_german:
         draw_hour_index(p, s)
-    if layers.hand or layers.moon or layers.show_star or layers.zodiac:
+    if layers.hand or layers.moon or layers.zodiac:
         circle(p, 19, B, L, 3)
         circle(p, 11, L, G, 2)
 

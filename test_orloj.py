@@ -195,7 +195,12 @@ class Model(unittest.TestCase):
                     *flags[:4], show_star=flags[4], show_outer_zodiac=flags[5]
                 ),
             )
-            self.assertEqual(w.planets.isEnabled(), flags[3])
+            for control in (
+                w.planets,
+                w.layer_boxes["show_star"],
+                w.layer_boxes["show_outer_zodiac"],
+            ):
+                self.assertEqual(control.isEnabled(), flags[3])
             self.assertEqual(bool(w.face.s.planets), flags[3])
             self.assertTrue(w.planets.isChecked())
             image = layer(400, dials.arms, s, True, w.face.layers)
@@ -203,9 +208,23 @@ class Model(unittest.TestCase):
             if not flags[3]:
                 self.assertEqual(
                     image,
-                    layer(400, dials.arms, replace(s, planets=()), True, w.face.layers),
+                    layer(
+                        400,
+                        dials.arms,
+                        replace(s, planets=()),
+                        True,
+                        replace(
+                            w.face.layers, show_star=False, show_outer_zodiac=False
+                        ),
+                    ),
                 )
-        self.assertEqual(len(images), 64)
+        # Eight combinations without a zodiac, 32 with its optional details.
+        self.assertEqual(len(images), 40)
+        w.layer_boxes["show_outer_zodiac"].setChecked(False)
+        for enabled in (False, True):
+            w.layer_boxes["zodiac"].setChecked(enabled)
+            self.assertTrue(w.layer_boxes["show_star"].isChecked())
+            self.assertFalse(w.layer_boxes["show_outer_zodiac"].isChecked())
         for box in w.layer_boxes.values():
             box.setChecked(False)
         bare = layer(1000, dials.arms, s, True, w.face.layers)
