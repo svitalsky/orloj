@@ -19,7 +19,6 @@ from PySide6.QtCore import (
     QStandardPaths,
     Qt,
     QTimer,
-    QSettings,
     QRectF,
     QUrl,
     QSignalBlocker,
@@ -59,7 +58,8 @@ from PySide6.QtWidgets import (
 )
 from model import analemma, seasons, DEFAULT_GEAR_DATE, state, index, CET, polar_status
 from list_navigation import connect_search_arrows
-from places import HOME, Place, Store, DATABASE, OLD_MARKINGS, upgrade_layers
+from places import HOME, Place, Store, DATABASE
+from preferences import Preferences
 from profiles import Profile, ProfilesDialog
 from location_dialog import LocationDialog
 import dials
@@ -440,74 +440,14 @@ def backup_directory():
     return folder if folder and Path(folder).is_dir() else ""
 
 
-def migrate_preferences(directory):
-    old = directory / "Praha.conf"
-    new = directory / "orloj.conf"
-    if not old.is_file():
-        return
-    if not new.exists():
-        # A same-directory rename preserves all bytes and file permissions.
-        old.rename(new)
-        return
-
-    # Keep newer choices when both files exist.
-    source = QSettings(str(old), QSettings.NativeFormat)
-    target = QSettings(str(new), QSettings.NativeFormat)
-    source.setFallbacksEnabled(False)
-    target.setFallbacksEnabled(False)
-    keys = source.allKeys()
-    target.sync()
-    if source.status() != QSettings.NoError or target.status() != QSettings.NoError:
-        raise OSError("Cannot read preferences for migration")
-    for key in keys:
-        if not target.contains(key):
-            target.setValue(key, source.value(key))
-    target.sync()
-    if target.status() != QSettings.NoError:
-        raise OSError(f"Cannot save preferences to {new}")
-    old.unlink()
-
-
-def migrate_layers(settings):
-    settings.beginGroup("layers")
-    try:
-        keys = set(settings.childKeys())
-        legacy = {"hide_" + name for name in OLD_MARKINGS}
-        if (
-            not (keys & legacy)
-            and {"show_star", "show_outer_zodiac", "show_twilight", "show_night"}
-            <= keys
-        ):
-            return
-        data = {
-            key: settings.value(key, type=bool)
-            for key in keys
-            if key.startswith(("hide_", "show_")) or key == "zodiac"
-        }
-        upgrade_layers(data)
-        for key in data.keys() - keys:
-            settings.setValue(key, data[key])
-        for key in keys & legacy:
-            settings.remove(key)
-    finally:
-        settings.endGroup()
-    settings.sync()
-
-
 class Clock(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Pražský orloj")
         self.help_window = None
         self.ornament = None
-        if sys.platform.startswith("linux"):
-            root = QStandardPaths.writableLocation(QStandardPaths.GenericConfigLocation)
-            try:
-                migrate_preferences(Path(root) / "Orloj")
-            except OSError as exc:
-                print(f"Orloj: preferences migration failed: {exc}", file=sys.stderr)
-        self.settings = QSettings("Orloj", "orloj")
-        migrate_layers(self.settings)
+        self.store = Store(DATABASE)
+        self.settings = Preferences(self.store.db, backups.DEFAULTS)
         self.setStyleSheet("""
         QWidget {background:#101820;color:#efdbb6;font:14px 'DejaVu Sans'}
         QLabel#time {font:bold 19px 'DejaVu Serif';color:#ffdc95}
@@ -1162,6 +1102,10 @@ class Clock(QWidget):
         )
 
     def apply_profile(self, profile):
+        with self.settings.transaction():
+            self._apply_profile(profile)
+
+    def _apply_profile(self, profile):
         self.gear_date = date.fromisoformat(profile.gear_date)
         self.settings.setValue("gearDate", profile.gear_date)
         self.model.setCurrentText(profile.model)
@@ -1188,21 +1132,19 @@ class Clock(QWidget):
 
     def show_profiles(self):
         try:
-            store = Store()
-            try:
-                dialog = ProfilesDialog(self.preferences, store, self.current_profile())
-                selected_id = self.profile_picker.currentData()
-                if selected_id is not None:
-                    dialog.reload(selected_id)
-                if dialog.exec():
-                    selected_id = dialog.rows[dialog.items.currentRow()]["id"]
-                    self.apply_profile(dialog.selected)
-                elif dialog.saved_id is not None:
-                    selected_id = dialog.saved_id
-                self.fill_profiles(dialog.rows, selected_id)
-                dialog.deleteLater()
-            finally:
-                store.db.close()
+            dialog = ProfilesDialog(
+                self.preferences, self.store, self.current_profile()
+            )
+            selected_id = self.profile_picker.currentData()
+            if selected_id is not None:
+                dialog.reload(selected_id)
+            if dialog.exec():
+                selected_id = dialog.rows[dialog.items.currentRow()]["id"]
+                self.apply_profile(dialog.selected)
+            elif dialog.saved_id is not None:
+                selected_id = dialog.saved_id
+            self.fill_profiles(dialog.rows, selected_id)
+            dialog.deleteLater()
         except (sqlite3.Error, OSError, ValueError, TypeError, KeyError) as exc:
             QMessageBox.warning(self.preferences, "Cannot open profiles", str(exc))
 
@@ -1264,9 +1206,7 @@ class Clock(QWidget):
             ):
                 return
         try:
-            store = Store()
-            with closing(store.db):
-                backups.write_backup(target, self.settings, store)
+            backups.write_backup(target, self.settings, self.store)
         except Exception as exc:
             QMessageBox.warning(self.preferences, "Export failed", str(exc))
 
@@ -1305,9 +1245,7 @@ class Clock(QWidget):
         backup, self.pending_import = self.pending_import, None
         try:
             with closing(backup[2].db):
-                store = Store()
-                with closing(store.db):
-                    backups.restore(self, store, backup)
+                backups.restore(self, self.store, backup)
         except Exception as exc:
             QMessageBox.warning(self.ornament or self, "Import failed", str(exc))
             return
@@ -1316,17 +1254,11 @@ class Clock(QWidget):
         )
 
     def refresh_profiles(self, *, startup=False):
-        rows = []
-        if DATABASE.exists():
-            try:
-                store = Store()
-                try:
-                    rows = store.profiles()
-                finally:
-                    store.db.close()
-            except (sqlite3.Error, OSError) as exc:
-                print(f"Orloj: cannot list profiles: {exc}", file=sys.stderr)
-                return
+        try:
+            rows = self.store.profiles()
+        except sqlite3.Error as exc:
+            print(f"Orloj: cannot list profiles: {exc}", file=sys.stderr)
+            return
         if startup:
             self.restore_selection(
                 rows, self.settings.value("selectedProfile", "", type=str), startup=True
@@ -1912,12 +1844,12 @@ def main():
     if lock is None:
         return 0
     app = QApplication(sys.argv)
-    if DATABASE.exists():
-        try:
-            Store().db.close()
-        except (sqlite3.Error, OSError) as exc:
-            QMessageBox.warning(None, "Cannot open saved profiles", str(exc))
-    clock = Clock()
+    try:
+        clock = Clock()
+    except (sqlite3.Error, OSError, ValueError, TypeError) as exc:
+        QMessageBox.critical(None, "Cannot load Orloj data", f"{DATABASE}\n{exc}")
+        lock.unlock()
+        return 1
     if "--desktop" in sys.argv or (
         "--window" not in sys.argv
         and clock.settings.value("desktop/active", False, type=bool)
@@ -1928,6 +1860,7 @@ def main():
     try:
         return app.exec()
     finally:
+        clock.store.db.close()
         lock.unlock()
 
 

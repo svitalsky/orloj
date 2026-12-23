@@ -452,16 +452,18 @@ Changes to saved locations, notes, stars and categories take effect immediately.
 
 ### Location database
 
-The first time you open **Location…** or **Profiles…**, the app creates
+On first launch, Orloj creates the personal database
 `locations/locations.sqlite3` from the bundled `locations/catalogue.sqlite3`.
-Opening either dialogue after an upgrade adds missing tables and presets while preserving
+At startup Orloj adds missing tables and presets while preserving
 your saved locations, notes, favorites and category assignments.
 On first setup, the app imports any existing `locations/custom.json` once and leaves the file
 untouched. If moving from a JSON installation to a new directory, copy
-that file into `locations/` before opening the dialogue for the first time.
+that file into `locations/` before the first launch.
 
 For future moves, close the app and copy `locations/locations.sqlite3`.
-This file holds your locations, notes, favorites, categories and named settings profiles. The release
+This file holds your locations, notes, favorites, categories, named profiles
+and all persistent preferences, including window geometry. The application
+needs write access to the `locations/` directory. The release
 archive contains only the starter catalogue. The local
 `locations/.gitignore` excludes the personal database and its SQLite
 journal files from Git.
@@ -804,7 +806,8 @@ and memberships, changes to predefined locations, and all named profiles.
 Each profile keeps its Sky or Gears model and its Gears start date. The
 archive is unencrypted and may contain private notes and coordinates.
 
-Choose **Import…** and select an Orloj backup ZIP to restore it. Orloj
+Choose **Import…** and select an Orloj backup ZIP to restore it. Backups
+exported by Orloj 1.26 and later use the same format. Orloj
 checks the file and asks for confirmation before replacing your data.
 **This is a full replacement.** Locations, profiles and other personal
 entries absent from the backup will be removed. Export a copy of your
@@ -829,8 +832,15 @@ Gothic numerals are the default on first launch. The clock remembers the active 
 geometry. It also saves the ornament’s text visibility and window preferences.
 Quitting in ornament mode restores the ornament on the next launch.
 Otherwise the clock opens in the normal window. Playback always starts in **Live**. The model starts in **Sky** unless
-a selected profile restores **Gears**. On Linux, Qt saves preferences in
-`~/.config/Orloj/orloj.conf` by default.
+a selected profile restores **Gears**.
+
+Orloj stores the current settings in the `preferences` table of
+`locations/locations.sqlite3`. Named profiles remain independent snapshots.
+When Orloj first adds this table, it automatically imports the previous Qt
+preferences (on Linux, normally `~/.config/Orloj/orloj.conf`). If an older
+`Praha.conf` also exists, the newer file takes precedence for shared keys.
+Orloj leaves the old files untouched and ignores them on subsequent launches
+with that database.
 
 Use `--window` or `--desktop` to override the saved startup mode.
 

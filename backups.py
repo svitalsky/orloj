@@ -9,7 +9,7 @@ from pathlib import Path
 import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from PySide6.QtCore import QByteArray, QPoint, QSettings
+from PySide6.QtCore import QByteArray, QPoint
 from PySide6.QtWidgets import QWidget
 
 from places import BUILTIN_CATEGORIES, CITIES, HOME, Place, Store
@@ -57,8 +57,6 @@ def require(condition, message="Invalid or incomplete Orloj backup."):
 
 
 def preferences(settings):
-    settings.sync()
-    require(settings.status() == QSettings.NoError, "Cannot read the settings file.")
     result = {
         k: settings.value(k, default, type=type(default))
         for k, default in DEFAULTS.items()
@@ -291,19 +289,29 @@ def apply_preferences(clock, values, profile):
         clock.restoreGeometry(values["geometry"])
     if values["desktop/active"]:
         clock.toggle_desktop()
-    cfg.sync()
-    require(cfg.status() == QSettings.NoError, "Cannot save preferences.")
 
 
 def restore(clock, store, backup):
     values, profile, stage = backup
     before = decode_preferences(preferences(clock.settings))
+    changed = False
     try:
         with store.db:
             store.db.execute("BEGIN IMMEDIATE")
             replace_tables(store.db, stage.db)
+            changed = True
             apply_preferences(clock, values, profile)
+            clock.restore_selection(store.profiles(), values.get("selectedProfile", ""))
     except Exception:
-        apply_preferences(clock, *before)
+        if changed:
+            # Restore the widgets. Discard writes triggered by their signals,
+            # since SQLite has already restored the exact previous rows.
+            store.db.execute("BEGIN")
+            try:
+                apply_preferences(clock, *before)
+                clock.restore_selection(
+                    store.profiles(), before[0].get("selectedProfile", "")
+                )
+            finally:
+                store.db.rollback()
         raise
-    clock.restore_selection(store.profiles(), values.get("selectedProfile", ""))

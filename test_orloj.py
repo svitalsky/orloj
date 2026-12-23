@@ -12,6 +12,16 @@ from orloj import QApplication, Clock, QTimer
 
 
 class Model(unittest.TestCase):
+    def setUp(self):
+        from pathlib import Path
+        from unittest.mock import patch
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        database = patch("orloj.DATABASE", Path(folder.name) / "locations.sqlite3")
+        database.start()
+        self.addCleanup(database.stop)
+
     def test_planet_positions(self):
         from dataclasses import replace
         from PySide6.QtGui import QTransform
@@ -336,7 +346,9 @@ class Model(unittest.TestCase):
         self.assertIsNone(light_intervals(winter, replace(HOME, lat=90))[2])
 
     def test_visibility_upgrade(self):
-        from orloj import migrate_layers
+        from preferences import Preferences
+        import backups
+        from unittest.mock import patch
         from places import Store, OLD_MARKINGS
         from profiles import Profile
         from PySide6.QtCore import QSettings
@@ -355,7 +367,9 @@ class Model(unittest.TestCase):
             store.db.execute("PRAGMA user_version=9")
             store.db.close()
             store = Store(path)
-            migrate_layers(ini)
+            with patch("preferences.QSettings", return_value=ini) as qt:
+                qt.NoError = QSettings.NoError
+                ini = Preferences(store.db, backups.DEFAULTS)
             raw = json.loads(store.profiles()[0]["settings"])
             profile = Profile.decode(json.dumps(raw))
             self.assertEqual(
@@ -371,13 +385,15 @@ class Model(unittest.TestCase):
                 ),
             )
             self.assertFalse(any(k.startswith("hide_") for k in raw))
-            self.assertFalse(any(k.startswith("layers/hide_") for k in ini.allKeys()))
+            self.assertFalse(
+                any(ini.contains("layers/hide_" + k) for k in OLD_MARKINGS)
+            )
             for k, v in raw.items():
                 if k.startswith("show_"):
                     self.assertTrue(ini.contains("layers/" + k))
                     self.assertEqual(ini.value("layers/" + k, type=bool), v)
             ini.setValue("layers/show_star", True)
-            migrate_layers(ini)
+            ini = Preferences(store.db, backups.DEFAULTS)
             self.assertTrue(ini.value("layers/show_star", type=bool))
             store.db.close()
 
@@ -413,13 +429,9 @@ class Model(unittest.TestCase):
         from itertools import product
         from orloj import layer, dials
         from unittest.mock import patch
-        from PySide6.QtCore import QSettings
 
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ):
+        with tempfile.TemporaryDirectory() as folder:
             w = Clock()
             w.twilight_bands.setChecked(True)
             images = set()
@@ -1001,27 +1013,39 @@ class Model(unittest.TestCase):
                 w.timer.stop()
 
     def test_preference_migration(self):
-        from pathlib import Path
-        from orloj import migrate_preferences
-        from PySide6.QtCore import QSettings
+        from PySide6.QtCore import QSettings, QPoint, QByteArray
+        from unittest.mock import patch
+        from preferences import Preferences
+        from places import Store
+        import backups
 
+        store = Store(":memory:")
+        self.addCleanup(store.db.close)
         with tempfile.TemporaryDirectory() as folder:
-            directory = Path(folder)
-            old = directory / "Praha.conf"
-            new = directory / "orloj.conf"
-            data = b"[General]\nlayout=2\n[desktop]\nevery=true\n"
-            old.write_bytes(data)
-            migrate_preferences(directory)
-            self.assertFalse(old.exists())
-            self.assertEqual(new.read_bytes(), data)
-            old.write_bytes(b"[General]\nlayout=1\nview=2\n")
-            migrate_preferences(directory)
-            self.assertFalse(old.exists())
-            migrate_preferences(directory)
-            settings = QSettings(str(new), QSettings.NativeFormat)
-            self.assertEqual(settings.value("layout", type=int), 2)
-            self.assertEqual(settings.value("view", type=int), 2)
-            self.assertTrue(settings.value("desktop/every", type=bool))
+            old = QSettings(folder + "/Praha.conf", QSettings.IniFormat)
+            new = QSettings(folder + "/orloj.conf", QSettings.IniFormat)
+            old.setValue("view", 2)
+            old.setValue("layout", 1)
+            new.setValue("layout", 2)
+            new.setValue("desktop/every", False)
+            new.setValue("desktop/position", QPoint(-32, 49))
+            new.setValue("geometry", QByteArray(b"\x00\xff"))
+            new.setValue("selectedProfile", "Žlutý")
+            with patch("preferences.QSettings", side_effect=[old, new]) as qt:
+                qt.NoError = QSettings.NoError
+                cfg = Preferences(store.db, backups.DEFAULTS)
+                self.assertEqual(cfg.value("view"), 2)
+                self.assertEqual(cfg.value("layout"), 2)
+                self.assertIs(cfg.value("desktop/every"), False)
+                self.assertEqual(cfg.value("desktop/position"), QPoint(-32, 49))
+                self.assertEqual(cfg.value("geometry"), QByteArray(b"\x00\xff"))
+                self.assertEqual(cfg.value("selectedProfile"), "Žlutý")
+                cfg.setValue("view", 0)
+                cfg.remove("selectedProfile")
+                again = Preferences(store.db, backups.DEFAULTS)
+                self.assertEqual(again.value("view"), 0)
+                self.assertFalse(again.contains("selectedProfile"))
+                self.assertEqual(qt.call_count, 2)
 
     def test_settings_window_mode(self):
         from PySide6.QtCore import Qt
@@ -1072,15 +1096,11 @@ class Model(unittest.TestCase):
         from pathlib import Path
         from zipfile import ZipFile
         from unittest.mock import patch
-        from PySide6.QtCore import QSettings
         from places import Store, HOME
         from profiles import Profile
 
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ):
+        with tempfile.TemporaryDirectory() as folder:
             w = Clock()
             w.show()
             store = Store(":memory:")
@@ -1125,8 +1145,7 @@ class Model(unittest.TestCase):
             w.info_timeout.setValue(80)
             w.freeze(datetime(2025, 9, 2, 15, tzinfo=CET))
             t = w.now()
-            target = Store(":memory:")
-            self.addCleanup(target.db.close)
+            target = w.store
             target.category("Discard")
             backup = backups.read_backup(path)
             self.addCleanup(backup[2].db.close)
@@ -1141,6 +1160,45 @@ class Model(unittest.TestCase):
             self.assertIsNotNone(w.ornament)
             w.toggle_desktop()
             w.close()
+
+    def test_failed_import_rolls_back_preferences_and_profiles(self):
+        from unittest.mock import patch
+        from profiles import Profile
+        from places import Store
+        import backups
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.info_timeout.setValue(49)
+        w.store.save_profile("Keep", Profile().encode())
+        staged = Store(":memory:")
+        self.addCleanup(staged.db.close)
+        staged.save_profile("Discard", Profile().encode())
+        raw = backups.preferences(w.settings)
+        raw["desktop/infoTimeout"] = 80
+        backup = (*backups.decode_preferences(raw), staged)
+
+        def rows():
+            return [
+                tuple(r)
+                for r in w.store.db.execute("SELECT * FROM preferences ORDER BY key")
+            ]
+
+        original = rows()
+        select = w.restore_selection
+
+        def fail_once(profiles, name):
+            if profiles[0]["name"] == "Discard":
+                raise ValueError("simulated failure")
+            select(profiles, name)
+
+        with patch.object(w, "restore_selection", side_effect=fail_once):
+            with self.assertRaisesRegex(ValueError, "simulated failure"):
+                backups.restore(w, w.store, backup)
+        self.assertEqual(rows(), original)
+        self.assertEqual(w.info_timeout.value(), 49)
+        self.assertEqual(w.store.profiles()[0]["name"], "Keep")
+        w.close()
 
     def test_backup_dialog_directories(self):
         from unittest.mock import patch
@@ -1165,7 +1223,6 @@ class Model(unittest.TestCase):
 
     def test_backup_validation_and_cancel(self):
         from PySide6.QtWidgets import QFileDialog, QMessageBox
-        from PySide6.QtCore import QSettings
         import backups, json
         from zipfile import ZipFile
         from unittest.mock import patch
@@ -1173,12 +1230,7 @@ class Model(unittest.TestCase):
         from places import Store
 
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ), patch(
-            "orloj.Store", side_effect=lambda: Store(Path(folder) / "local.sqlite3")
-        ):
+        with tempfile.TemporaryDirectory() as folder:
             w = Clock()
             path = folder + "/test.zip"
             with patch.object(QFileDialog, "getSaveFileName", return_value=(path, "")):
@@ -1206,19 +1258,13 @@ class Model(unittest.TestCase):
     def test_profile_selection_across_restarts(self):
         from pathlib import Path
         from unittest.mock import patch
-        from PySide6.QtCore import QSettings
         from places import Store
         from profiles import Profile
 
         app = QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            side_effect=lambda *args: QSettings(
-                folder + "/test.ini", QSettings.IniFormat
-            ),
-        ), patch("orloj.DATABASE", Path(folder) / "profiles.sqlite3") as path, patch(
-            "orloj.Store", side_effect=lambda: Store(path)
-        ):
+            "orloj.DATABASE", Path(folder) / "profiles.sqlite3"
+        ) as path:
             store = Store(path)
             self.addCleanup(store.db.close)
             gears = Profile(
@@ -1231,7 +1277,6 @@ class Model(unittest.TestCase):
             w.profile_picker.setCurrentIndex(w.profile_picker.findData(ident))
             w.info_timeout.setValue(49)
             w.close()
-            w.settings.sync()
             w = Clock()
             self.assertEqual(w.profile_picker.currentText(), "Žlutý")
             self.assertEqual(w.current_profile(), gears)
@@ -1239,14 +1284,12 @@ class Model(unittest.TestCase):
             w.cycle_gothic()
             w.cycle_gothic()
             w.close()
-            w.settings.sync()
             w = Clock()
             w.refresh_profiles()
             self.assertEqual(w.profile_picker.currentIndex(), -1)
             self.assertEqual(w.model.currentText(), "Sky")
             w.profile_picker.setCurrentIndex(w.profile_picker.findData(ident))
             w.close()
-            w.settings.sync()
             store.save_profile("Žlutý", Profile().encode(), ident)
             w = Clock()
             self.assertEqual(w.profile_picker.currentText(), "")
@@ -1256,18 +1299,14 @@ class Model(unittest.TestCase):
 
     def test_quick_profile(self):
         from unittest.mock import patch
-        from PySide6.QtCore import QSettings
         from pathlib import Path
         from profiles import Profile, ProfilesDialog
         from places import Store
 
         app = QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ), patch("orloj.DATABASE", Path(folder) / "profiles.sqlite3") as path, patch(
-            "orloj.Store", side_effect=lambda: Store(path)
-        ):
+            "orloj.DATABASE", Path(folder) / "profiles.sqlite3"
+        ) as path:
             w = Clock()
             w.show()
             picker = w.profile_picker
@@ -1331,19 +1370,13 @@ class Model(unittest.TestCase):
 
     def test_profile_roundtrip(self):
         from unittest.mock import patch
-        from PySide6.QtCore import QSettings
         from PySide6.QtWidgets import QInputDialog
         from profiles import Profile
         from places import Store, CITIES
         from pathlib import Path
 
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ), patch(
-            "orloj.Store", side_effect=lambda: Store(Path(folder) / "locations.sqlite3")
-        ):
+        with tempfile.TemporaryDirectory() as folder:
             w = Clock()
             self.assertEqual(w.defaults_button.text(), "Defaults…")
             self.assertEqual(w.current_profile(), Profile())
@@ -1435,15 +1468,11 @@ class Model(unittest.TestCase):
     def test_bubble_sections(self):
         from itertools import product
         from unittest.mock import patch
-        from PySide6.QtCore import QSettings
         from desktop import BUBBLE_SECTIONS
         from profiles import Profile
 
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ):
+        with tempfile.TemporaryDirectory() as folder:
             w = Clock()
             w.show()
             w.freeze(datetime(2026, 3, 20, 12, 30, tzinfo=CET))
@@ -1546,14 +1575,11 @@ class Model(unittest.TestCase):
         d.close()
 
     def test_settings_position_for_session(self):
-        from PySide6.QtCore import QPoint, QSettings
+        from PySide6.QtCore import QPoint
         from unittest.mock import patch
 
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ):
+        with tempfile.TemporaryDirectory() as folder:
             w = Clock()
             w.show()
             first, second = QPoint(48, 32), QPoint(120, 55)
@@ -1586,17 +1612,13 @@ class Model(unittest.TestCase):
 
     def test_settings_defaults(self):
         from unittest.mock import patch
-        from PySide6.QtCore import QSettings
         from PySide6.QtWidgets import QMessageBox
         from places import CITIES
         from model import DEFAULT_GEAR_DATE
         import dials
 
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ):
+        with tempfile.TemporaryDirectory() as folder:
             w = Clock()
             w.show()
             w.toggle_desktop()
@@ -1670,14 +1692,10 @@ class Model(unittest.TestCase):
 
     def test_numerals_require_old_czech_ring(self):
         from unittest.mock import patch
-        from PySide6.QtCore import QSettings
         from profiles import Profile
 
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ):
+        with tempfile.TemporaryDirectory() as folder:
             w = Clock()
             ring = w.marking_boxes["show_old_czech"]
             for gothic in (True, False):
@@ -1703,7 +1721,7 @@ class Model(unittest.TestCase):
 
     def test_settings_tabs_and_hints(self):
         from unittest.mock import patch
-        from PySide6.QtCore import QSettings, Qt
+        from PySide6.QtCore import Qt
         from PySide6.QtWidgets import (
             QWidget,
             QCheckBox,
@@ -1717,10 +1735,7 @@ class Model(unittest.TestCase):
         from places import Store
 
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ):
+        with tempfile.TemporaryDirectory() as folder:
             w = Clock()
             db = Store(":memory:")
             self.addCleanup(db.db.close)
@@ -1855,12 +1870,12 @@ class Model(unittest.TestCase):
         w.close()
 
     def test_controls(self):
-        from PySide6.QtCore import QSettings, Qt
+        from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
         from unittest.mock import patch
 
         app = QApplication.instance() or QApplication([])
-        settings = QSettings("Orloj", "orloj")
+        settings = Clock().settings
         settings.setValue("layout", 0)
         w = Clock()
         w.show()
@@ -1899,16 +1914,12 @@ class Model(unittest.TestCase):
 
     def test_personal_gear_default(self):
         from unittest.mock import patch
-        from PySide6.QtCore import QSettings
         from PySide6.QtWidgets import QPushButton, QDateEdit, QMessageBox
         from model import DEFAULT_GEAR_DATE
         from profiles import Profile
 
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ):
+        with tempfile.TemporaryDirectory() as folder:
             w = Clock()
             w.show()
             instant = datetime(2032, 2, 29, 12, tzinfo=CET)
@@ -2608,15 +2619,12 @@ class Model(unittest.TestCase):
 
     def test_ornament_day_keys(self):
         from unittest.mock import patch
-        from PySide6.QtCore import QSettings, Qt
+        from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
         from PySide6.QtWidgets import QMessageBox
 
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as folder, patch(
-            "orloj.QSettings",
-            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
-        ):
+        with tempfile.TemporaryDirectory() as folder:
             w = Clock()
             w.show()
             w.toggle_desktop()

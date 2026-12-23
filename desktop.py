@@ -578,14 +578,15 @@ class Ornament(QWidget):
 
     def save(self):
         cfg = self.clock.settings
-        for key, val in [
-            ("position", self.pos()),
-            ("diameter", self.diameter),
-            ("text", self.text),
-            ("below", self.below),
-            ("every", self.every),
-        ]:
-            cfg.setValue("desktop/" + key, val)
+        with cfg.transaction():
+            for key, val in [
+                ("position", self.pos()),
+                ("diameter", self.diameter),
+                ("text", self.text),
+                ("below", self.below),
+                ("every", self.every),
+            ]:
+                cfg.setValue("desktop/" + key, val)
 
     def header_text(self, width):
         c = self.clock
@@ -887,5 +888,4 @@ class Ornament(QWidget):
             self.clock.help_window.close()
         self.save()
         self.clock.settings.setValue("desktop/active", True)
-        self.clock.settings.sync()
         event.accept()
