@@ -793,6 +793,10 @@ floor in August.
 
 ## Exporting and importing saved data
 
+Both **Export…** and **Import…** open in your Downloads folder when available.
+On Linux, Orloj honours `XDG_DOWNLOAD_DIR`, including a custom path in
+`~/.config/user-dirs.dirs`.
+
 Press `S` and choose **Export…** at the bottom left of Settings. The ZIP
 contains one UTF-8 file, `orloj.json`. It includes your saved preferences,
 current and home locations, custom locations, notes, favourites, categories

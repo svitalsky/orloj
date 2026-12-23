@@ -429,6 +429,17 @@ RATES = {
 }
 
 
+def backup_directory():
+    # Qt reads user-dirs.dirs even when the shell exports no XDG variables.
+    override = os.environ.get("XDG_DOWNLOAD_DIR")
+    if override:
+        folder = Path(os.path.expandvars(override)).expanduser()
+        if folder.is_absolute() and folder.is_dir():
+            return str(folder)
+    folder = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)
+    return folder if folder and Path(folder).is_dir() else ""
+
+
 def migrate_preferences(directory):
     old = directory / "Praha.conf"
     new = directory / "orloj.conf"
@@ -1232,7 +1243,7 @@ class Clock(QWidget):
         path, _ = QFileDialog.getSaveFileName(
             self.preferences,
             "Export Orloj data",
-            "Orloj-data.zip",
+            os.path.join(backup_directory(), "Orloj-data.zip"),
             "ZIP archives (*.zip)",
         )
         if not path:
@@ -1261,7 +1272,10 @@ class Clock(QWidget):
 
     def import_data(self):
         path, _ = QFileDialog.getOpenFileName(
-            self.preferences, "Import Orloj data", "", "ZIP archives (*.zip)"
+            self.preferences,
+            "Import Orloj data",
+            backup_directory(),
+            "ZIP archives (*.zip)",
         )
         if not path:
             return

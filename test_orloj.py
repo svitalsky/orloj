@@ -1142,6 +1142,27 @@ class Model(unittest.TestCase):
             w.toggle_desktop()
             w.close()
 
+    def test_backup_dialog_directories(self):
+        from unittest.mock import patch
+        from PySide6.QtWidgets import QFileDialog
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        with tempfile.TemporaryDirectory(
+            prefix="Stažené soubory "
+        ) as folder, patch.dict(os.environ, XDG_DOWNLOAD_DIR=folder), patch.object(
+            QFileDialog, "getSaveFileName", return_value=("", "")
+        ) as save, patch.object(
+            QFileDialog, "getOpenFileName", return_value=("", "")
+        ) as load:
+            w.export_button.click()
+            w.import_button.click()
+            self.assertEqual(
+                save.call_args.args[2], os.path.join(folder, "Orloj-data.zip")
+            )
+            self.assertEqual(load.call_args.args[2], folder)
+        w.close()
+
     def test_backup_validation_and_cancel(self):
         from PySide6.QtWidgets import QFileDialog, QMessageBox
         from PySide6.QtCore import QSettings
