@@ -1050,6 +1050,15 @@ class Clock(QWidget):
             *self.info_boxes.values(),
         ):
             box.toggled.connect(self.check_profile)
+        if self.settings.value("selectedProfile", "", type=str):
+            self.refresh_profiles(startup=True)
+
+    def remember_profile(self):
+        name = self.profile_picker.currentText()
+        if name:
+            self.settings.setValue("selectedProfile", name)
+        else:
+            self.settings.remove("selectedProfile")
 
     def check_profile(self):
         picker = self.profile_picker
@@ -1060,7 +1069,11 @@ class Clock(QWidget):
         ):
             picker.setCurrentIndex(-1)
 
-    def fill_profiles(self, rows, selected_id):
+    def restore_selection(self, rows, name, *, startup=False):
+        selected_id = next((r["id"] for r in rows if r["name"] == name), None)
+        self.fill_profiles(rows, selected_id, startup=startup)
+
+    def fill_profiles(self, rows, selected_id, *, startup=False):
         picker = self.profile_picker
         self.profile_values.clear()
         with QSignalBlocker(picker):
@@ -1077,7 +1090,13 @@ class Clock(QWidget):
                 picker.findData(selected_id) if selected_id is not None else -1
             )
         self.profile_header.setRowVisible(picker, picker.count() > 0)
+        if startup and picker.currentIndex() >= 0:
+            # The model is normally session-only. Restore it only for a matching profile.
+            saved = self.profile_values[picker.currentData()]
+            if replace(self.current_profile(), model=saved.model) == saved:
+                self.model.setCurrentText(saved.model)
         self.check_profile()
+        self.remember_profile()
 
     def pick_profile(self, index):
         if index >= 0:
@@ -1086,6 +1105,7 @@ class Clock(QWidget):
                     self.profile_values[self.profile_picker.itemData(index)]
                 )
             self.check_profile()
+        self.remember_profile()
 
     def restore_defaults(self):
         if (
@@ -1272,7 +1292,7 @@ class Clock(QWidget):
             self.ornament or self, "Import complete", "Orloj data restored."
         )
 
-    def show_settings(self):
+    def refresh_profiles(self, *, startup=False):
         rows = []
         if DATABASE.exists():
             try:
@@ -1283,7 +1303,16 @@ class Clock(QWidget):
                     store.db.close()
             except (sqlite3.Error, OSError) as exc:
                 print(f"Orloj: cannot list profiles: {exc}", file=sys.stderr)
-        self.fill_profiles(rows, self.profile_picker.currentData())
+                return
+        if startup:
+            self.restore_selection(
+                rows, self.settings.value("selectedProfile", "", type=str), startup=True
+            )
+        else:
+            self.fill_profiles(rows, self.profile_picker.currentData())
+
+    def show_settings(self):
+        self.refresh_profiles()
         owner = self.ornament or self
         dialog = self.preferences
         self.window_mode.setCurrentIndex(int(self.ornament is not None))

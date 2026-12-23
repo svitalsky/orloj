@@ -1163,6 +1163,57 @@ class Model(unittest.TestCase):
             self.assertEqual(w.info_timeout.value(), 350)
             w.close()
 
+    def test_profile_selection_across_restarts(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        from PySide6.QtCore import QSettings
+        from places import Store
+        from profiles import Profile
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            side_effect=lambda *args: QSettings(
+                folder + "/test.ini", QSettings.IniFormat
+            ),
+        ), patch("orloj.DATABASE", Path(folder) / "profiles.sqlite3") as path, patch(
+            "orloj.Store", side_effect=lambda: Store(path)
+        ):
+            store = Store(path)
+            self.addCleanup(store.db.close)
+            gears = Profile(
+                model="Gears", numerals="Arabic", show_earth=False, info_time=False
+            )
+            store.save_profile("First", gears.encode())
+            ident = store.save_profile("Žlutý", gears.encode())
+            w = Clock()
+            w.refresh_profiles()
+            w.profile_picker.setCurrentIndex(w.profile_picker.findData(ident))
+            w.info_timeout.setValue(49)
+            w.close()
+            w.settings.sync()
+            w = Clock()
+            self.assertEqual(w.profile_picker.currentText(), "Žlutý")
+            self.assertEqual(w.current_profile(), gears)
+            self.assertIsNone(w.speed)
+            w.cycle_gothic()
+            w.cycle_gothic()
+            w.close()
+            w.settings.sync()
+            w = Clock()
+            w.refresh_profiles()
+            self.assertEqual(w.profile_picker.currentIndex(), -1)
+            self.assertEqual(w.model.currentText(), "Sky")
+            w.profile_picker.setCurrentIndex(w.profile_picker.findData(ident))
+            w.close()
+            w.settings.sync()
+            store.save_profile("Žlutý", Profile().encode(), ident)
+            w = Clock()
+            self.assertEqual(w.profile_picker.currentText(), "")
+            self.assertFalse(w.numerals.isChecked())
+            self.assertFalse(w.settings.contains("selectedProfile"))
+            w.close()
+
     def test_quick_profile(self):
         from unittest.mock import patch
         from PySide6.QtCore import QSettings

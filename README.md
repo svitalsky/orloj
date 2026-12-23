@@ -135,6 +135,12 @@ and the saved profile stays unchanged. Changing the window mode, visible
 dials, arrangement, ornament arrow keys or bubble timeout keeps the name
 selected.
 
+Orloj remembers the selected profile across restarts, including its Sky
+or Gears model. After an edit clears the name, it stays blank even if
+you change the setting back. Select the profile again to restore the
+name. Orloj also leaves the field blank if the saved profile is missing
+or its settings no longer match.
+
 ![Settings with a profile selected above the tabs](screenshots/settings-profile.png)
 
 Press `S` and choose **Profiles…** to save or recall exactly the settings
@@ -815,8 +821,8 @@ with `--window` or `--desktop`.
 Gothic numerals are the default on first launch. The clock remembers the active location, dial selection, layout, numeral style and window
 geometry. It also saves the ornament’s text visibility and window preferences.
 Quitting in ornament mode restores the ornament on the next launch.
-Otherwise the clock opens in the normal window. Each launch starts in
-**Live** and **Sky**. On Linux, Qt saves preferences in
+Otherwise the clock opens in the normal window. Playback always starts in **Live**. The model starts in **Sky** unless
+a selected profile restores **Gears**. On Linux, Qt saves preferences in
 `~/.config/Orloj/orloj.conf` by default.
 
 Use `--window` or `--desktop` to override the saved startup mode.

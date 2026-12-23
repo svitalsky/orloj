@@ -65,6 +65,8 @@ def preferences(settings):
     }
     for key in ("home", "observer"):
         result[key] = asdict(Place.decode(result[key]))
+    if settings.contains("selectedProfile"):
+        result["selectedProfile"] = settings.value("selectedProfile", type=str)
     if settings.contains("geometry"):
         result["geometry"] = base64.b64encode(bytes(settings.value("geometry"))).decode(
             "ascii"
@@ -86,8 +88,9 @@ def decode_preferences(raw):
         isinstance(raw, dict)
         and DEFAULTS.keys()
         <= raw.keys()
-        <= DEFAULTS.keys() | {"geometry", "desktop/position"}
+        <= DEFAULTS.keys() | {"geometry", "desktop/position", "selectedProfile"}
     )
+    require(isinstance(raw.get("selectedProfile", ""), str))
     values = raw.copy()
     for key in ("home", "observer"):
         values[key] = decode_place(raw[key]).encode()
@@ -279,7 +282,7 @@ def apply_preferences(clock, values, profile):
     clock.info_timeout.setValue(values["desktop/infoTimeout"])
     clock.ornament_arrows.setChecked(values["desktop/dayKeys"])
     cfg = clock.settings
-    for key in ("desktop/position", "geometry"):
+    for key in ("desktop/position", "geometry", "selectedProfile"):
         if key not in values:
             cfg.remove(key)
     for key, value in values.items():
@@ -303,4 +306,4 @@ def restore(clock, store, backup):
     except Exception:
         apply_preferences(clock, *before)
         raise
-    clock.fill_profiles(store.profiles(), None)
+    clock.restore_selection(store.profiles(), values.get("selectedProfile", ""))
