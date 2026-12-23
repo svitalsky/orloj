@@ -2,6 +2,8 @@
 """Pražský orloj, a desktop model."""
 
 import os
+import backups
+from contextlib import closing
 import sys
 import sqlite3
 from dataclasses import replace
@@ -51,6 +53,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QSpinBox,
     QDialog,
+    QFileDialog,
     QDialogButtonBox,
     QMessageBox,
 )
@@ -967,7 +970,29 @@ class Clock(QWidget):
         self.profiles_button.setAutoDefault(False)
         self.profiles_button.clicked.connect(self.show_profiles)
         close.rejected.connect(self.preferences.close)
-        panes.addWidget(close)
+        self.pending_import = None
+        footer = QHBoxLayout()
+        self.export_button = QPushButton("Export…")
+        self.import_button = QPushButton("Import…")
+        for button_widget, tip, handler in (
+            (
+                self.export_button,
+                "Save preferences, locations, categories and profiles to a ZIP file.",
+                self.export_data,
+            ),
+            (
+                self.import_button,
+                "Restore saved data from an Orloj ZIP file.",
+                self.import_data,
+            ),
+        ):
+            button_widget.setAutoDefault(False)
+            button_widget.setToolTip(tip)
+            button_widget.clicked.connect(handler)
+            footer.addWidget(button_widget)
+        footer.addStretch()
+        footer.addWidget(close)
+        panes.addLayout(footer)
         self.settings_button = button("⚙", self.show_settings, "Settings (S)")
         self.settings_button.setAccessibleName("Settings")
         self.settings_button.setStyleSheet(
@@ -1174,6 +1199,79 @@ class Clock(QWidget):
         if index != int(self.ornament is not None):
             self.preferences.accept()
 
+    def export_data(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.preferences,
+            "Export Orloj data",
+            "Orloj-data.zip",
+            "ZIP archives (*.zip)",
+        )
+        if not path:
+            return
+        target = Path(path)
+        if target.suffix.lower() != ".zip":
+            target = Path(path + ".zip")
+            if (
+                target.exists()
+                and QMessageBox.question(
+                    self.preferences,
+                    "Replace backup?",
+                    f"Replace {target.name}?",
+                    QMessageBox.Yes | QMessageBox.Cancel,
+                    QMessageBox.Cancel,
+                )
+                != QMessageBox.Yes
+            ):
+                return
+        try:
+            store = Store()
+            with closing(store.db):
+                backups.write_backup(target, self.settings, store)
+        except Exception as exc:
+            QMessageBox.warning(self.preferences, "Export failed", str(exc))
+
+    def import_data(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self.preferences, "Import Orloj data", "", "ZIP archives (*.zip)"
+        )
+        if not path:
+            return
+        try:
+            backup = backups.read_backup(path)
+        except Exception as exc:
+            QMessageBox.warning(self.preferences, "Cannot read Orloj backup", str(exc))
+            return
+        answer = QMessageBox.warning(
+            self.preferences,
+            "Replace saved Orloj data?",
+            "Importing this backup replaces your saved settings, current and home locations, "
+            "saved locations, notes, favourites, categories and profiles. "
+            "Entries missing from the backup will be removed.\n\n"
+            "Export your current data first if you want to keep a copy. Continue?",
+            QMessageBox.Yes | QMessageBox.Cancel,
+            QMessageBox.Cancel,
+        )
+        if answer != QMessageBox.Yes:
+            backup[2].db.close()
+            return
+        # The restored window mode may destroy the owner of the modal dialog.
+        self.pending_import = backup
+        self.preferences.accept()
+
+    def finish_import(self):
+        backup, self.pending_import = self.pending_import, None
+        try:
+            with closing(backup[2].db):
+                store = Store()
+                with closing(store.db):
+                    backups.restore(self, store, backup)
+        except Exception as exc:
+            QMessageBox.warning(self.ornament or self, "Import failed", str(exc))
+            return
+        QMessageBox.information(
+            self.ornament or self, "Import complete", "Orloj data restored."
+        )
+
     def show_settings(self):
         rows = []
         if DATABASE.exists():
@@ -1202,7 +1300,11 @@ class Clock(QWidget):
         if owner is not self:
             dialog.setParent(self, dialog.windowFlags())
             dialog.setStyleSheet("")
-        if result and self.window_mode.currentIndex() != int(self.ornament is not None):
+        if self.pending_import is not None:
+            self.finish_import()
+        elif result and self.window_mode.currentIndex() != int(
+            self.ornament is not None
+        ):
             self.toggle_desktop()
         else:
             owner.activateWindow()

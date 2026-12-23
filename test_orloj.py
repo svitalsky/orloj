@@ -1047,6 +1047,122 @@ class Model(unittest.TestCase):
         )
         w.close()
 
+    def test_backup_roundtrip(self):
+        import backups, json
+        from dataclasses import replace
+        from pathlib import Path
+        from zipfile import ZipFile
+        from unittest.mock import patch
+        from PySide6.QtCore import QSettings
+        from places import Store, HOME
+        from profiles import Profile
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ):
+            w = Clock()
+            w.show()
+            store = Store(":memory:")
+            self.addCleanup(store.db.close)
+            pid = store.save(replace(HOME, name="Český Krumlov", lat=48.81, lon=14.32))
+            place = next(store.rows("custom"))[0]
+            preset = next(store.rows("czech"))[1]["id"]
+            group = store.category("Výlety")
+            store.category("Empty")
+            for ident in (pid, preset):
+                store.assign(ident, group, True)
+                store.favorite(ident, True)
+                store.set_notes(ident, "Řeka\nVltava")
+            store.assign(pid, "czech", True)
+            store.assign(preset, "czech", False)
+            saved = Profile(
+                model="Gears",
+                gear_date="1945-05-09",
+                show_horizon=False,
+                info_time=False,
+            )
+            store.save_profile("Hodiny", saved.encode())
+            w.set_home(place)
+            w.set_place(place)
+            w.apply_profile(saved)
+            w.ornament_arrows.setChecked(True)
+            w.info_timeout.setValue(31)
+            w.toggle_desktop()
+            w.freeze(datetime(1701, 4, 3, 12, tzinfo=CET))
+            path = Path(folder) / "backup.zip"
+            backups.write_backup(path, w.settings, store)
+            with ZipFile(path) as z:
+                self.assertEqual(z.namelist(), ["orloj.json"])
+                data = json.loads(z.read("orloj.json"))
+            self.assertNotIn("model", data["preferences"])
+            self.assertNotIn("1701-04-03", str(data))
+            self.assertEqual(data["profiles"][0]["settings"]["model"], "Gears")
+            w.toggle_desktop()
+            w.set_place(HOME)
+            w.set_home(HOME)
+            w.apply_profile(Profile())
+            w.info_timeout.setValue(80)
+            w.freeze(datetime(2025, 9, 2, 15, tzinfo=CET))
+            t = w.now()
+            target = Store(":memory:")
+            self.addCleanup(target.db.close)
+            target.category("Discard")
+            backup = backups.read_backup(path)
+            self.addCleanup(backup[2].db.close)
+            backups.restore(w, target, backup)
+            self.assertEqual(
+                backups.database_data(store), backups.database_data(target)
+            )
+            self.assertEqual(w.current_profile(), replace(saved, model="Sky"))
+            self.assertEqual((w.now(), w.speed), (t, 0))
+            self.assertEqual((w.home, w.place), (place, place))
+            self.assertEqual(w.info_timeout.value(), 31)
+            self.assertIsNotNone(w.ornament)
+            w.toggle_desktop()
+            w.close()
+
+    def test_backup_validation_and_cancel(self):
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        from PySide6.QtCore import QSettings
+        import backups, json
+        from zipfile import ZipFile
+        from unittest.mock import patch
+        from pathlib import Path
+        from places import Store
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ), patch(
+            "orloj.Store", side_effect=lambda: Store(Path(folder) / "local.sqlite3")
+        ):
+            w = Clock()
+            path = folder + "/test.zip"
+            with patch.object(QFileDialog, "getSaveFileName", return_value=(path, "")):
+                w.export_button.click()
+            w.info_timeout.setValue(350)
+            with patch.object(
+                QFileDialog, "getOpenFileName", return_value=(path, "")
+            ), patch.object(
+                QMessageBox, "warning", return_value=QMessageBox.Cancel
+            ) as warn:
+                w.import_button.click()
+                warn.assert_called_once()
+                self.assertIsNone(w.pending_import)
+                self.assertEqual(w.info_timeout.value(), 350)
+            with ZipFile(path) as z:
+                data = json.loads(z.read("orloj.json"))
+            data["preferences"]["view"] = 42
+            with ZipFile(path, "w") as z:
+                z.writestr("orloj.json", json.dumps(data))
+            with self.assertRaises(ValueError):
+                backups.read_backup(path)
+            self.assertEqual(w.info_timeout.value(), 350)
+            w.close()
+
     def test_quick_profile(self):
         from unittest.mock import patch
         from PySide6.QtCore import QSettings

@@ -13,7 +13,7 @@ in a minute. You can display either dial on its own or both together.
 - [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic dial time](#automatic-dial-time)
 - [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
 - [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Analemma](#analemma) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
-- [Startup and desktop settings](#startup-and-desktop-settings) · [Info bubble sections](#info-bubble-sections) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
+- [Backups](#exporting-and-importing-saved-data) · [Startup and desktop settings](#startup-and-desktop-settings) · [Info bubble sections](#info-bubble-sections) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
 - [The app and the Prague clock](#how-the-app-differs-from-the-clock-in-prague) · [The 2016–18 restoration](#the-201618-restoration)
 - [Artwork and sources](#artwork-and-sources) · [The Orloj in 3D](#inside-the-orloj-in-3d) · [Astrolabe video](#how-to-read-the-astrolabe)
 
@@ -781,6 +781,27 @@ floor in August.
 | **October** (říjen) | Grape pickers gather bunches in the vineyard. The wine harvest (*vinobraní*) extends the season of plenty into autumn. |
 | **November** (listopad) | A woodcutter fells an oak. The work of laying in fuel for winter brings us back to February’s fire. |
 | **December** (prosinec) | The household slaughters a pig. The traditional *zabijačka* brings people together and provides meat and fat for winter. |
+
+## Exporting and importing saved data
+
+Press `S` and choose **Export…** at the bottom left of Settings. The ZIP
+contains one UTF-8 file, `orloj.json`. It includes your saved preferences,
+current and home locations, custom locations, notes, favourites, categories
+and memberships, changes to predefined locations, and all named profiles.
+Each profile keeps its Sky or Gears model and its Gears start date. The
+archive is unencrypted and may contain private notes and coordinates.
+
+Choose **Import…** and select an Orloj backup ZIP to restore it. Orloj
+checks the file and asks for confirmation before replacing your data.
+**This is a full replacement.** Locations, profiles and other personal
+entries absent from the backup will be removed. Export a copy of your
+existing data first if you want to keep it. The bundled city catalogue
+comes with the application and is never overwritten.
+
+Only saved data travels with the backup. The running clock keeps its
+instant, playback mode and speed, and current Sky or Gears selection.
+Restoring another location or calendar may change how that instant is
+displayed. Loading a named profile still selects the model saved in it.
 
 ## Startup and desktop settings
 

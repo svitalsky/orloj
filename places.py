@@ -245,7 +245,7 @@ class Store:
                                 r["categories"],
                             ),
                         )
-                if version == 0:
+                if version == 0 and str(path) != ":memory:":
                     legacy = Path(path).with_name("custom.json")
                     if legacy.is_file():
                         items = json.loads(legacy.read_text(encoding="utf8"))
