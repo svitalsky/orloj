@@ -1510,11 +1510,16 @@ class Clock(QWidget):
         mode.currentIndexChanged.connect(select_mode)
         factor.valueChanged.connect(lambda n: mode.setItemData(mode.currentIndex(), n))
         select_mode(mode.currentIndex())
+        arrows = QCheckBox("Enable Left/Right keys")
+        arrows.setToolTip(self.ornament_arrows.toolTip())
+        arrows.setChecked(self.ornament_arrows.isChecked())
+        layout.addWidget(arrows)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
         if dialog.exec():
+            self.ornament_arrows.setChecked(arrows.isChecked())
             i = mode.currentIndex()
             if mode.itemData(i) is not None:
                 factor.interpretText()

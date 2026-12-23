@@ -203,8 +203,9 @@ arrangement.
 ### Time and playback
 
 In ornament mode, press `P` or right-click a dial and choose **Playback…**.
-Select a mode and enter **N** if the field appears. Press **OK** to apply
-the selection or `Esc` to leave playback unchanged. The normal window
+Select a mode and enter **N** if the field appears. **Enable Left/Right keys**
+controls the same one-day steps as **Enable Left/Right keys in ornament mode**
+in Settings. Press **OK** to apply your changes or `Esc` to cancel. The normal window
 and the ornament share the same playback settings.
 
 The date selector covers 1400–3000. **Live** follows the system clock.

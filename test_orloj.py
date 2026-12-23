@@ -2632,7 +2632,7 @@ class Model(unittest.TestCase):
 
     def test_ornament_playback(self):
         from PySide6.QtCore import Qt
-        from PySide6.QtWidgets import QComboBox, QSpinBox
+        from PySide6.QtWidgets import QCheckBox, QComboBox, QSpinBox
         from PySide6.QtTest import QTest
 
         app = QApplication.instance() or QApplication([])
@@ -2652,9 +2652,14 @@ class Model(unittest.TestCase):
             ("Live", None, True, None),
         ]:
             seen = []
+            enabled = w.ornament_arrows.isChecked()
 
             def edit():
                 dialog = app.activeModalWidget()
+                arrows = dialog.findChild(QCheckBox)
+                seen.append(arrows.text() == "Enable Left/Right keys")
+                seen.append(arrows.isChecked() == enabled)
+                arrows.click()
                 mode = dialog.findChild(QComboBox)
                 factor = dialog.findChild(QSpinBox)
                 seen.append(mode.currentText() == w.rate.currentText())
@@ -2670,7 +2675,8 @@ class Model(unittest.TestCase):
             QTimer.singleShot(20, edit)
             QTest.keyClick(d, Qt.Key_P)
             app.processEvents()
-            self.assertEqual(seen, [True, True])
+            self.assertEqual(seen, [True] * 4)
+            self.assertEqual(w.ornament_arrows.isChecked(), enabled != accept)
             self.assertEqual(w.speed, speed)
             self.assertIs(w.ornament, d)
         w.toggle_desktop()
