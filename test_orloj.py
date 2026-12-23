@@ -420,6 +420,36 @@ class Model(unittest.TestCase):
             other.close()
             w.close()
 
+    def test_hand_counterarm_follows_german_ring(self):
+        from dataclasses import replace
+        from itertools import product
+        from orloj import dials, layer
+
+        app = QApplication.instance() or QApplication([])
+        s = replace(state(datetime(2026, 6, 21, 12, tzinfo=CET)), hand=0)
+        base = dials.Layers(
+            sun=False,
+            moon=False,
+            zodiac=False,
+            show_star=False,
+            show_outer_zodiac=False,
+        )
+        for hand, german, old_czech in product((False, True), repeat=3):
+            marks = dials.Markings(show_german=german, show_old_czech=old_czech)
+            image = layer(
+                1000, dials.arms, s, True, replace(base, hand=hand), (), marks
+            )
+            self.assertEqual(bool(image.pixelColor(500, 300).alpha()), hand)
+            for x, y in ((500, 700), (515, 864), (500, 870)):
+                self.assertEqual(bool(image.pixelColor(x, y).alpha()), hand and german)
+        moon = replace(base, hand=False, moon=True)
+        self.assertEqual(
+            layer(1000, dials.arms, s, True, moon),
+            layer(
+                1000, dials.arms, s, True, moon, (), dials.Markings(show_german=False)
+            ),
+        )
+
     def test_hidden_hour_rings(self):
         from orloj import layer, dials
         from dataclasses import replace

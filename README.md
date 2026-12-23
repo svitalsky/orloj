@@ -529,7 +529,8 @@ Press `S` to open **Settings**. Each of the layers described below starts visibl
 
 - **Show Sun** controls the solar disc and its rays independently of the hand.
 - **Show Moon** controls the Moon and its supporting bar.
-- **Show hand** includes the golden hand, the counterarm and its T-shaped tip.
+- **Show hand** controls the golden hand and its bar. The T-ended
+  counterarm appears only when the German time ring is also visible.
 - **Show zodiac ring** controls the twelve signs, their divisions and the
   seasonal cross joining the equinoxes and solstices.
   Planets require this ring. Hiding it preserves your planet setting.
@@ -561,7 +562,8 @@ bar alone and the outer rim with its tick marks.
 - **Show Old Czech time ring** controls the rotating outer scale with
   Gothic or Arabic numerals and half-hour marks.
 - **Show German (standard) time ring** controls the Roman numerals and
-  half-hour marks on the inner time scale.
+  half-hour marks on the inner time scale. Hiding this ring also hides
+  the hand’s counterarm. The Moon bar stays unchanged.
 
 With the horizon visible, the top row shows the background alone and
 then twilight. The bottom row shows night alone and both layers together.

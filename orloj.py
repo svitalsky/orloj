@@ -539,6 +539,9 @@ class Clock(QWidget):
         markings = dials.Markings(
             **{k: box.isChecked() for k, box in self.marking_boxes.items()}
         )
+        self.marking_boxes["show_german"].setToolTip(
+            "Also shows the T-ended counterarm when the golden hand is visible."
+        )
         self.marking_boxes["show_twilight"].setToolTip(
             "Includes all four Latin inscriptions."
         )
@@ -717,7 +720,7 @@ class Clock(QWidget):
         self.layer_boxes["sun"].toggled.connect(self.small_sun.setEnabled)
         layers.addWidget(self.small_sun, 0, 1)
         self.layer_boxes["hand"].setToolTip(
-            "Includes the counterarm and its T-shaped tip."
+            "The T-ended counterarm appears only with the German time ring."
         )
         self.layer_boxes["zodiac"].setToolTip("Includes the seasonal cross.")
         self.layer_boxes["show_outer_zodiac"].setToolTip(

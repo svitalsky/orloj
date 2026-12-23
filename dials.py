@@ -591,7 +591,7 @@ def arms(p, s, gothic=False, layers=Layers(), trajectory=(), markings=Markings()
         )
         p.restore()
     if layers.hand:
-        draw_hand(p, s)
+        draw_hand(p, s, counterarm=markings.show_german)
     small_sun = layers.small_sun or bool(trajectory)
     if layers.sun and not small_sun:
         draw_sun(p, s)
@@ -607,20 +607,21 @@ def arms(p, s, gothic=False, layers=Layers(), trajectory=(), markings=Markings()
         circle(p, 11, "#ffed99", D, 3)
         circle(p, 8, radial(8, L, "#ffbf27", "#c45d0a"), None)
         p.restore()
-    if layers.hand:
+    if layers.hand and markings.show_german:
         draw_hour_index(p, s)
     if layers.hand or layers.moon or layers.show_star or layers.zodiac:
         circle(p, 19, B, L, 3)
         circle(p, 11, L, G, 2)
 
 
-def draw_hand(p, s):
+def draw_hand(p, s, *, counterarm=True):
     p.save()
     p.rotate(s.hand)
     # The opposite Roman scale repeats the same hour. Stop the T just
     # inside it and keep the counterarm distinct from the golden hand.
-    for colour, width in ((D, 10), ("#ac8045", 5)):
-        line(p, QPointF(), QPointF(0, 363), colour, width)
+    if counterarm:
+        for colour, width in ((D, 10), ("#ac8045", 5)):
+            line(p, QPointF(), QPointF(0, 363), colour, width)
     for c, w in [(D, 13), (G, 8), (L, 2)]:
         line(p, QPointF(), pt(0, 420), c, w)
     hand = [
