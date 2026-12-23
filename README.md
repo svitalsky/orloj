@@ -67,9 +67,10 @@ at the right end of the normal window’s control row or choose **Settings…**
 from the ornament’s right-click menu. Under **Window mode**, choosing
 **Desktop ornament** or **Standard** switches modes and closes the dialogue.
 
-The upper pane contains the five settings that stay independent of profiles
-and defaults. The lower pane keeps the profile selector, **Profiles…**,
-**Defaults…** and **Info bubble sections** above the tabs. Click a tab on
+The upper pane contains five controls that profiles and **Defaults…**
+leave unchanged. The lower pane has **Profiles…**, **Defaults…** and
+**Info bubble sections** above the tabs. The **Profile** selector appears
+above these buttons once you save a profile. Click a tab on
 the left or focus the list and use the up and down arrow keys. Hover over
 any control for a hint.
 
@@ -145,7 +146,8 @@ or its settings no longer match.
 
 Press `S` and choose **Profiles…** to save or recall exactly the settings
 listed in the defaults table above. For example, to demonstrate Babylonian
-hours, enable **Small Sun**, hide the Moon, hand and zodiac ring, then choose
+hours, open **Astrolabe objects**, leave **Show Sun** ticked and tick
+**Small Sun**. Hide the Moon, hand and zodiac ring, then choose
 **Profiles…** → **Save current…** and enter a name.
 
 [![Example settings profiles](screenshots/profiles.png)](screenshots/profiles.png)
@@ -160,8 +162,8 @@ hours, enable **Small Sun**, hide the Moon, hand and zodiac ring, then choose
   matched without regard to case or diacritics.
 - **Rename…** changes the name only. **Delete…** asks for confirmation.
   Neither operation changes the current clock.
-- Loading a profile leaves the location, date, playback and the
-  exceptions above alone. Subsequent edits and **Defaults…** leave
+- Loading a profile preserves the location, displayed instant, playback
+  and the five controls in the upper pane. Subsequent edits and **Defaults…** leave
   saved profiles intact. Profiles are available at every location.
 
 ### Keyboard and mouse
@@ -175,13 +177,13 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `Esc` | Leave full screen. | Full screen |
 | `F11` | Enter full screen. Press again to return to the normal window. | All modes |
 | `O` | Enter the desktop ornament. Press again to return to the normal window. | All modes |
-| `P` | Open **Playback…** to select a mode and set **N** for custom speeds. | Ornament |
+| `P` | Open **Playback…** to choose a speed, set **N** or enable the arrow keys. | Ornament |
 | `I` | Show or dismiss the information bubble. | Ornament |
 | `Esc` | Dismiss the information bubble without leaving ornament mode. | Ornament |
 | `T` | Show or hide the upper and lower text together. | Full screen, ornament |
 | `V` | Cycle through **Both dials**, **Astrolabe** and **Calendar**. | All modes |
 | `A` | Switch between **Horizontal** and **Vertical**. | All modes |
-| `G` | Switch the outer 24-hour ring between Arabic and Gothic numerals. | All modes |
+| `G` | Switch the outer 24-hour ring between Arabic and Gothic numerals. | All modes while **Show Old Czech time ring** is ticked |
 | `Ctrl+G` | Set the start date for **Gears**. | Normal window, full screen |
 | `D` | Open **Date…** and select a date and time on the dial. Confirming pauses the clock. | All modes |
 | `L` | Choose **Location…** to change the observer or the time on the dial. | All modes |
@@ -232,15 +234,15 @@ pause and again to resume at the same speed.
 
 The date range is **1 January 1400 to 31 December 3000**, inclusive,
 in the calendar shown on the dial. Playback pauses at either end.
-Press `S` to open **Settings**. Both the calendar and the automatic
-time option apply to all locations and are remembered between sessions.
+Press `S` and open **Astrolabe mode and rings**. **Calendar** and
+**Automatic dial time** apply to all locations and are remembered between sessions.
 
 | Calendar | How Orloj reads and displays dates |
 | --- | --- |
 | **Automatic** (default) | Use the location’s reform date. Settings shows the last Julian and first Gregorian day, or “Gregorian throughout” if there is no rule. |
 | **Gregorian** | Use Gregorian dates throughout, even before the reform. |
 | **Julian** | Use Julian dates throughout. Every fourth year is a leap year, including 1500, 1700 and 1900. |
-| **Custom reform** | Enter the **First Gregorian day** as a Gregorian date. The preceding day is Julian. This override stays in effect when you change location until you choose another mode. |
+| **Custom reform** | Enter the **First Gregorian day** as a Gregorian date between 1 January 1401 and 31 December 3000. The preceding day is Julian. This override stays in effect when you change location until you choose another mode. |
 
 **Try the Prague reform.** With **Automatic** selected, choose Prague
 and enter 6 January 1584 at noon in **Date…**. Press `→` once. The date
@@ -325,16 +327,17 @@ published tables. Uncertainty increases for distant years.
 
 ### Finding a saint or feast
 
-Press `F` or choose **Date… → Feast…** to search the 365 Czech inscriptions on
-the calendar plate. Capitalisation and accents are optional. Try
+Press `D` in any mode, then `F` or **Feast…** to search the 365 Czech
+inscriptions on the calendar plate. In the normal window and full screen,
+`F` also opens the search directly. Capitalisation and accents are optional. Try
 `vaclav` to see three entries, then select **S.Václava muč.** for
 28 September. From the search box, press `↑` or `↓` to move directly
 to the previous or next result. The same keys work in **Location…**.
 
 The year defaults to the displayed year. Change it if needed, then
-double-click an entry or press **OK**. With `F`, the clock pauses on
-that date at the same dial time. Inside **Date…**, press `F` or click **Feast…**. The selected date
-appears in the editor and the time stays as entered. Press **OK** there
+double-click an entry or press **OK**. If you opened the search directly, the clock
+pauses on that date at the same dial time. If you opened it from **Date…**,
+the selected date appears in the editor and the time stays as entered. Press **OK** there
 to apply the change or `Esc` to discard it.
 
 ## Moving the clock
@@ -544,7 +547,8 @@ region split daylight into twelve unequal hours. Follow the centre of
 the Sun through blue for daylight, a single reddish band for dawn and
 dusk, and dark blue for astronomical night.
 
-For more detail, press `S` and tick **Show three twilight shades**.
+For more detail, press `S`, open **Desk elements** and tick **Show three
+twilight shades** under **Show twilight**.
 From the horizon down, orange marks civil twilight (0° to 6° below),
 brick red marks nautical twilight (6° to 12°) and burgundy marks
 astronomical twilight (12° to 18°). Around the June solstice in Prague,
@@ -559,7 +563,8 @@ it is farthest away, on the Tropic of Cancer.
 
 #### Showing the astrolabe one layer at a time
 
-Press `S` to open **Settings**. Each of the layers described below starts visible. Changes take effect immediately and persist between sessions.
+Press `S` and open **Astrolabe objects** to choose which moving parts
+to display. Changes take effect immediately and persist between sessions.
 
 - **Show Sun** controls the solar disc and its rays independently of the hand.
 - **Show Moon** controls the Moon and its supporting bar.
@@ -579,7 +584,9 @@ The three parts of the zodiac rotate together. The top row below shows
 all three together and the signs with the seasonal cross. The bottom row shows
 the zodiac with the star bar on the left and with the outer rim on the right.
 
-![Four combinations of zodiac parts, with and without Earth, horizon and twilight](screenshots/zodiac-layers.png)
+![Zodiac with both optional parts, neither part, the star bar alone and the outer rim alone](screenshots/zodiac-layers.png)
+
+Open **Desk elements** to change the fixed markings and background.
 
 - **Show Earth** controls the central globe and its grid. The pivot belongs
   to the moving parts and can remain visible without the globe.
@@ -588,23 +595,25 @@ the zodiac with the star bar on the left and with the outer rim on the right.
   uncovered by twilight or night appears dark green-grey. With the
   horizon off, the blue sky shows through instead.
 - **Show twilight** controls the twilight band and all four inscriptions
-  (*AVRORA*, *ORTVS*, *OCCASVS* and *CREPVSCVLVM*). The three-shade
-  setting is remembered while twilight is hidden.
+  (*AVRORA*, *ORTVS*, *OCCASVS* and *CREPVSCVLVM*). Hiding twilight disables
+  **Show three twilight shades** and preserves its setting.
 - **Show night** controls the dark area and gold boundary of astronomical
   night, starting 18° below the horizon.
-
 - **Show tropics and equator** controls the three circles marking the
   Tropics of Cancer and Capricorn and the celestial equator.
-- **Show Old Czech time ring** controls the rotating outer scale with
-  Gothic or Arabic numerals and half-hour marks.
-- **Show standard time ring** controls the Roman numerals and
-  half-hour marks on the inner time scale. Hiding this ring also hides
-  the hand’s counterarm. The Moon bar stays unchanged.
 
 With the horizon visible, the top row shows the background alone and
 then twilight. The bottom row shows night alone and both layers together.
 
 ![Twilight and night switched independently](screenshots/sky-layers.png)
+
+Open **Astrolabe mode and rings** to change the two hour scales.
+
+- **Show Old Czech time ring** controls the rotating outer scale with
+  Gothic or Arabic numerals and half-hour marks.
+- **Show standard time ring** controls the Roman numerals and
+  half-hour marks on the inner time scale. Hiding this ring also hides
+  the hand’s counterarm. The Moon bar stays unchanged.
 
 The sky extends into the space left by either time ring. The horizon,
 twilight and night boundaries continue along their curves.
@@ -614,14 +623,16 @@ twilight and night boundaries continue along their curves.
 These choices affect only the drawing. The information bubble still
 reports the same times.
 
-Tick **Small Sun** beside **Show Sun** to use a small golden dot in both
-**Sky** and **Gears**, even while the clock is running. This makes it
-easier to see which Babylonian hour contains the Sun on short winter
-days. The option is off by default. Hiding the Sun preserves your choice.
+In **Astrolabe objects**, tick **Small Sun** directly below **Show Sun**
+to use a small golden dot in both **Sky** and **Gears**, even while the
+clock is running. On short winter days, the dot makes it easier to see
+which Babylonian hour contains the Sun. The option is off by default. Hiding the Sun disables **Small Sun**
+but preserves your choice.
 
-For a demonstration, clear the Sun, Moon, hand and zodiac ring checkboxes to reveal the Earth, the hour
-scales and the curves of the dial. Show just the Sun to follow its path
-across the sky. Then add the zodiac to see which sign the Sun occupies.
+To reproduce the sequence below, start with the default layers. In
+**Astrolabe objects**, clear **Show hand**, **Show Sun**, **Show Moon**
+and **Show zodiac ring**. Turn **Show Sun** back on to follow its path
+across the sky. Then tick **Show zodiac ring** to see which sign the Sun occupies.
 
 [![The bare dial, the Sun alone, then the Sun with the zodiac](screenshots/layers.png)](screenshots/layers.png)
 
@@ -632,7 +643,8 @@ Open **Desk elements** and tick **Show analemma when paused (Sky model)**.
 The option is off by default and remembered between sessions. Pause playback
 or select a date with `D`. The curve traces the centre of the Sun at 24-hour
 intervals throughout the year. A small golden dot marks the displayed instant.
-Clear **Show Sun** to see the whole figure eight without the dot.
+To see the whole figure eight without the dot, open **Astrolabe objects**
+and clear **Show Sun**.
 
 In a normal window, full screen or an ornament with arrow keys enabled, hold `←` or `→` to watch the dot travel
 around the curve. Each step keeps the same UTC time, even across a daylight
@@ -689,8 +701,9 @@ Sun now lies in the constellation Pisces when it enters the sign Aries.
 
 ### Planets
 
-Press `S` and tick **Show planets on the zodiac**. The option is off by
-default. Orloj remembers your choice between sessions.
+Press `S` and open **Astrolabe objects**. Make sure **Show zodiac ring**
+is ticked, then tick **Show planets on the zodiac**. Planets are off by
+default. Hiding the zodiac hides the planets and preserves your choice.
 
 ![Mercury, Venus, Mars, Jupiter, Saturn, Uranus and Neptune](screenshots/planet-key.png)
 
@@ -728,8 +741,9 @@ midnight on the chosen start date, in dial time. The mechanism then runs without
 corrections, so its indications can drift away from those in Sky mode.
 Both models use the same sunset and calendar calculations.
 
-In **Settings**, select **Gears** and click **Start date…** below the model selector,
-or press `Ctrl+G` in either model. Choose a date from 1400 to 3000.
+In **Settings → Astrolabe mode and rings**, select **Gears** and click
+**Start date…** below **Model**. In the normal window or full screen,
+`Ctrl+G` opens the same dialogue in either model. Choose a date from 1400 to 3000.
 The dialogue shows the active start date and your saved default.
 
 - **Set default** makes the date in the editor your personal default.
@@ -743,7 +757,6 @@ pressing **OK** to keep a different active date.
 
 **Settings → Defaults…** restores your personal default. Profiles store
 the active Gears start date and leave your personal default unchanged.
-
 
 The clock keeps its displayed instant and playback speed. Earlier
 dates are calculated by running the same gear ratios backwards.
@@ -817,7 +830,8 @@ comes with the application and is never overwritten.
 Only saved data travels with the backup. The running clock keeps its
 instant, playback mode and speed, and current Sky or Gears selection.
 Restoring another location or calendar may change how that instant is
-displayed. Loading a named profile still selects the model saved in it.
+displayed. If the profile selected at export uses a different model, its
+name stays in the list but the selector is blank. Select the profile to apply its model.
 
 ## Startup and desktop settings
 
@@ -828,8 +842,8 @@ existing clock and its display mode unchanged. This applies to both
 `bash run.sh` and direct launches of `orloj.py`, including launches
 with `--window` or `--desktop`.
 
-Gothic numerals are the default on first launch. The clock remembers the active location, dial selection, layout, numeral style and window
-geometry. It also saves the ornament’s text visibility and window preferences.
+Gothic numerals are the default on first launch. The clock remembers the
+active location, dial selection, layout, numeral style and window geometry. It also saves the ornament’s text visibility and window preferences.
 Quitting in ornament mode restores the ornament on the next launch.
 Otherwise the clock opens in the normal window. Playback always starts in **Live**. The model starts in **Sky** unless
 a selected profile restores **Gears**.
@@ -840,7 +854,8 @@ When Orloj first adds this table, it automatically imports the previous Qt
 preferences (on Linux, normally `~/.config/Orloj/orloj.conf`). If an older
 `Praha.conf` also exists, the newer file takes precedence for shared keys.
 Orloj leaves the old files untouched and ignores them on subsequent launches
-with that database.
+with that database. Once you have verified the migration, you can
+safely remove the old configuration files.
 
 Use `--window` or `--desktop` to override the saved startup mode.
 
@@ -865,7 +880,7 @@ right-click menu. To choose what appears, press `S` and open **Info bubble secti
 | Equinoxes and solstices | Dates and times of the four events in the displayed year |
 | Astrolabe mode | Playback, projection and model |
 
-All six sections start enabled, including in existing profiles. Saving a
+All six sections are enabled by default. Saving a
 profile records your choices. **Defaults…** turns all six back on and
 leaves the timeout unchanged.
 
@@ -874,6 +889,10 @@ keep just the header with the clock name, location, country, dial date
 and time.
 
 ![Header with all six sections hidden](screenshots/bubble-header.png)
+
+**GPS** gives the selected location’s latitude and longitude in degrees,
+minutes and seconds (for example, 50°05′13″ N). **Altitude** is the
+location’s elevation in metres above sea level.
 
 The bubble shows **Standard time**, **Local mean solar time** and
 **Civil time** together for the same instant. Standard time uses the
@@ -906,9 +925,6 @@ hide its moving parts in Settings.
 
 The next sections show daylight and twilight,
 then the year’s [equinoxes and solstices](#equinoxes-and-solstices).
-**GPS** gives the selected location’s latitude and longitude in degrees,
-minutes and seconds (for example, 50°05′13″ N). **Altitude** is the
-location’s elevation in metres above sea level.
 
 **Daylight** shows sunrise, sunset and the duration in hours and minutes,
 for example **07:58–16:02 / 8:04**. On polar days and nights it shows
@@ -958,7 +974,7 @@ window**, or focus the ornament and press `O`. `Esc` leaves the ornament in plac
 window and F1 Help keep their usual panel entries.
 
 The ornament menu offers **Keep below other windows** and **All workspaces**.
-Both start disabled. All workspaces requires X11 and a compatible window
+Both are off by default. **All workspaces** requires X11 and a compatible window
 manager. On X11, use a compositor such as picom for transparency. With
 the X11 SHAPE extension, clicks in the empty corners pass through to the
 desktop or window underneath.
@@ -1021,7 +1037,10 @@ on a transparent background. The text and controls are hidden.
 The two dials on the Old Town Hall are stacked vertically. Above
 them, the Apostles appear at the windows on the hour. The app leaves out
 the architecture, figures and chimes. To reproduce the arrangement of
-the dials, choose **Both dials**, **Vertical** and **Gothic**.
+the dials, open **Settings** and choose **Both dials** under **View dials**
+and **Vertical** under **Arrangement**. For the tower’s numeral style,
+open **Astrolabe mode and rings** and tick **Show Old Czech time ring**
+and **Gothic outer ring numerals**.
 
 [![The Orloj after the restoration, with the Apostles’ windows above the two dials](photos/orloj-after-2018.png)](photos/orloj-after-2018.png)
 
