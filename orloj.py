@@ -634,12 +634,21 @@ class Clock(QWidget):
         self.settings_position = None
         self.preferences = QDialog(self)
         self.preferences.setWindowTitle("Settings · Pražský orloj")
-        self.preferences.setMinimumWidth(420)
+        self.preferences.setMinimumWidth(560)
         form = QFormLayout(self.preferences)
         form.setContentsMargins(18, 18, 18, 16)
         form.setSpacing(12)
-        form.setVerticalSpacing(7)
+        form.setVerticalSpacing(5)
         form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        self.profile_picker = combo([])
+        self.profile_picker.setToolTip("Load a saved profile immediately")
+        self.profile_picker.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.profile_picker.currentIndexChanged.connect(self.pick_profile)
+        self.profile_values = {}
+        form.addRow("Profile", self.profile_picker)
+        form.setRowVisible(self.profile_picker, False)
         self.window_mode = combo(["Standard", "Desktop"])
         self.window_mode.setToolTip(
             "Switch between the standard window and desktop ornament (O)"
@@ -859,6 +868,56 @@ class Clock(QWidget):
         if self.settings.contains("geometry"):
             self.restoreGeometry(self.settings.value("geometry"))
         self.change(0)
+        for control in (self.model, self.calendar_mode, self.numerals):
+            control.currentIndexChanged.connect(self.check_profile)
+        self.reform_date.dateChanged.connect(self.check_profile)
+        for box in (
+            self.auto_time,
+            self.small_sun,
+            self.planets,
+            self.twilight_bands,
+            self.analemma,
+            *self.layer_boxes.values(),
+            *self.marking_boxes.values(),
+            *self.info_boxes.values(),
+        ):
+            box.toggled.connect(self.check_profile)
+
+    def check_profile(self):
+        picker = self.profile_picker
+        if (
+            not picker.signalsBlocked()
+            and picker.currentIndex() >= 0
+            and self.current_profile() != self.profile_values[picker.currentData()]
+        ):
+            picker.setCurrentIndex(-1)
+
+    def fill_profiles(self, rows, selected_id):
+        picker = self.profile_picker
+        self.profile_values.clear()
+        with QSignalBlocker(picker):
+            picker.clear()
+            for row in rows:
+                try:
+                    value = Profile.decode(row["settings"])
+                except (ValueError, TypeError):
+                    # Damaged entries remain accessible through Profiles… for repair.
+                    continue
+                self.profile_values[row["id"]] = value
+                picker.addItem(row["name"], row["id"])
+            picker.setCurrentIndex(
+                picker.findData(selected_id) if selected_id is not None else -1
+            )
+        self.preferences.layout().setRowVisible(picker, picker.count() > 0)
+        self.check_profile()
+
+    def pick_profile(self, index):
+        if index >= 0:
+            with QSignalBlocker(self.profile_picker):
+                self.apply_profile(
+                    self.profile_values[self.profile_picker.itemData(index)]
+                )
+            self.check_profile()
 
     def restore_defaults(self):
         if (
@@ -917,14 +976,22 @@ class Clock(QWidget):
         for name, box in self.info_boxes.items():
             box.setChecked(getattr(profile, name))
         self.history_changed()
+        self.check_profile()
 
     def show_profiles(self):
         try:
             store = Store()
             try:
                 dialog = ProfilesDialog(self.preferences, store, self.current_profile())
+                selected_id = self.profile_picker.currentData()
+                if selected_id is not None:
+                    dialog.reload(selected_id)
                 if dialog.exec():
+                    selected_id = dialog.rows[dialog.items.currentRow()]["id"]
                     self.apply_profile(dialog.selected)
+                elif dialog.saved_id is not None:
+                    selected_id = dialog.saved_id
+                self.fill_profiles(dialog.rows, selected_id)
                 dialog.deleteLater()
             finally:
                 store.db.close()
@@ -967,6 +1034,17 @@ class Clock(QWidget):
             self.preferences.accept()
 
     def show_settings(self):
+        rows = []
+        if DATABASE.exists():
+            try:
+                store = Store()
+                try:
+                    rows = store.profiles()
+                finally:
+                    store.db.close()
+            except (sqlite3.Error, OSError) as exc:
+                print(f"Orloj: cannot list profiles: {exc}", file=sys.stderr)
+        self.fill_profiles(rows, self.profile_picker.currentData())
         owner = self.ornament or self
         dialog = self.preferences
         self.window_mode.setCurrentIndex(int(self.ornament is not None))
@@ -1270,6 +1348,7 @@ class Clock(QWidget):
             self.default_gear_date = default_day
             self.settings.setValue("defaultGearDate", default_day.isoformat())
             self.gear_date = field.date().toPython()
+            self.check_profile()
             self.settings.setValue("gearDate", self.gear_date.isoformat())
             self.refresh()
         dialog.deleteLater()

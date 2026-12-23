@@ -92,6 +92,7 @@ class ProfilesDialog(QDialog):
         super().__init__(parent)
         self.store = store
         self.current = current
+        self.saved_id = None
         self.selected = None
         self.setWindowTitle("Settings profiles · Pražský orloj")
         self.resize(490, 355)
@@ -236,6 +237,7 @@ class ProfilesDialog(QDialog):
             ident = self.store.save_profile(
                 name, self.current.encode(), match["id"] if match else None
             )
+            self.saved_id = ident
             self.reload(ident)
             self.status.setText(f"Saved “{name}”.")
         except sqlite3.Error as exc:

@@ -1042,6 +1042,81 @@ class Model(unittest.TestCase):
         )
         w.close()
 
+    def test_quick_profile(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QSettings
+        from pathlib import Path
+        from profiles import Profile, ProfilesDialog
+        from places import Store
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "orloj.QSettings",
+            return_value=QSettings(folder + "/test.ini", QSettings.IniFormat),
+        ), patch("orloj.DATABASE", Path(folder) / "profiles.sqlite3") as path, patch(
+            "orloj.Store", side_effect=lambda: Store(path)
+        ):
+            w = Clock()
+            w.show()
+            picker = w.profile_picker
+            w.preferences.show()
+            app.processEvents()
+            self.assertFalse(picker.isVisible())
+
+            def manage(action):
+                QTimer.singleShot(
+                    20,
+                    lambda: (
+                        action(app.activeModalWidget()),
+                        app.activeModalWidget().reject(),
+                    ),
+                )
+                w.profiles_button.click()
+                app.processEvents()
+
+            with patch.object(ProfilesDialog, "ask_name", return_value="Original"):
+                manage(lambda d: d.save.click())
+            self.assertTrue(picker.isVisible())
+            self.assertEqual(picker.currentText(), "Original")
+            w.view.setCurrentIndex(1)
+            w.arrangement.setCurrentIndex(1)
+            w.ornament_arrows.toggle()
+            w.info_timeout.setValue(67)
+            self.assertEqual(picker.currentText(), "Original")
+            w.marking_boxes["show_night"].toggle()
+            self.assertEqual(picker.currentText(), "")
+            picker.setCurrentIndex(0)
+            self.assertEqual(w.current_profile(), Profile())
+            self.assertEqual(w.info_timeout.value(), 67)
+            w.info_boxes["info_mode"].toggle()
+            self.assertEqual(picker.currentIndex(), -1)
+            w.preferences.close()
+            store = Store(path)
+            custom = Profile(
+                model="Gears", gear_date="1666-05-04", show_earth=False, info_time=False
+            )
+            ident = store.save_profile("Another", custom.encode())
+            store.db.close()
+            QTimer.singleShot(20, w.preferences.close)
+            w.show_settings()
+            self.assertEqual(picker.currentIndex(), -1)
+            picker.setCurrentIndex(picker.findData(ident))
+            self.assertEqual(w.current_profile(), custom)
+            self.assertEqual(picker.currentText(), "Another")
+            w.cycle_gothic()
+            self.assertEqual(picker.currentIndex(), -1)
+            picker.setCurrentIndex(0)
+            with patch.object(ProfilesDialog, "ask_name", return_value="Renamed"):
+                manage(lambda d: d.rename.click())
+            self.assertEqual(picker.currentText(), "Renamed")
+            with patch.object(ProfilesDialog, "confirm", return_value=True):
+                manage(lambda d: d.delete.click())
+                self.assertEqual(picker.currentIndex(), -1)
+                manage(lambda d: d.delete.click())
+            self.assertTrue(picker.isHidden())
+            self.assertEqual(w.current_profile(), custom)
+            w.close()
+
     def test_profile_roundtrip(self):
         from unittest.mock import patch
         from PySide6.QtCore import QSettings
@@ -1104,7 +1179,9 @@ class Model(unittest.TestCase):
 
             QTimer.singleShot(20, save)
             w.profiles_button.click()
+            self.assertEqual(w.profile_picker.currentText(), "Zimní výklad")
             w.apply_profile(Profile())
+            self.assertEqual(w.profile_picker.currentText(), "")
             w.toggle_desktop()
             w.window_mode.setCurrentIndex(1)
             w.view.setCurrentIndex(1)

@@ -112,6 +112,16 @@ calendar and dial-time rules.
 
 ### Settings profiles
 
+When you have saved profiles, the **Profile** list appears at the top of
+**Settings**. Choosing a name immediately loads its settings. The name
+clears as soon as you change a setting the profile controls, even through
+a keyboard shortcut or **Info bubble settings**. Your edits stay in effect
+and the saved profile stays unchanged. Changing the window mode, visible
+dials, arrangement, ornament arrow keys or bubble timeout keeps the name
+selected.
+
+![Profile selector at the top of Settings](screenshots/settings-profile.png)
+
 Press `S` and choose **Profiles…** to save or recall exactly the settings
 listed in the defaults table above. For example, to demonstrate Babylonian
 hours, enable **Small Sun**, hide the Moon, hand and all three zodiac parts, then choose
@@ -123,7 +133,7 @@ hours, enable **Small Sun**, hide the Moon, hand and all three zodiac parts, the
   its name to apply it immediately and return to Settings.
 - To change a profile, adjust the settings, open **Profiles…**, select
   the name and click **Update profile**. Confirm to replace its settings
-  and keep its name. Selecting a name only previews the saved settings.
+  and keep its name. Selecting a name in **Profiles…** only previews its settings.
 - **Save current…** lets you save the current settings under a new name.
   Enter an existing name and confirm to update that profile. Names are
   matched without regard to case or diacritics.
