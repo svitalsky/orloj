@@ -127,6 +127,13 @@ Changes take effect immediately. Orloj remembers the positions of
 and restarts. If a saved position is off screen, the window opens on
 the clock’s current screen instead.
 
+Help also remembers its normal size and maximisation state. On X11,
+Orloj tracks vertical and horizontal maximisation separately. For example,
+if you maximise Help vertically, it reopens at full height with your
+chosen width and horizontal position. Undo vertical maximisation to
+return to the previous height and vertical position. On other platforms,
+Orloj restores the normal window or full maximisation using Qt.
+
 **Enable Left/Right keys in ornament mode** lets you press `←` to go back
 one day or `→` to go forward one day while the ornament has focus. Either
 key pauses playback, including Live. Press `N` to return to the present.
@@ -943,7 +950,8 @@ Press `S` and choose **Export…** at the bottom left of Settings. The ZIP
 contains one UTF-8 file, `orloj.json`. It includes your saved preferences,
 current and home locations, custom locations, notes, favourites, categories
 and memberships, changes to predefined locations, and all named profiles.
-The backup also includes the positions of Settings, Eclipses and Help.
+The backup also includes the positions of Settings, Eclipses and Help,
+along with Help’s normal size and maximisation state.
 Each profile keeps its model and gear start date. The
 archive is unencrypted and may contain private notes and coordinates.
 

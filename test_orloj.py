@@ -1197,6 +1197,76 @@ class Model(unittest.TestCase):
         self.assertEqual(fresh.profile_picker.currentText(), "New")
         fresh.close()
 
+    def test_help_geometry_restart(self):
+        from PySide6.QtCore import QPoint, QSize
+        from PySide6.QtTest import QTest
+        from unittest.mock import patch
+        from orloj import MAXIMIZED_AXES
+        import backups
+
+        app = QApplication.instance() or QApplication([])
+        pos, size = QPoint(50, 42), QSize(632, 472)
+        w = Clock()
+        w.show_help()
+        h = w.help_window
+        h.move(pos)
+        h.resize(size)
+        QTest.qWait(120)
+        h.showMaximized()
+        QTest.qWait(100)
+        w.close()
+        fresh = Clock()
+        fresh.show_help()
+        h = fresh.help_window
+        QTest.qWait(120)
+        self.assertTrue(h.isMaximized())
+        h.showNormal()
+        QTest.qWait(120)
+        self.assertEqual(h.size(), size)
+        self.assertEqual(h.pos(), pos)
+        h.close()
+        for index in (1, 0):
+            with patch("orloj.maximized_axes") as read, patch(
+                "orloj.set_wm_state"
+            ) as request:
+                read.return_value = (False, False)
+                h.x11 = True
+                fresh.show_help()
+                h.move(pos)
+                h.resize(size)
+                QTest.qWait(130)
+                read.return_value = (index == 0, index == 1)
+                if index:
+                    h.move(pos.x(), 0)
+                    h.resize(size.width(), 780)
+                else:
+                    h.move(0, pos.y())
+                    h.resize(790, size.height())
+                QTest.qWait(120)
+                h.close()
+                saved = backups.preferences(fresh.settings)
+                restored, _ = backups.decode_preferences(saved)
+                self.assertEqual(restored["help/position"], pos)
+                win = restored["help/window"]
+                self.assertEqual((win["width"], win["height"]), (632, 472))
+                self.assertEqual(
+                    (win["horizontal"], win["vertical"]), read.return_value
+                )
+                fresh.close()
+                fresh = Clock()
+                with patch("orloj.QApplication.platformName", return_value="xcb"):
+                    fresh.show_help()
+                h = fresh.help_window
+                QTest.qWait(180)
+                request.assert_called_once_with(
+                    int(h.winId()), MAXIMIZED_AXES[index], True
+                )
+                self.assertEqual(h.size(), size)
+                self.assertEqual(h.pos(), pos)
+                read.return_value = (False, False)
+                h.close()
+        fresh.close()
+
     def test_help_and_quit(self):
         from PySide6.QtTest import QTest
         from PySide6.QtCore import Qt

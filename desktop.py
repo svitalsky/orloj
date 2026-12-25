@@ -48,6 +48,23 @@ def set_wm_state(wid, state, enabled):
         d.close()
 
 
+MAXIMIZED_AXES = ("_NET_WM_STATE_MAXIMIZED_HORZ", "_NET_WM_STATE_MAXIMIZED_VERT")
+
+
+def maximized_axes(wid):
+    """Return horizontal and vertical maximisation for an X11 window."""
+    from Xlib import Xatom, display
+
+    d = display.Display()
+    try:
+        window = d.create_resource_object("window", wid)
+        prop = window.get_full_property(d.intern_atom("_NET_WM_STATE"), Xatom.ATOM)
+        states = set(prop.value) if prop else set()
+        return tuple(d.intern_atom(name) in states for name in MAXIMIZED_AXES)
+    finally:
+        d.close()
+
+
 def disable_minimize(wid):
     """Remove only Minimize from the X11 Motif window functions."""
     from Xlib import display

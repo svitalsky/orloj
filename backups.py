@@ -66,6 +66,8 @@ def preferences(settings):
         result[key] = asdict(Place.decode(result[key]))
     if settings.contains("selectedProfile"):
         result["selectedProfile"] = settings.value("selectedProfile", type=str)
+    if settings.contains("help/window"):
+        result["help/window"] = settings.value("help/window")
     if settings.contains("geometry"):
         result["geometry"] = base64.b64encode(bytes(settings.value("geometry"))).decode(
             "ascii"
@@ -88,7 +90,8 @@ def decode_preferences(raw):
         isinstance(raw, dict)
         and DEFAULTS.keys()
         <= raw.keys()
-        <= DEFAULTS.keys() | {"geometry", *POSITION_KEYS, "selectedProfile"}
+        <= DEFAULTS.keys()
+        | {"geometry", "help/window", *POSITION_KEYS, "selectedProfile"}
     )
     require(isinstance(raw.get("selectedProfile", ""), str))
     values = raw.copy()
@@ -106,6 +109,19 @@ def decode_preferences(raw):
         <= date.fromisoformat(values["defaultGearDate"])
         <= date(3000, 12, 31)
     )
+    if "help/window" in raw:
+        win = raw["help/window"]
+        require(
+            type(win) is dict
+            and set(win) == {"width", "height", "horizontal", "vertical"}
+        )
+        require(
+            all(
+                type(win[k]) is int and 0 < win[k] < 1000000
+                for k in ("width", "height")
+            )
+        )
+        require(all(type(win[k]) is bool for k in ("horizontal", "vertical")))
     if "geometry" in raw:
         data = QByteArray(base64.b64decode(raw["geometry"], validate=True))
         require(
@@ -282,7 +298,7 @@ def apply_preferences(clock, values, profile):
     clock.info_timeout.setValue(values["desktop/infoTimeout"])
     clock.ornament_arrows.setChecked(values["desktop/dayKeys"])
     cfg = clock.settings
-    for key in (*POSITION_KEYS, "geometry", "selectedProfile"):
+    for key in (*POSITION_KEYS, "geometry", "help/window", "selectedProfile"):
         if key not in values:
             cfg.remove(key)
     for key, value in values.items():

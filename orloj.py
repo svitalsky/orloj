@@ -82,7 +82,13 @@ from profiles import Profile, ProfilesDialog
 from location_dialog import LocationDialog
 import dials
 from saints import ENTRIES, entry
-from desktop import Ornament, BUBBLE_SECTIONS
+from desktop import (
+    Ornament,
+    BUBBLE_SECTIONS,
+    MAXIMIZED_AXES,
+    maximized_axes,
+    set_wm_state,
+)
 
 
 def layer(n, draw, *args):
@@ -183,6 +189,15 @@ class HelpWindow(QWidget):
     def __init__(self, clock):
         super().__init__(None, Qt.Window)
         self.settings = clock.settings
+        self.x11 = QApplication.platformName() == "xcb"
+        self.axes = (False, False)
+        self.normal_rect = None
+        self.track_timer = QTimer(self)
+        self.track_timer.setSingleShot(True)
+        self.track_timer.timeout.connect(self.track_geometry)
+        self.restore_timer = QTimer(self)
+        self.restore_timer.setSingleShot(True)
+        self.restore_timer.timeout.connect(self.restore_axes)
         self.setWindowTitle("Pražský orloj — Help")
         self.resize(850, 680)
         layout = QVBoxLayout(self)
@@ -250,12 +265,95 @@ class HelpWindow(QWidget):
                 f"Could not read README.md alongside orloj.py.\n\n{exc}"
             )
 
+    def moveEvent(self, event):
+        super().moveEvent(event)
+        self.track_timer.start(80)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.track_timer.start(80)
+
+    def track_geometry(self):
+        if (
+            self.normal_rect is None
+            or not self.isVisible()
+            or self.isMinimized()
+            or self.restore_timer.isActive()
+        ):
+            return
+        axes = (self.isMaximized(),) * 2
+        if self.x11:
+            try:
+                axes = maximized_axes(int(self.winId()))
+            except Exception:
+                pass  # Qt still handles ordinary maximisation without Xlib.
+        self.axes = axes
+        # A partial maximise leaves the other dimension free to move or resize.
+        pos, size = self.normal_rect
+        if not axes[0]:
+            pos.setX(self.x())
+            size.setWidth(self.width())
+        if not axes[1]:
+            pos.setY(self.y())
+            size.setHeight(self.height())
+
+    def prepare_geometry(self, clock):
+        self.setWindowState(Qt.WindowNoState)
+        saved = self.settings.value("help/window")
+        if saved:
+            pos = self.settings.value("help/position")
+            screen = (QApplication.screenAt(pos) if pos is not None else None) or (
+                clock.ornament or clock
+            ).screen()
+            area = screen.availableGeometry()
+            self.resize(
+                min(saved["width"], area.width()), min(saved["height"], area.height())
+            )
+            self.axes = saved["horizontal"], saved["vertical"]
+        else:
+            self.axes = False, False
+        clock.restore_position(self, "help/position")
+        self.normal_rect = self.pos(), self.size()
+
+    def restore_axes(self):
+        if self.isVisible() and self.x11:
+            try:
+                for name, enabled in zip(MAXIMIZED_AXES, self.axes):
+                    if enabled:
+                        set_wm_state(int(self.winId()), name, True)
+            except Exception:
+                pass  # Keep the restored normal rectangle on unsupported desktops.
+
+    def open_saved(self):
+        if all(self.axes):
+            self.showMaximized()
+        else:
+            if self.x11 and any(self.axes):
+                # Let the WM map the normal rectangle before requesting one axis.
+                self.restore_timer.start(100)
+            self.showNormal()
+
     def save_position(self):
-        if self.isVisible() and not (self.isMaximized() or self.isMinimized()):
-            self.settings.setValue("help/position", self.pos())
+        if not self.isVisible() or self.normal_rect is None:
+            return
+        self.track_geometry()
+        pos, size = self.normal_rect
+        with self.settings.transaction():
+            self.settings.setValue("help/position", pos)
+            self.settings.setValue(
+                "help/window",
+                dict(
+                    width=size.width(),
+                    height=size.height(),
+                    horizontal=self.axes[0],
+                    vertical=self.axes[1],
+                ),
+            )
 
     def closeEvent(self, event):
         self.save_position()
+        self.restore_timer.stop()
+        self.track_timer.stop()
         super().closeEvent(event)
 
     def focus_find(self):
@@ -1403,14 +1501,16 @@ class Clock(QWidget):
             self.help_window.move(area.center() - self.help_window.rect().center())
         window = self.help_window
         if not window.isVisible():
-            self.restore_position(window, "help/position")
+            window.prepare_geometry(self)
         # A transient relationship keeps Help visible over full-screen X11 windows.
         window.winId()
         window.windowHandle().setTransientParent(
             self.windowHandle() if self.isFullScreen() else None
         )
-        if not window.isVisible() or window.isMinimized():
-            window.showNormal()
+        if not window.isVisible():
+            window.open_saved()
+        elif window.isMinimized():
+            window.setWindowState(window.windowState() & ~Qt.WindowMinimized)
         window.raise_()
         window.activateWindow()
 
