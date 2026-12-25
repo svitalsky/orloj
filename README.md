@@ -1138,7 +1138,7 @@ In desktop ornament mode, press `M` or right-click a dial and choose
 it. Pressing `I` and `M` switches between the two bubbles. They share the
 **Info bubble timeout**. **Info bubble sections** applies only to `I`.
 
-![Moon info in Prague on 12 December 2026](screenshots/moon-info.png)
+![Moon info in Prague on 24 December 2026](screenshots/moon-info.png)
 
 The header shows the location and dial time. The picture shows the
 illuminated fraction, with the bright side on the right while waxing
@@ -1322,6 +1322,13 @@ bands and the figures in the twelve large medallions. The different
 positions of the months reflect the dates of the photographs.
 
 ## Artwork and sources
+
+Moon info and the lunar eclipse preview use a cropped, reduced and
+contrast-adjusted version of [Lunar Near Side](https://science.nasa.gov/resource/lunar-near-side-2/)
+from the Lunar Reconnaissance Orbiter. Image credit goes to NASA/Goddard
+Space Flight Center/Arizona State University. The app keeps the lunar
+surface in a fixed orientation and draws the phase or eclipse shadow
+over it. The image is bundled for offline use.
 
 The offline catalogue uses names, coordinates and time zones adapted
 from [GeoNames](https://www.geonames.org/about.html) via

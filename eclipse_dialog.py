@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 from eclipses import find_eclipse, altitude, eclipse_bounds, matches_kind
 from astronomy import Error
+from lunar_art import draw_moon
 
 
 def illustration(event):
@@ -59,18 +60,9 @@ def illustration(event):
             (1, "#fff4d7"),
         ]:
             shadow.setColorAt(stop, QColor(color))
+        draw_moon(p, r)
+        p.setCompositionMode(QPainter.CompositionMode_Multiply)
         p.fillPath(clip, shadow)
-        p.setBrush(QColor(48, 35, 29, 53))
-        for x, y, a, b in [
-            (-18, -5, 13, 16),
-            (-9, -17, 12, 10),
-            (8, -16, 8, 7),
-            (14, -5, 10, 7),
-            (24, 3, 5, 5),
-            (-12, 10, 9, 6),
-            (4, 18, 4, 4),
-        ]:
-            p.drawEllipse(QPointF(x, y), a, b)
     p.end()
     return pix
 

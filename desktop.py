@@ -3,6 +3,7 @@
 import sys
 from datetime import timedelta, timezone
 from saints import ENTRIES
+from lunar_art import draw_moon
 from model import moon_info, SKY, dial_times, daylight, light_intervals, part_of_day
 from places import PROJECTIONS
 from PySide6.QtCore import Qt, QTimer, QPoint, QEvent, QRect
@@ -21,7 +22,6 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QPixmap,
-    QRadialGradient,
 )
 from PySide6.QtCore import QPointF
 from math import sin, cos, pi
@@ -489,7 +489,7 @@ def moon_picture(percent, waxing):
     p.setBrush(QColor("#182536"))
     p.drawEllipse(QPointF(), 34, 34)
     p.setPen(Qt.NoPen)
-    side = 1 if waxing else -1
+    side = 1 if waxing or percent == 100 else -1
     edge = [
         QPointF(side * 33.5 * sin(i * pi / 100), 33.5 * cos(i * pi / 100))
         for i in range(101)
@@ -501,43 +501,15 @@ def moon_picture(percent, waxing):
         path.lineTo(pt.x() * (1 - percent / 50), pt.y())
     path.closeSubpath()
     p.setClipPath(path)
-    light = QRadialGradient(5 * side, -6, 42)
-    light.setColorAt(0, QColor("#fff9e2"))
-    light.setColorAt(0.78, QColor("#e4dabe"))
-    light.setColorAt(1, QColor("#aa9e89"))
-    p.fillPath(path, light)
-    # Muted maria and crater rims stay fixed as the shadow moves.
-    p.setBrush(QColor(84, 84, 82, 59))
-    for x, y, rx, ry in [
-        (-18, -5, 9, 14),
-        (-10, -15, 11, 8),
-        (-23, 6, 6, 8),
-        (-11, 9, 7, 5),
-        (6, -14, 6, 6),
-        (13, -5, 8, 6),
-        (21, 3, 5, 4),
-        (25, -11, 4, 4),
-        (3, 4, 4, 3),
-    ]:
-        p.drawEllipse(QPointF(x, y), rx, ry)
-    for x, y, r in [
-        (-7, 21, 3),
-        (-17, 16, 2),
-        (14, 17, 3),
-        (3, 11, 1.5),
-        (-9, -2, 2),
-        (19, -16, 2),
-        (-5, -24, 2.4),
-        (4, 26, 1.6),
-    ]:
-        p.setPen(QColor(255, 251, 238, 140))
-        p.drawEllipse(QPointF(x, y), r, r)
+    draw_moon(p, 33.5)
+    p.setCompositionMode(QPainter.CompositionMode_Multiply)
+    p.fillPath(path, QColor("#fff4d9"))
     p.end()
     return image
 
 
 class MoonBubble(InfoBubble):
-    title = "Moon info"
+    title = "MOON INFO"
     headings = {"Solar": "Next solar eclipse", "Lunar": "Next lunar eclipse"}
     sections = {
         "moon": (

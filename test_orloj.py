@@ -3279,6 +3279,19 @@ class Model(unittest.TestCase):
         self.assertIn("Julian", value("Lunar maximum"))
         self.assertIn("below horizon", value("Solar altitude"))
 
+    def test_moon_surface(self):
+        from desktop import moon_picture
+        from lunar_art import texture
+
+        app = QApplication.instance() or QApplication([])
+        self.assertFalse(texture(134).isNull())
+        full = moon_picture(100, True).toImage()
+        self.assertEqual(full, moon_picture(100, False).toImage())
+        for waxing, x in [(True, 99), (False, 45)]:
+            half = moon_picture(50, waxing).toImage()
+            self.assertEqual(half.pixel(x, 65), full.pixel(x, 65))
+            self.assertNotEqual(half.pixel(144 - x, 65), full.pixel(144 - x, 65))
+
     def test_moon_bubble(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
