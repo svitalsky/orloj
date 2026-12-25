@@ -675,7 +675,7 @@ def draw_moon(p, s):
     poly(
         p,
         edge + [QPointF(v.x() * cos(radians(s.phase)), v.y()) for v in reversed(edge)],
-        "#f5efda",
+        "#dfded6",
     )
     p.restore()
 
