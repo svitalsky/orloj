@@ -3560,6 +3560,115 @@ class Model(unittest.TestCase):
             str(instance_lock_path()), f"/run/user/{os.getuid()}/orloj-instance.lock"
         )
 
+    def test_launcher_options(self):
+        import launcher
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        import subprocess
+
+        with patch.object(launcher, "launch") as start:
+            for args in (["--wind"], ["--desktop", "--oops"], ["--update", "-v"]):
+                with self.assertRaises(SystemExit) as error, redirect_stderr(
+                    StringIO()
+                ) as err:
+                    launcher.main(args)
+                self.assertEqual(error.exception.code, 2)
+                self.assertIn(args[-1], err.getvalue())
+            start.assert_not_called()
+            for args in ([], ["--window"], ["--desktop"], ["--update"]):
+                launcher.main(args)
+                start.assert_called_with(args)
+
+        with patch("launcher.os.access", return_value=True), patch(
+            "launcher.subprocess.check_output", return_value="--report --dry-run"
+        ), patch("launcher.subprocess.run") as pip:
+            for report, expected in [
+                ('{"install":[]}', "Up to date"),
+                (
+                    '{"install":[{"metadata":{"name":"pip","version":"27"}}]}',
+                    "Updates available: pip 27",
+                ),
+            ]:
+                pip.return_value = subprocess.CompletedProcess([], 0, report, "")
+                with redirect_stdout(StringIO()) as out:
+                    launcher.main(["--check-updates"])
+                self.assertIn(expected, out.getvalue())
+                self.assertIn("--report", pip.call_args.args[0])
+            for args in (["-v", "--check-updates"], ["--check-updates", "--verbose"]):
+                launcher.main(args)
+                self.assertNotIn("--quiet", pip.call_args.args[0])
+            for result in (
+                subprocess.CompletedProcess(
+                    [], 0, '{"install":[]}', "WARNING: Retrying"
+                ),
+                subprocess.CompletedProcess([], 1, "", ""),
+                subprocess.CompletedProcess([], 0, "bad report", ""),
+            ):
+                pip.return_value = result
+                with self.assertRaises(SystemExit):
+                    launcher.main(["--check-updates"])
+
+    @unittest.skipUnless(os.name == "posix", "Bash launcher")
+    def test_update_guard(self):
+        import subprocess
+        import sys
+        from pathlib import Path
+        from unittest.mock import patch
+        import launcher
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            launcher, "runtime_directory", return_value=Path(folder)
+        ):
+            root = Path(folder)
+            src = Path(__file__).resolve().parent
+            for name in ("run.sh", "orloj.py", "launcher.py"):
+                text = (src / name).read_text()
+                if name == "launcher.py":
+                    text = text.replace(
+                        "path = runtime_directory()", "path = Path.cwd()"
+                    )
+                (root / name).write_text(text)
+            py = root / ".venv/bin/python"
+            py.parent.mkdir(parents=True)
+            py.write_text('#!/bin/sh\necho "$@" >> calls\n')
+            py.chmod(0o755)
+            calls = root / "calls"
+
+            def run(*cmd):
+                return subprocess.run(
+                    cmd, cwd=root, capture_output=True, text=True, timeout=10
+                )
+
+            def blocked(*cmd):
+                result = run(*cmd)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Orloj:", result.stderr)
+                self.assertFalse(calls.exists())
+
+            fd = launcher.guard()
+            try:
+                blocked("bash", "run.sh", "--update")
+                self.assertEqual(
+                    run("bash", "run.sh", "--check-updates", "-v").returncode, 0
+                )
+                self.assertIn("--outdated", calls.read_text())
+                calls.unlink()
+            finally:
+                os.close(fd)
+            fd = launcher.guard(True)
+            try:
+                blocked("bash", "run.sh", "--update")
+                blocked("bash", "run.sh", "--desktop")
+                blocked(sys.executable, "-S", "orloj.py")
+            finally:
+                os.close(fd)
+            self.assertEqual(run("bash", "run.sh", "--update").returncode, 0)
+            steps = calls.read_text().splitlines()
+            self.assertIn("--upgrade pip", steps[0])
+            self.assertIn("requirements.txt", steps[1])
+            self.assertIn("pip check", steps[2])
+
     def test_single_instance(self):
         import subprocess
         import sys

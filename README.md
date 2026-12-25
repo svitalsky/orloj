@@ -9,7 +9,7 @@ in a minute. You can display either dial on its own or both together.
 
 ## Contents
 
-- [Getting started](#getting-started) · [Display modes](#display-modes) · [Controls and shortcuts](#controls-and-shortcuts) · [Settings profiles](#settings-profiles)
+- [Getting started](#getting-started) · [Updating dependencies](#updating-dependencies) · [Display modes](#display-modes) · [Controls and shortcuts](#controls-and-shortcuts) · [Settings profiles](#settings-profiles)
 - [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic dial time](#automatic-dial-time)
 - [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
 - [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Analemma](#analemma) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Clock models](#sky-medieval-gears-and-modern-gears) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
@@ -32,10 +32,47 @@ requires internet access. The launcher creates a virtual environment in
 `.venv`, installs PySide6 Essentials, PyEphem, Astronomy Engine and, on Linux, python-xlib,
 and starts the clock. Subsequent launches work offline.
 
+Run `bash run.sh --help` to see the available options. An unknown option
+prints an error and usage instructions without starting the clock.
+
 For a quick tour, select **Day per N seconds** with **N = 1** to watch
 the Sun complete a daily circuit in one second,
 then **Year / min** to see how its distance from the centre changes with
 the seasons. Press **N** to return to the present.
+
+### Updating dependencies
+
+Run either command from the application directory.
+Both commands use Orloj’s own `.venv` and exit without opening the clock.
+
+```bash
+bash run.sh --check-updates
+```
+
+You can check while Orloj is running. The summary says **Up to date**
+or **Updates available** and lists the proposed versions when applicable.
+For full pip output, use `bash run.sh --check-updates -v` or replace
+`-v` with `--verbose`.
+
+The check previews updates to pip and the libraries allowed by
+`requirements.txt` without installing anything. Older versions of pip
+that lack a preview option list all outdated packages, including versions
+outside Orloj’s limits.
+
+```bash
+bash run.sh --update
+```
+
+Close Orloj before updating. If the clock or another update is running,
+the command exits with a message. While an update is in progress, both
+`bash run.sh` and direct launches of `orloj.py` refuse to start the clock.
+Retry after the update finishes.
+
+The command creates the environment if needed, upgrades pip first, then updates
+the libraries within the version limits and checks their dependencies.
+Astronomy Engine stays at the exact version specified in
+`requirements.txt` because eclipse calculations use its internal functions.
+Normal launches skip update checks.
 
 ## Display modes
 
@@ -932,6 +969,11 @@ If the clock is running, launching it again exits silently and leaves the
 existing clock and its display mode unchanged. This applies to both
 `bash run.sh` and direct launches of `orloj.py`, including launches
 with `--window` or `--desktop`.
+
+On Linux, `/run/user/$UID/orloj-update.lock` coordinates updates and
+startup. The file can remain in place when Orloj is closed. The operating
+system releases the lock when the processes exit, even after a crash.
+Leave the file in place.
 
 Gothic numerals are the default on first launch. The clock remembers the
 active location, dial selection, layout, numeral style and window geometry. It also saves the ornament’s text visibility and window preferences.

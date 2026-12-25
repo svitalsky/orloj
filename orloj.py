@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """Pražský orloj, a desktop model."""
 
+if __name__ == "__main__":
+    from launcher import guard
+
+    try:
+        _startup_lock = guard()
+    except OSError as exc:
+        raise SystemExit(f"Orloj: {exc}") from exc
+
 import os
 import backups
 from contextlib import closing
