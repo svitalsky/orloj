@@ -22,6 +22,186 @@ class Model(unittest.TestCase):
         database.start()
         self.addCleanup(database.stop)
 
+    def test_eclipse_visibility(self):
+        from datetime import timezone
+        from dataclasses import replace
+        from places import HOME
+        from eclipses import find_eclipse
+
+        def at(y, m=1, d=1, h=0, minute=0):
+            return datetime(y, m, d, h, minute, tzinfo=timezone.utc)
+
+        def search(
+            anchor, solar=True, place=HOME, only=True, direction=1, inclusive=False
+        ):
+            return find_eclipse(
+                place, solar, only, anchor, direction, at(1400), at(3001), inclusive
+            )
+
+        e = search(at(2026))
+        self.assertLess(abs(e.peak - at(2026, 8, 12, 18, 11)), timedelta(minutes=1))
+        self.assertAlmostEqual(e.coverage, 0.862, delta=0.003)
+        self.assertLess(
+            abs(e.visible[0][1] - at(2026, 8, 12, 18, 27)), timedelta(minutes=1)
+        )
+        self.assertFalse(e.whole)
+        self.assertEqual(search(e.peak, inclusive=True), e)
+        worldwide = search(e.global_peak, only=False, direction=-1)
+        self.assertFalse(worldwide.visible)
+        self.assertEqual(worldwide.peak.date(), date(2026, 2, 17))
+        moon = search(at(2025, 9), False)
+        self.assertEqual(moon.kind, "Total")
+        self.assertLess(moon.contacts[0][1], moon.visible[0][0])
+        self.assertTrue(moon.above(moon.peak))
+        self.assertEqual(len(moon.contacts), 7)
+        for year, lat, lon, kind in [
+            (2024, 32.78, -96.8, "Total"),
+            (2023, 35.08, -106.65, "Annular"),
+        ]:
+            event = search(at(year), place=replace(HOME, lat=lat, lon=lon))
+            self.assertEqual(event.kind, kind)
+            self.assertGreater(event.central_seconds, 120)
+            self.assertEqual(len(event.contacts), 5)
+        for year in (1400, 3000):
+            self.assertEqual(search(at(year), only=False).peak.year, year)
+        self.assertIsNone(search(at(1400), direction=-1))
+        self.assertIsNone(search(at(3001)))
+
+    def test_eclipse_from_clock(self):
+        from eclipse_dialog import EclipseDialog
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.close)
+        start = datetime(2026, 1, 1, tzinfo=CET)
+        w.freeze(start)
+        d = EclipseDialog(w)
+        self.addCleanup(d.close)
+        self.assertEqual(d.location.text(), "Eclipses: " + w.location_text)
+        first = d.current
+        d.next.click()
+        self.assertNotEqual(d.current, first)
+        d.from_clock.click()
+        self.assertEqual(d.current, first)
+        self.assertEqual(w.anchor, start)
+        d.local.click()
+        d.from_clock.click()
+        self.assertFalse(d.current.visible)
+        self.assertFalse(d.local.isChecked())
+        solar = d.current
+        d.tabs.setCurrentIndex(1)
+        d.next.click()
+        lunar = d.current
+        d.jump.click()
+        d.previous.click()
+        self.assertNotEqual(d.current, lunar)
+        d.from_clock.click()
+        self.assertEqual(d.current, lunar)
+        self.assertEqual(w.anchor, lunar.peak)
+        d.tabs.setCurrentIndex(0)
+        self.assertEqual(d.current, solar)
+
+    def test_eclipse_types(self):
+        from eclipse_dialog import EclipseDialog
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.close)
+        w.freeze(datetime(2026, 1, 1, tzinfo=CET))
+        d = EclipseDialog(w)
+        self.addCleanup(d.close)
+        d.local.click()
+        d.kind.setCurrentText("Annular")
+        self.assertEqual(d.current.kind, "Annular")
+        d.from_clock.click()
+        self.assertEqual(d.current.peak.date(), date(2026, 2, 17))
+        d.tabs.setCurrentIndex(1)
+        self.assertEqual(d.kind.currentText(), "All types")
+        self.assertEqual(d.kind.findText("Annular"), -1)
+        d.kind.setCurrentText("Penumbral")
+        first = d.current
+        self.assertEqual(first.kind, "Penumbral")
+        d.next.click()
+        self.assertEqual(d.current.kind, "Penumbral")
+        self.assertGreater(d.current.peak, first.peak)
+        d.previous.click()
+        self.assertEqual(d.current, first)
+        d.tabs.setCurrentIndex(0)
+        self.assertEqual(d.kind.currentText(), "Annular")
+        self.assertEqual(d.kind.findText("Penumbral"), -1)
+        d.tabs.setCurrentIndex(1)
+        self.assertEqual(d.kind.currentText(), "Penumbral")
+        d.last = w.anchor
+        d.first = w.anchor - timedelta(days=1)
+        d.from_clock.click()
+        self.assertIsNone(d.current)
+        self.assertFalse(d.jump.isEnabled())
+
+    def test_eclipse_dialog(self):
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
+        from eclipse_dialog import EclipseDialog
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        self.addCleanup(w.close)
+        positions = []
+        targets = [QPoint(41, 52), QPoint(127, 33)]
+        self.assertIsNone(w.eclipse_position)
+        for mode in range(3):
+            if mode == 1:
+                w.full()
+            if mode == 2:
+                w.normal()
+                w.toggle_desktop()
+            w.freeze(datetime(2026, 1, 1, tzinfo=CET))
+            host = w.ornament or w
+            host.activateWindow()
+            app.processEvents()
+            results = []
+            jumps = []
+
+            def browse():
+                dialog = app.activeModalWidget()
+                if not isinstance(dialog, EclipseDialog):
+                    if dialog:
+                        dialog.reject()
+                    return
+                positions.append(dialog.pos())
+                if mode < 2:
+                    dialog.move(targets[mode])
+                solar = dialog.current
+                dialog.tabs.setCurrentIndex(1)
+                lunar = dialog.current
+                dialog.tabs.setCurrentIndex(0)
+                results.append((solar, lunar, dialog.current, dialog.local.isChecked()))
+                if mode == 1:
+                    dialog.reject()
+                else:
+                    dialog.jump.click()
+                    jumps.append((dialog.isVisible(), w.anchor))
+                    dialog.tabs.setCurrentIndex(1)
+                    dialog.jump.click()
+                    jumps.append((dialog.isVisible(), w.anchor))
+                    QTest.keyClick(dialog, Qt.Key_Escape)
+
+            QTimer.singleShot(30, browse)
+            QTest.keyClick(host, Qt.Key_E)
+            app.processEvents()
+            solar, lunar, again, local = results[0]
+            self.assertTrue(local and solar.solar and not lunar.solar)
+            self.assertEqual(solar, again)
+            self.assertEqual(
+                jumps, [] if mode == 1 else [(True, solar.peak), (True, lunar.peak)]
+            )
+            self.assertEqual(w.speed, 0)
+            self.assertEqual(
+                w.anchor, datetime(2026, 1, 1, tzinfo=CET) if mode == 1 else lunar.peak
+            )
+        w.toggle_desktop()
+        self.assertEqual(positions[1:], targets)
+
     def test_planet_positions(self):
         from dataclasses import replace
         from PySide6.QtGui import QTransform

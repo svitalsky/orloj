@@ -601,8 +601,10 @@ class Clock(QWidget):
         self.numerals.setStyleSheet("QCheckBox:disabled {color:#869399}")
         old_czech.toggled.connect(self.numerals.setEnabled)
         self.numerals.toggled.connect(self.change_numerals)
+        button("Eclipses…", self.choose_eclipse, "Browse solar and lunar eclipses (E)")
         button("Help", self.show_help, "Open README (F1)")
         self.settings_position = None
+        self.eclipse_position = None
         self.preferences = QDialog(self)
         self.preferences.setWindowTitle("Settings · Pražský orloj")
         panes = QVBoxLayout(self.preferences)
@@ -986,6 +988,7 @@ class Clock(QWidget):
             ("H", self.home_button.click),
             ("Space", self.pause),
             ("D", self.choose),
+            ("E", self.choose_eclipse),
             ("L", self.choose_location),
             ("F", self.choose_feast),
             ("Right", lambda: self.step(1)),
@@ -1537,6 +1540,16 @@ class Clock(QWidget):
         dialog.deleteLater()
         if self.ornament:
             self.ornament.activateWindow()
+
+    def choose_eclipse(self):
+        from eclipse_dialog import EclipseDialog
+
+        dialog = EclipseDialog(self)
+        if self.eclipse_position is not None:
+            dialog.move(self.eclipse_position)
+        dialog.exec()
+        self.eclipse_position = dialog.pos()
+        dialog.deleteLater()
 
     def choose_location(self):
         try:

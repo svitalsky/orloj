@@ -652,6 +652,7 @@ class Ornament(QWidget):
             ("Ctrl+Q", self.close),
             ("F1", clock.show_help),
             ("D", clock.choose),
+            ("E", clock.choose_eclipse),
             ("L", clock.choose_location),
             ("H", clock.home_button.click),
             ("A", clock.cycle_layout),
@@ -1037,6 +1038,7 @@ class Ornament(QWidget):
         )
         option(m, "Playback rate…\tR", c.choose_playback)
         option(m, "Date…\tD", c.choose)
+        option(m, "Eclipses…\tE", c.choose_eclipse)
         option(m, "Location…\tL", c.choose_location)
         option(m, "Home\tH", c.home_button.click).setEnabled(c.home_button.isEnabled())
         option(m, "Settings…\tS", c.show_settings)

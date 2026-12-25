@@ -1,3 +1,4 @@
 PySide6-Essentials>=6.8,<7
 ephem>=4.2,<5
 python-xlib>=0.33; sys_platform == "linux"
+astronomy-engine==2.1.19

@@ -13,7 +13,7 @@ in a minute. You can display either dial on its own or both together.
 - [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic dial time](#automatic-dial-time)
 - [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
 - [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Analemma](#analemma) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Clock models](#sky-medieval-gears-and-modern-gears) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
-- [Backups](#exporting-and-importing-saved-data) · [Startup and desktop settings](#startup-and-desktop-settings) · [Info bubble sections](#info-bubble-sections) · [Moon info](#moon-info) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
+- [Backups](#exporting-and-importing-saved-data) · [Startup and desktop settings](#startup-and-desktop-settings) · [Info bubble sections](#info-bubble-sections) · [Moon info](#moon-info) · [Eclipses](#eclipses) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
 - [The app and the Prague clock](#how-the-app-differs-from-the-clock-in-prague) · [The 2016–18 restoration](#the-201618-restoration)
 - [Artwork and sources](#artwork-and-sources) · [The Orloj in 3D](#inside-the-orloj-in-3d) · [Astrolabe video](#how-to-read-the-astrolabe)
 
@@ -29,7 +29,7 @@ bash run.sh
 You’ll need Python 3.10 or later with `venv` and `pip`, system time zone
 data and the DejaVu fonts (`ttf-dejavu` on Manjaro). The first launch
 requires internet access. The launcher creates a virtual environment in
-`.venv`, installs PySide6 Essentials, PyEphem and, on Linux, python-xlib,
+`.venv`, installs PySide6 Essentials, PyEphem, Astronomy Engine and, on Linux, python-xlib,
 and starts the clock. Subsequent launches work offline.
 
 For a quick tour, select **Day per N seconds** with **N = 1** to watch
@@ -190,6 +190,7 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `P` | Switch profiles with `↑` and `↓`. Press `Enter` to keep the selection or `Esc` to cancel. | All modes with saved profiles |
 | `R` | Open **Playback rate…** to choose a speed, set **N** or enable the arrow keys. | Ornament |
 | `I` | Show or dismiss the information bubble. | Ornament |
+| `E` | Browse solar and lunar **Eclipses…** and jump to maximum. | All modes |
 | `M` | Show or dismiss **Moon info**. | Ornament |
 | `Esc` | Dismiss either bubble without leaving ornament mode. | Ornament |
 | `T` | Show or hide the upper and lower text together. | Full screen, ornament |
@@ -333,9 +334,61 @@ Press `I` in ornament mode for four rows after the twilight details, including
 the time zone. The season names follow the location’s hemisphere,
 regardless of the projection. On the equator the northern names are used.
 
-All three models show astronomical events calculated by PyEphem.
+All three models use PyEphem for the seasons.
 Rounding and model differences can give a minute’s difference from
 published tables. Uncertainty increases for distant years.
+
+### Eclipses
+
+Press `E` in any mode or choose **Eclipses…** in the normal window or
+the ornament’s context menu. The **Solar** and **Lunar** tabs each start
+with an eclipse in progress at the displayed time or the next one.
+Use **Previous** and **Next** to browse. **From clock** returns to the
+eclipse in progress or the next one at the time now displayed on the clock,
+including after **Go to maximum**. It keeps the active tab and visibility
+filter and leaves playback unchanged. Each tab remembers its place
+while the dialogue is open. The dialogue remembers its screen position
+across all three window modes until you quit Orloj.
+
+![Partial solar eclipse in Prague on 12 August 2026, with sunset between maximum and the last contact](screenshots/eclipses.png)
+
+**Type** filters the events by the type shown in the heading. Both tabs
+offer partial and total eclipses. Solar also offers annular eclipses and
+Lunar offers penumbral eclipses. Each tab remembers its own choice.
+Choose **All types** to clear the filter. A search for a rare local eclipse
+may span centuries. You can cancel it and change the filters.
+
+**Visible from current location only** starts checked. An eclipse qualifies
+if any part of it takes place above the local horizon. In the example,
+Prague sees the maximum, then the Sun sets before the eclipse ends.
+The table shows sunset in teal and the final contact in grey. Times follow
+the dial’s time basis and calendar. Here 19:11 CET corresponds to 20:11 CEST.
+
+- **Solar** shows the type seen locally and the percentage of the Sun’s
+  disc covered at maximum. Clear the filter to include eclipses elsewhere.
+  When the eclipse misses the location, the picture and maximum refer to
+  the worldwide event. The altitude column still refers to your location.
+- **Lunar** shows the phases of the Moon’s passage through Earth’s shadow.
+  Umbra coverage measures the fraction of the Moon in the dark inner
+  shadow. It is zero for a purely penumbral eclipse.
+
+The illustration shows the overlap at maximum in a fixed orientation.
+Durations cover the entire total or annular phase, even if part is below
+the horizon. Altitudes refer to the centre of the disc. Visibility accounts
+for the upper edge and standard refraction, so the centre can be just
+below zero degrees at rise or set. Local terrain and weather are ignored.
+
+**Go to maximum** pauses the clock at the listed maximum, even if it
+falls below the horizon. The dialogue stays open so you can browse and
+jump to another eclipse. **Close** or `Esc` dismisses the dialogue and
+leaves the clock at the last maximum you selected. If you only browsed,
+playback continues unchanged.
+The selected clock model stays in effect. The dialogue uses
+[Astronomy Engine](https://github.com/cosinekitty/astronomy) for eclipse
+predictions and PyEphem for local horizon crossings in all three models.
+The dial projects the Moon onto the zodiac, so the positions on the dial
+alone cannot establish whether an eclipse occurs. Times are estimates,
+especially for centuries far from the present.
 
 ### Finding a saint or feast
 
