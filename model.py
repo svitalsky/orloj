@@ -59,14 +59,13 @@ def hour(t):
     return t.hour + t.minute / 60 + (t.second + t.microsecond / 1e6) / 3600
 
 
-def high_latitude_events(o, start, end, place):
+def horizon_crossings(o, start, end, body):
     """Bracket upper-limb crossings, including a single event at the pole."""
-    sun = ephem.Sun()
 
     def height(seconds):
         o.date = ephem_day(start) + seconds / 86400
-        sun.compute(o)
-        return sun.alt + sun.radius - o.horizon
+        body.compute(o)
+        return body.alt + body.radius - o.horizon
 
     duration = (end - start).total_seconds()
     # Include adjacent hours so an extremum close to midnight isn't missed.
@@ -89,7 +88,6 @@ def high_latitude_events(o, start, end, place):
         if 0 < t < duration:
             samples.append(t)
     samples.sort()
-    rise = setting = None
     for lo, hi in zip(samples, samples[1:]):
         up = height(lo) >= 0
         if up == (height(hi) >= 0):
@@ -100,14 +98,96 @@ def high_latitude_events(o, start, end, place):
                 lo = mid
             else:
                 hi = mid
-        t = place.wall(
-            (start + timedelta(seconds=(lo + hi) / 2)).replace(tzinfo=timezone.utc)
-        )
-        if up:
-            setting = t
+        instant = start + timedelta(seconds=(lo + hi) / 2)
+        yield instant.replace(tzinfo=timezone.utc), not up
+
+
+def high_latitude_events(o, start, end, place):
+    rise = setting = None
+    for instant, rising in horizon_crossings(o, start, end, ephem.Sun()):
+        if rising:
+            rise = place.wall(instant)
         else:
-            rise = t
+            setting = place.wall(instant)
     return rise, setting
+
+
+@lru_cache(512)
+def moon_crossings(day, place):
+    # UTC day boundaries keep the search continuous across local clock changes.
+    start = datetime.combine(day, datetime.min.time())
+    return tuple(
+        horizon_crossings(
+            observer(place), start, start + timedelta(days=1), ephem.Moon()
+        )
+    )
+
+
+def surrounding_crossings(utc, place):
+    previous = following = None
+    for i in range(33):
+        if previous is None:
+            events = moon_crossings(utc.date() - timedelta(days=i), place)
+            previous = next((e for e in reversed(events) if e[0] <= utc), None)
+        if following is None:
+            events = moon_crossings(utc.date() + timedelta(days=i), place)
+            following = next((e for e in events if e[0] > utc), None)
+        if previous and following:
+            break
+    return previous, following
+
+
+@lru_cache(128)
+def new_moons(day):
+    midnight = ephem_day(datetime.combine(day, datetime.min.time()))
+    return float(ephem.previous_new_moon(midnight)), float(
+        ephem.next_new_moon(midnight)
+    )
+
+
+MOON_PHASES = (
+    "New moon",
+    "Waxing crescent",
+    "First quarter",
+    "Waxing gibbous",
+    "Full moon",
+    "Waning gibbous",
+    "Last quarter",
+    "Waning crescent",
+)
+
+
+@dataclass(frozen=True)
+class MoonInfo:
+    phase: str
+    percent: float
+    waxing: bool
+    age: float
+    rise: datetime | None
+    setting: datetime | None
+
+
+def moon_info(instant, place=HOME):
+    utc = instant.astimezone(timezone.utc)
+    day = ephem_day(utc.replace(tzinfo=None))
+    moon, sun = ephem.Moon(day), ephem.Sun(day)
+    angle = (
+        degrees(
+            ephem.Ecliptic(moon, epoch=day).lon - ephem.Ecliptic(sun, epoch=day).lon
+        )
+        % 360
+    )
+    previous, following = new_moons(utc.date())
+    age = day - (following if day >= following else previous)
+    events = {e[1]: e[0] for e in surrounding_crossings(utc, place) if e}
+    return MoonInfo(
+        MOON_PHASES[int((angle + 22.5) // 45) % 8],
+        moon.phase,
+        angle < 180,
+        age,
+        events.get(True),
+        events.get(False),
+    )
 
 
 @lru_cache(512)

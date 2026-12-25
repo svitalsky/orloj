@@ -913,7 +913,7 @@ class Clock(QWidget):
             lambda seconds: self.settings.setValue("desktop/infoTimeout", seconds)
         )
         self.info_timeout.setToolTip(
-            "Seconds before the bubble closes. Set to 0 to keep it open until dismissed."
+            "Seconds before either bubble (I or M) closes. Set to 0 to keep it open until dismissed."
         )
         general.addRow("Info bubble timeout", self.info_timeout)
         general.addRow(self.ornament_arrows)

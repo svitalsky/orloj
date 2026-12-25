@@ -3,7 +3,7 @@
 import sys
 from datetime import timedelta, timezone
 from saints import ENTRIES
-from model import SKY, dial_times, daylight, light_intervals, part_of_day
+from model import moon_info, SKY, dial_times, daylight, light_intervals, part_of_day
 from places import PROJECTIONS
 from PySide6.QtCore import Qt, QTimer, QPoint, QEvent, QRect
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication
@@ -15,7 +15,16 @@ from PySide6.QtWidgets import (
     QLabel,
     QGraphicsDropShadowEffect,
 )
-from PySide6.QtGui import QColor, QRegion
+from PySide6.QtGui import (
+    QColor,
+    QRegion,
+    QPainter,
+    QPainterPath,
+    QPixmap,
+    QRadialGradient,
+)
+from PySide6.QtCore import QPointF
+from math import sin, cos, pi
 
 
 def set_wm_state(wid, state, enabled):
@@ -186,6 +195,9 @@ def daylight_summary(state, place, polar):
 class InfoBubble(QWidget):
     """A managed transient window that follows the ornament’s stacking layer."""
 
+    title = "PRAŽSKÝ ORLOJ"
+    sections = BUBBLE_SECTIONS
+
     def __init__(self, host):
         super().__init__(
             host,
@@ -224,26 +236,29 @@ class InfoBubble(QWidget):
             grid.addWidget(field, row, col, 1, span)
             return field
 
-        label("title", 0, 0, 2, "PRAŽSKÝ ORLOJ")
+        label("title", 0, 0, 2, self.title)
         self.location = label("location", 1, 0, 2)
         self.dial = label("dial", 2, 0, 2)
         self.fields = {}
         self.rules = {}
         row = 3
-        for section, (_, names) in BUBBLE_SECTIONS.items():
+        for section, (_, names) in self.sections.items():
             rule = QWidget()
             rule.setFixedHeight(1)
             rule.setStyleSheet("background:#475457")
-            grid.addWidget(rule, row, 0, 1, 2)
+            grid.addWidget(rule, row, 0, 1, -1)
             self.rules[section] = rule
             row += 1
             for name in names:
                 self.fields[name] = (
                     label("key", row, text=name),
-                    label("value", row, 1),
+                    label("value", row, 1, -1),
                 )
                 row += 1
 
+        self.finish_layout()
+
+    def finish_layout(self):
         self.fields["Dawn stages"][0].setText("Astro / Naut / Civil")
         self.fields["Dusk stages"][0].setText("Civil / Naut / Astro")
 
@@ -304,6 +319,10 @@ class InfoBubble(QWidget):
         t = c.face.s.time
         self.location.setText(c.location_text)
         self.dial.setText(f"{c.date_text}   ·   {t:%H:%M:%S %Z}")
+        self.update_rows(c, t)
+        self.fit_to_screen(host)
+
+    def update_rows(self, c, t):
         enabled = {k for k, box in c.info_boxes.items() if box.isChecked()}
         for section, rule in self.rules.items():
             visible = section in enabled
@@ -360,6 +379,8 @@ class InfoBubble(QWidget):
                 self.fields["Start date"][1].setText(
                     c.calendar.label(c.gear_date).text()
                 )
+
+    def fit_to_screen(self, host):
         area = host.screen().availableGeometry()
         width = min(450, area.width())
         self.setFixedWidth(width)
@@ -427,7 +448,136 @@ class InfoBubble(QWidget):
         if self.isVisible():
             self.hide()
         else:
-            self.show_for_host(self.parentWidget().clock.info_timeout.value() * 1000)
+            host = self.parentWidget()
+            if host.bubble is not self:
+                host.bubble.hide()
+                host.bubble = self
+            self.show_for_host(host.clock.info_timeout.value() * 1000)
+
+
+def moon_picture(percent, waxing):
+    """Orthographic illuminated disc. The terminator is half an ellipse."""
+    image = QPixmap(144, 144)
+    image.setDevicePixelRatio(2)
+    image.fill(Qt.transparent)
+    p = QPainter(image)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.translate(36, 36)
+    p.setPen(QColor("#ad985f"))
+    p.setBrush(QColor("#182536"))
+    p.drawEllipse(QPointF(), 34, 34)
+    p.setPen(Qt.NoPen)
+    side = 1 if waxing else -1
+    edge = [
+        QPointF(side * 33.5 * sin(i * pi / 100), 33.5 * cos(i * pi / 100))
+        for i in range(101)
+    ]
+    path = QPainterPath(edge[0])
+    for pt in edge[1:]:
+        path.lineTo(pt)
+    for pt in reversed(edge):
+        path.lineTo(pt.x() * (1 - percent / 50), pt.y())
+    path.closeSubpath()
+    p.setClipPath(path)
+    light = QRadialGradient(5 * side, -6, 42)
+    light.setColorAt(0, QColor("#fff9e2"))
+    light.setColorAt(0.78, QColor("#e4dabe"))
+    light.setColorAt(1, QColor("#aa9e89"))
+    p.fillPath(path, light)
+    # Muted maria and crater rims stay fixed as the shadow moves.
+    p.setBrush(QColor(84, 84, 82, 59))
+    for x, y, rx, ry in [
+        (-18, -5, 9, 14),
+        (-10, -15, 11, 8),
+        (-23, 6, 6, 8),
+        (-11, 9, 7, 5),
+        (6, -14, 6, 6),
+        (13, -5, 8, 6),
+        (21, 3, 5, 4),
+        (25, -11, 4, 4),
+        (3, 4, 4, 3),
+    ]:
+        p.drawEllipse(QPointF(x, y), rx, ry)
+    for x, y, r in [
+        (-7, 21, 3),
+        (-17, 16, 2),
+        (14, 17, 3),
+        (3, 11, 1.5),
+        (-9, -2, 2),
+        (19, -16, 2),
+        (-5, -24, 2.4),
+        (4, 26, 1.6),
+    ]:
+        p.setPen(QColor(255, 251, 238, 140))
+        p.drawEllipse(QPointF(x, y), r, r)
+    p.end()
+    return image
+
+
+class MoonBubble(InfoBubble):
+    title = "Moon info"
+    sections = {
+        "moon": (
+            "Moon",
+            (
+                "Phase",
+                "Illuminated",
+                "Age",
+                "Moonrise",
+                "Moonset",
+                "Rise interval",
+                "Set interval",
+            ),
+        )
+    }
+
+    def finish_layout(self):
+        self.picture = QLabel()
+        self.picture.setFixedSize(72, 72)
+        self.grid.addWidget(self.picture, 0, 2, 3, 1, Qt.AlignCenter)
+        self.picture_key = None
+
+    def update_rows(self, c, t):
+        moon = moon_info(t, c.active_place)
+        self.fields["Phase"][1].setText(moon.phase)
+        self.fields["Illuminated"][1].setText(f"{moon.percent:.1f}%")
+        age = f"{moon.age:.1f}"
+        self.fields["Age"][1].setText(f"{age} day" if age == "1.0" else f"{age} days")
+        key = round(moon.percent, 2), moon.waxing
+        if key != self.picture_key:
+            self.picture.setPixmap(moon_picture(*key))
+            self.picture_key = key
+        utc = t.astimezone(timezone.utc)
+        for event, name, interval in (
+            (moon.rise, "Moonrise", "Rise interval"),
+            (moon.setting, "Moonset", "Set interval"),
+        ):
+            label, value = self.fields[interval]
+            if event is None:
+                self.fields[name][1].setText("—")
+                label.setText(interval)
+                value.setText("—")
+                continue
+            place = c.dial_place(c.place.wall(event).date())
+            local = place.wall(event)
+            # Round on the UTC timeline even when the dial crosses a DST change.
+            if local.second >= 30:
+                rounded = place.wall(
+                    event
+                    + timedelta(
+                        seconds=60 - local.second, microseconds=-local.microsecond
+                    )
+                )
+            else:
+                rounded = local
+            stamp = f"{rounded:%H:%M %Z}"
+            if rounded.date() != t.date():
+                stamp = f"{c.calendar.label(rounded.date()).text()}   ·   {stamp}"
+            self.fields[name][1].setText(stamp)
+            label.setText(("Since " if event <= utc else "Until ") + name.lower())
+            minutes = int(abs((event - utc).total_seconds()) + 30) // 60
+            days, rest = divmod(minutes, 1440)
+            value.setText((f"{days} d  " if days else "") + duration(rest))
 
 
 class Ornament(QWidget):
@@ -440,7 +590,9 @@ class Ornament(QWidget):
             | Qt.NoDropShadowWindowHint,
         )
         self.clock = clock
-        self.bubble = InfoBubble(self)
+        self.info_bubble = InfoBubble(self)
+        self.moon_bubble = MoonBubble(self)
+        self.bubble = self.info_bubble
         self.setWindowTitle("Pražský orloj · Desktop")
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setCursor(Qt.OpenHandCursor)
@@ -483,8 +635,9 @@ class Ornament(QWidget):
             self.labels.append(label)
             self.box.addWidget(label)
         self.setWindowFlag(Qt.WindowStaysOnBottomHint, self.below)
-        info = QShortcut(QKeySequence("I"), self, activated=self.bubble.toggle)
-        info.setAutoRepeat(False)
+        for key, bubble in (("I", self.info_bubble), ("M", self.moon_bubble)):
+            shortcut = QShortcut(QKeySequence(key), self, activated=bubble.toggle)
+            shortcut.setAutoRepeat(False)
         self.profile_shortcut = clock.make_profile_shortcut(self)
         for key, days in (("Left", -1), ("Right", 1)):
             shortcut = QShortcut(QKeySequence(key), self)
@@ -493,7 +646,7 @@ class Ornament(QWidget):
             clock.ornament_arrows.toggled.connect(shortcut.setEnabled)
         for key, fn in [
             ("O", clock.toggle_desktop),
-            ("Escape", self.bubble.hide),
+            ("Escape", lambda: self.bubble.hide()),
             ("S", clock.show_settings),
             ("T", self.toggle_text),
             ("Ctrl+Q", self.close),
@@ -867,7 +1020,8 @@ class Ornament(QWidget):
                     lambda i=i, ctrl=control: ctrl.setCurrentIndex(i),
                     i == control.currentIndex(),
                 )
-        option(m, "Information\tI", self.bubble.toggle)
+        option(m, "Information\tI", self.info_bubble.toggle)
+        option(m, "Moon info\tM", self.moon_bubble.toggle)
         option(m, "Show text\tT", self.toggle_text, self.text)
         option(m, "Gothic numerals\tG", c.cycle_gothic, c.face.gothic).setEnabled(
             c.numerals.isEnabled()

@@ -13,7 +13,7 @@ in a minute. You can display either dial on its own or both together.
 - [Historical dates](#historical-dates) · [Automatic calendar](#how-automatic-chooses-the-calendar) · [Automatic dial time](#automatic-dial-time)
 - [Moving the clock](#moving-the-clock) · [Home location](#home-location) · [Favorites and categories](#favorites-and-categories)
 - [Reading the clock](#reading-the-clock) · [Astrolabe](#astrolabe) · [Analemma](#analemma) · [Zodiac](#the-sun-in-the-zodiac) · [Planets](#planets) · [Clock models](#sky-medieval-gears-and-modern-gears) · [Calendar](#calendar-and-feast-days) · [Monthly pictures](#the-twelve-monthly-pictures)
-- [Backups](#exporting-and-importing-saved-data) · [Startup and desktop settings](#startup-and-desktop-settings) · [Info bubble sections](#info-bubble-sections) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
+- [Backups](#exporting-and-importing-saved-data) · [Startup and desktop settings](#startup-and-desktop-settings) · [Info bubble sections](#info-bubble-sections) · [Moon info](#moon-info) · [Model details and tests](#model-details-and-tests) · [Screenshots](#screenshots)
 - [The app and the Prague clock](#how-the-app-differs-from-the-clock-in-prague) · [The 2016–18 restoration](#the-201618-restoration)
 - [Artwork and sources](#artwork-and-sources) · [The Orloj in 3D](#inside-the-orloj-in-3d) · [Astrolabe video](#how-to-read-the-astrolabe)
 
@@ -96,7 +96,7 @@ This option starts off. Orloj remembers your choice between sessions,
 independently of **Defaults…** and **Profiles…**.
 
 **Info bubble timeout** sets how long
-the ornament’s information bubble stays open. Choose 1 to 3,600 seconds
+either ornament bubble stays open. Choose 1 to 3,600 seconds
 or set it to 0 for **Until dismissed**. Orloj remembers your choice.
 
 **Restoring defaults**
@@ -190,7 +190,8 @@ Click a dial to give the clock keyboard focus before using its shortcuts.
 | `P` | Switch profiles with `↑` and `↓`. Press `Enter` to keep the selection or `Esc` to cancel. | All modes with saved profiles |
 | `R` | Open **Playback rate…** to choose a speed, set **N** or enable the arrow keys. | Ornament |
 | `I` | Show or dismiss the information bubble. | Ornament |
-| `Esc` | Dismiss the information bubble without leaving ornament mode. | Ornament |
+| `M` | Show or dismiss **Moon info**. | Ornament |
+| `Esc` | Dismiss either bubble without leaving ornament mode. | Ornament |
 | `T` | Show or hide the upper and lower text together. | Full screen, ornament |
 | `V` | Cycle through **Both dials**, **Astrolabe** and **Calendar**. | All modes |
 | `A` | Switch between **Horizontal** and **Vertical**. | All modes |
@@ -1017,6 +1018,32 @@ desktop or window underneath.
 If Qt reports a missing XCB cursor library on Manjaro, install
 `xcb-util-cursor`. For Qt library conflicts, launch with `run.sh` so the
 libraries bundled with PySide6 take precedence.
+
+### Moon info
+
+In desktop ornament mode, press `M` or right-click a dial and choose
+**Moon info**. Press `M` again, press `Esc` or click the bubble to dismiss
+it. Pressing `I` and `M` switches between the two bubbles. They share the
+**Info bubble timeout**. **Info bubble sections** applies only to `I`.
+
+![Moon info in Prague on 12 December 2026](screenshots/moon-info.png)
+
+The header shows the location and dial time. The picture shows the
+illuminated fraction, with the bright side on the right while waxing
+and on the left while waning. **Phase** gives the nearest of eight lunar
+phases. **Illuminated** gives the percentage of the visible disc lit by
+the Sun. **Age** counts days since the last new moon to one decimal place.
+
+**Moonrise** and **Moonset** bracket the displayed instant. When the Moon
+is above the horizon, the last two rows show time since moonrise and time
+until moonset. Below the horizon, they show time until moonrise and time
+since moonset. Event times use the dial clock and include the date when
+it differs from the header. Durations use elapsed hours and minutes,
+including whole days for long polar intervals.
+
+The bubble uses astronomical positions in all three models, so you can
+compare the sky with the mechanical Moon. Rise and set use the Moon’s
+upper limb, a level horizon and the same refraction allowance as sunrise.
 
 ## Model details and tests
 

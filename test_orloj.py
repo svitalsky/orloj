@@ -2892,6 +2892,95 @@ class Model(unittest.TestCase):
         w.view.setCurrentIndex(0)
         w.close()
 
+    def test_lunar_events(self):
+        from model import moon_info, HOME, observer, ephem_day, EPHEM_ZERO
+        from dataclasses import replace
+        from datetime import timezone
+        import ephem
+
+        t = datetime(2026, 12, 24, 20, 30, tzinfo=CET)
+        m = moon_info(t)
+        self.assertEqual(m.phase, "Full moon")
+        self.assertGreater(m.percent, 99)
+        self.assertAlmostEqual(m.age, 15.8, delta=0.05)
+        o = observer()
+        for actual, method in (
+            (m.rise, o.previous_rising),
+            (m.setting, o.next_setting),
+        ):
+            o.date = ephem_day(t.astimezone(timezone.utc).replace(tzinfo=None))
+            expected = EPHEM_ZERO.replace(tzinfo=timezone.utc) + timedelta(
+                days=float(method(ephem.Moon()))
+            )
+            self.assertLess(abs((actual - expected).total_seconds()), 5)
+        for lat in (-90, 90):
+            polar = moon_info(t, replace(HOME, lat=lat))
+            self.assertEqual(polar.rise < t < polar.setting, lat > 0)
+            self.assertEqual(polar.setting < t < polar.rise, lat < 0)
+            self.assertGreater(abs(polar.rise - polar.setting), timedelta(days=7))
+        self.assertGreater(moon_info(t.replace(day=9, hour=1, minute=0)).age, 29)
+        self.assertLess(moon_info(t.replace(day=9, hour=4, minute=0)).age, 0.2)
+        for instant in [
+            datetime(1400, 1, 1, tzinfo=CET),
+            datetime(3000, 12, 31, 23, tzinfo=CET),
+        ]:
+            data = moon_info(instant)
+            self.assertTrue(0 <= data.age < 30)
+            self.assertTrue(
+                min(data.rise, data.setting) <= instant < max(data.rise, data.setting)
+            )
+
+    def test_moon_bubble(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from dataclasses import replace
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        w.show()
+        w.freeze(datetime(2026, 12, 12, 20, 30, tzinfo=CET))
+        w.toggle_desktop()
+        self.addCleanup(w.close)
+        self.addCleanup(w.toggle_desktop)
+        d = w.ornament
+        d.activateWindow()
+        app.processEvents()
+        QTest.keyClick(d, Qt.Key_M)
+        b = d.moon_bubble
+        self.assertTrue(b.isVisible())
+        self.assertEqual(len(b.fields), 7)
+        self.assertEqual(b.timeout.interval(), 10000)
+        self.assertEqual(b.location.text(), w.location_text)
+        self.assertEqual(b.fields["Phase"][1].text(), "Waxing crescent")
+        self.assertEqual(b.fields["Age"][1].text(), "3.8 days")
+        self.assertEqual(b.fields["Rise interval"][0].text(), "Until moonrise")
+        self.assertEqual(b.fields["Set interval"][0].text(), "Since moonset")
+        self.assertIn("13. 12. 2026", b.fields["Moonrise"][1].text())
+        picture = b.picture.pixmap().toImage().scaled(144, 144)
+        self.assertGreater(
+            picture.pixelColor(134, 72).lightness(),
+            picture.pixelColor(10, 72).lightness(),
+        )
+        w.freeze(datetime(2026, 12, 24, 20, 30, tzinfo=CET))
+        self.assertEqual(b.fields["Rise interval"][0].text(), "Since moonrise")
+        self.assertEqual(b.fields["Set interval"][0].text(), "Until moonset")
+        self.assertIn("25. 12. 2026", b.fields["Moonset"][1].text())
+        w.set_place(replace(w.place, mode=1))
+        w.freeze(datetime(2026, 3, 29, 1, tzinfo=CET))
+        self.assertEqual(b.fields["Moonset"][1].text(), "05:31 CEST")
+        self.assertEqual(b.fields["Set interval"][1].text(), "3:31")
+        QTest.keyClick(d, Qt.Key_I)
+        self.assertTrue(d.info_bubble.isVisible())
+        self.assertFalse(b.isVisible())
+        QTest.keyClick(d, Qt.Key_M)
+        self.assertFalse(d.info_bubble.isVisible())
+        self.assertTrue(b.isVisible())
+        QTest.keyClick(d, Qt.Key_Escape)
+        self.assertFalse(b.isVisible())
+        QTest.keyClick(d, Qt.Key_M)
+        QTest.mouseClick(b.picture, Qt.LeftButton)
+        self.assertFalse(b.isVisible())
+
     def test_bubble_stacking(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
