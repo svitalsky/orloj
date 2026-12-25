@@ -397,11 +397,18 @@ across all three window modes and between sessions.
 
 ![Partial solar eclipse in Prague on 12 August 2026, with sunset between maximum and the last contact](screenshots/eclipses.png)
 
-**Type** filters the events by the type shown in the heading. Both tabs
-offer partial and total eclipses. Solar also offers annular eclipses and
-Lunar offers penumbral eclipses. Each tab remembers its own choice.
-Choose **All types** to clear the filter. A search for a rare local eclipse
-may span centuries. You can cancel it and change the filters.
+Each tab remembers its own **Type** filter. **All types** includes every
+eclipse, including purely partial solar and penumbral lunar eclipses.
+
+- **Solar** offers **Annular or total** to skip purely partial eclipses.
+  Choose **Annular** or **Total** to see just that type.
+- **Lunar** offers **Partial or total** for both partial and total
+  eclipses. Choose **Total** to see only total lunar eclipses.
+
+The filter uses the type shown in the heading. A solar eclipse seen as
+partial at your location counts as partial even if it is total elsewhere.
+A search for a rare local eclipse may span centuries. You can cancel it
+and change the filters.
 
 **Visible from current location only** starts checked. An eclipse qualifies
 if any part of it takes place above the local horizon. In the example,

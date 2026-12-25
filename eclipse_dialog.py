@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QProgressDialog,
     QTabBar,
 )
-from eclipses import find_eclipse, altitude, eclipse_bounds
+from eclipses import find_eclipse, altitude, eclipse_bounds, matches_kind
 from astronomy import Error
 
 
@@ -132,9 +132,12 @@ class EclipseDialog(QDialog):
         filters.addStretch()
         filters.addWidget(QLabel("Type"))
         self.kind = QComboBox()
-        self.kind.setToolTip("Filter by the eclipse type shown in the heading.")
         self.kinds = [None, None]
         filters.addWidget(self.kind)
+        self.kind.ensurePolished()
+        self.kind.setMinimumWidth(
+            self.kind.fontMetrics().horizontalAdvance("Annular or total") + 40
+        )
         layout.addLayout(filters)
         hero = QHBoxLayout()
         layout.addLayout(hero)
@@ -192,7 +195,17 @@ class EclipseDialog(QDialog):
         self.kind.blockSignals(True)
         self.kind.clear()
         self.kind.addItem("All types", None)
-        for name in ("Partial", "Total", "Annular" if index == 0 else "Penumbral"):
+        if index == 0:
+            choices = ("Annular or total", "Annular", "Total")
+            self.kind.setToolTip(
+                "Annular or total skips purely partial solar eclipses."
+            )
+        else:
+            choices = ("Partial or total", "Total")
+            self.kind.setToolTip(
+                "Partial or total skips purely penumbral lunar eclipses."
+            )
+        for name in choices:
             self.kind.addItem(name, name)
         self.kind.setCurrentIndex(self.kind.findText(self.kinds[index] or "All types"))
         self.kind.blockSignals(False)
@@ -219,7 +232,7 @@ class EclipseDialog(QDialog):
         if (
             self.current
             and (self.current.visible or not self.local.isChecked())
-            and self.kind.currentData() in (None, self.current.kind)
+            and matches_kind(self.current.kind, self.kind.currentData())
         ):
             self.render()
         else:

@@ -177,6 +177,14 @@ def details(year, index, solar, place):
     return (solar_details if solar else lunar_details)(event, place)
 
 
+def matches_kind(actual, selected):
+    if selected == "Annular or total":
+        return actual in ("Annular", "Total")
+    if selected == "Partial or total":
+        return actual in ("Partial", "Total")
+    return selected is None or actual == selected
+
+
 def find_eclipse(
     place,
     solar,
@@ -200,12 +208,16 @@ def find_eclipse(
             delta = (instant(raw.peak) - anchor).total_seconds() * direction
             if delta < (-86400 if inclusive else 1):
                 continue
-            if kind and not solar and raw.kind.name != kind:
+            if not solar and not matches_kind(raw.kind.name, kind):
                 continue
-            if solar and kind in ("Annular", "Total") and raw.kind.name == "Partial":
+            if (
+                solar
+                and raw.kind.name == "Partial"
+                and not matches_kind("Partial", kind)
+            ):
                 continue
             e = details(year, i, solar, place)
-            if kind and e.kind != kind:
+            if not matches_kind(e.kind, kind):
                 continue
             if (
                 inclusive
