@@ -6,6 +6,13 @@ from contextlib import nullcontext
 from PySide6.QtCore import QByteArray, QPoint, QSettings
 from places import OLD_MARKINGS, upgrade_layers
 
+POSITION_KEYS = (
+    "desktop/position",
+    "settings/position",
+    "eclipses/position",
+    "help/position",
+)
+
 
 def legacy_values(defaults):
     types = {k: type(v) for k, v in defaults.items()}
@@ -61,7 +68,7 @@ class Preferences:
         value = json.loads(row[0])
         if key == "geometry":
             return QByteArray(base64.b64decode(value, validate=True))
-        if key == "desktop/position":
+        if key in POSITION_KEYS:
             return QPoint(*value)
         return type(value) if type else value
 

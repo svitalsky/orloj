@@ -85,9 +85,10 @@ Czech time ring. The `G` shortcut toggles the same checkbox. Hiding the
 ring disables the checkbox, shortcut and ornament menu entry. Showing
 the ring again restores your chosen numeral style.
 
-Changes take effect immediately. Settings reopens where you last closed
-it, even if you switch between standard and ornament modes. Orloj forgets
-the dialogue’s position when you quit.
+Changes take effect immediately. Orloj remembers the positions of
+**Settings**, **Eclipses** and **Help** separately across display modes
+and restarts. If a saved position is off screen, the window opens on
+the clock’s current screen instead.
 
 **Enable Left/Right keys in ornament mode** lets you press `←` to go back
 one day or `→` to go forward one day while the ornament has focus. Either
@@ -348,7 +349,7 @@ eclipse in progress or the next one at the time now displayed on the clock,
 including after **Go to maximum**. It keeps the active tab and visibility
 filter and leaves playback unchanged. Each tab remembers its place
 while the dialogue is open. The dialogue remembers its screen position
-across all three window modes until you quit Orloj.
+across all three window modes and between sessions.
 
 ![Partial solar eclipse in Prague on 12 August 2026, with sunset between maximum and the last contact](screenshots/eclipses.png)
 
@@ -905,6 +906,7 @@ Press `S` and choose **Export…** at the bottom left of Settings. The ZIP
 contains one UTF-8 file, `orloj.json`. It includes your saved preferences,
 current and home locations, custom locations, notes, favourites, categories
 and memberships, changes to predefined locations, and all named profiles.
+The backup also includes the positions of Settings, Eclipses and Help.
 Each profile keeps its model and gear start date. The
 archive is unencrypted and may contain private notes and coordinates.
 

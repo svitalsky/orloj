@@ -148,7 +148,7 @@ class Model(unittest.TestCase):
         self.addCleanup(w.close)
         positions = []
         targets = [QPoint(41, 52), QPoint(127, 33)]
-        self.assertIsNone(w.eclipse_position)
+        self.assertIsNone(w.settings.value("eclipses/position"))
         for mode in range(3):
             if mode == 1:
                 w.full()
@@ -1339,6 +1339,7 @@ class Model(unittest.TestCase):
         import backups, json
         from dataclasses import replace
         from pathlib import Path
+        from PySide6.QtCore import QPoint
         from zipfile import ZipFile
         from unittest.mock import patch
         from places import Store, HOME
@@ -1376,7 +1377,12 @@ class Model(unittest.TestCase):
             w.toggle_desktop()
             w.freeze(datetime(1701, 4, 3, 12, tzinfo=CET))
             path = Path(folder) / "backup.zip"
+            keys = ("settings/position", "eclipses/position", "help/position")
+            for n, key in enumerate(keys):
+                w.settings.setValue(key, QPoint(-50, 20 + n))
             backups.write_backup(path, w.settings, store)
+            for key in keys:
+                w.settings.remove(key)
             with ZipFile(path) as z:
                 self.assertEqual(z.namelist(), ["orloj.json"])
                 data = json.loads(z.read("orloj.json"))
@@ -1395,6 +1401,8 @@ class Model(unittest.TestCase):
             backup = backups.read_backup(path)
             self.addCleanup(backup[2].db.close)
             backups.restore(w, target, backup)
+            for n, key in enumerate(keys):
+                self.assertEqual(w.settings.value(key), QPoint(-50, 20 + n))
             self.assertEqual(
                 backups.database_data(store), backups.database_data(target)
             )
@@ -1896,7 +1904,7 @@ class Model(unittest.TestCase):
         self.assertFalse(d.load.isEnabled())
         d.close()
 
-    def test_settings_position_for_session(self):
+    def test_settings_position_across_sessions(self):
         from PySide6.QtCore import QPoint
         from unittest.mock import patch
 
@@ -1929,8 +1937,43 @@ class Model(unittest.TestCase):
             self.assertEqual(positions[1:], [first, first, second, second])
             w.close()
             fresh = Clock()
-            self.assertIsNone(fresh.settings_position)
+            self.assertEqual(fresh.settings.value("settings/position"), second)
             fresh.close()
+
+    def test_window_positions_across_sessions(self):
+        from PySide6.QtCore import QPoint
+
+        app = QApplication.instance() or QApplication([])
+        saved = [QPoint(43, 61), QPoint(85, 76), QPoint(31, 39)]
+        for run in range(3):
+            w = Clock()
+            w.show()
+            app.processEvents()
+            seen = []
+            if run == 2:
+                for key in ("settings/position", "eclipses/position", "help/position"):
+                    w.settings.setValue(key, QPoint(-9000, 9000))
+
+            def examine():
+                dialog = app.activeModalWidget()
+                seen.append(dialog.pos())
+                if run == 0:
+                    dialog.move(saved[len(seen) - 1])
+                dialog.close()
+
+            for show in (w.show_settings, w.choose_eclipse):
+                QTimer.singleShot(30, examine)
+                show()
+            w.show_help()
+            app.processEvents()
+            seen.append(w.help_window.pos())
+            if run == 0:
+                w.help_window.move(saved[2])
+            elif run == 1:
+                self.assertEqual(seen, saved)
+            else:
+                self.assertTrue(all(app.screenAt(pos) for pos in seen))
+            w.close()
 
     def test_settings_defaults(self):
         from unittest.mock import patch

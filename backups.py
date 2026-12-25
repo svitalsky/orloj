@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QWidget
 
 from places import BUILTIN_CATEGORIES, CITIES, HOME, Place, Store
 from profiles import Profile
+from preferences import POSITION_KEYS
 from model import DEFAULT_GEAR_DATE
 
 MEMBER = "orloj.json"
@@ -69,9 +70,10 @@ def preferences(settings):
         result["geometry"] = base64.b64encode(bytes(settings.value("geometry"))).decode(
             "ascii"
         )
-    if settings.contains("desktop/position"):
-        point = settings.value("desktop/position", type=QPoint)
-        result["desktop/position"] = [point.x(), point.y()]
+    for key in POSITION_KEYS:
+        if settings.contains(key):
+            point = settings.value(key, type=QPoint)
+            result[key] = [point.x(), point.y()]
     return result
 
 
@@ -86,7 +88,7 @@ def decode_preferences(raw):
         isinstance(raw, dict)
         and DEFAULTS.keys()
         <= raw.keys()
-        <= DEFAULTS.keys() | {"geometry", "desktop/position", "selectedProfile"}
+        <= DEFAULTS.keys() | {"geometry", *POSITION_KEYS, "selectedProfile"}
     )
     require(isinstance(raw.get("selectedProfile", ""), str))
     values = raw.copy()
@@ -111,14 +113,14 @@ def decode_preferences(raw):
             "Invalid window geometry.",
         )
         values["geometry"] = data
-    if "desktop/position" in raw:
-        xy = raw["desktop/position"]
+    for key in raw.keys() & set(POSITION_KEYS):
+        xy = raw[key]
         require(
             type(xy) is list
             and len(xy) == 2
             and all(type(x) is int and abs(x) < 1000000 for x in xy)
         )
-        values["desktop/position"] = QPoint(*xy)
+        values[key] = QPoint(*xy)
     profile = Profile.decode(
         json.dumps(
             dict(
@@ -280,7 +282,7 @@ def apply_preferences(clock, values, profile):
     clock.info_timeout.setValue(values["desktop/infoTimeout"])
     clock.ornament_arrows.setChecked(values["desktop/dayKeys"])
     cfg = clock.settings
-    for key in ("desktop/position", "geometry", "selectedProfile"):
+    for key in (*POSITION_KEYS, "geometry", "selectedProfile"):
         if key not in values:
             cfg.remove(key)
     for key, value in values.items():

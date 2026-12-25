@@ -174,6 +174,7 @@ class HelpWindow(QWidget):
 
     def __init__(self, clock):
         super().__init__(None, Qt.Window)
+        self.settings = clock.settings
         self.setWindowTitle("Pražský orloj — Help")
         self.resize(850, 680)
         layout = QVBoxLayout(self)
@@ -240,6 +241,14 @@ class HelpWindow(QWidget):
             self.reader.setPlainText(
                 f"Could not read README.md alongside orloj.py.\n\n{exc}"
             )
+
+    def save_position(self):
+        if self.isVisible() and not (self.isMaximized() or self.isMinimized()):
+            self.settings.setValue("help/position", self.pos())
+
+    def closeEvent(self, event):
+        self.save_position()
+        super().closeEvent(event)
 
     def focus_find(self):
         self.find_box.setFocus()
@@ -603,8 +612,6 @@ class Clock(QWidget):
         self.numerals.toggled.connect(self.change_numerals)
         button("Eclipses…", self.choose_eclipse, "Browse solar and lunar eclipses (E)")
         button("Help", self.show_help, "Open README (F1)")
-        self.settings_position = None
-        self.eclipse_position = None
         self.preferences = QDialog(self)
         self.preferences.setWindowTitle("Settings · Pražský orloj")
         panes = QVBoxLayout(self.preferences)
@@ -1269,6 +1276,10 @@ class Clock(QWidget):
             ):
                 return
         try:
+            if self.preferences.isVisible():
+                self.settings.setValue("settings/position", self.preferences.pos())
+            if self.help_window:
+                self.help_window.save_position()
             backups.write_backup(target, self.settings, self.store)
         except Exception as exc:
             QMessageBox.warning(self.preferences, "Export failed", str(exc))
@@ -1329,6 +1340,22 @@ class Clock(QWidget):
         else:
             self.fill_profiles(rows, self.profile_picker.currentData())
 
+    def restore_position(self, window, key):
+        pos = self.settings.value(key)
+        if pos is None:
+            return
+        # A removed monitor or changed resolution can strand the title bar.
+        screen = QApplication.screenAt(pos)
+        if screen and screen.availableGeometry().adjusted(0, 0, -80, -24).contains(pos):
+            window.move(pos)
+        else:
+            area = (self.ornament or self).screen().availableGeometry()
+            size = window.sizeHint() if isinstance(window, QDialog) else window.size()
+            window.move(
+                area.x() + max(0, (area.width() - size.width()) // 2),
+                area.y() + max(0, (area.height() - size.height()) // 2),
+            )
+
     def show_settings(self):
         self.refresh_profiles()
         owner = self.ornament or self
@@ -1338,11 +1365,9 @@ class Clock(QWidget):
             dialog.setParent(owner, dialog.windowFlags())
             dialog.setStyleSheet(self.styleSheet())
         # Reparenting for ornament mode resets the window position.
-        pos = self.settings_position
-        if pos is not None and QApplication.screenAt(pos) is not None:
-            dialog.move(pos)
+        self.restore_position(dialog, "settings/position")
         result = dialog.exec()
-        self.settings_position = dialog.pos()
+        self.settings.setValue("settings/position", dialog.pos())
         # The ornament is destroyed when returning to the standard window.
         if owner is not self:
             dialog.setParent(self, dialog.windowFlags())
@@ -1369,6 +1394,8 @@ class Clock(QWidget):
             )
             self.help_window.move(area.center() - self.help_window.rect().center())
         window = self.help_window
+        if not window.isVisible():
+            self.restore_position(window, "help/position")
         # A transient relationship keeps Help visible over full-screen X11 windows.
         window.winId()
         window.windowHandle().setTransientParent(
@@ -1545,10 +1572,9 @@ class Clock(QWidget):
         from eclipse_dialog import EclipseDialog
 
         dialog = EclipseDialog(self)
-        if self.eclipse_position is not None:
-            dialog.move(self.eclipse_position)
+        self.restore_position(dialog, "eclipses/position")
         dialog.exec()
-        self.eclipse_position = dialog.pos()
+        self.settings.setValue("eclipses/position", dialog.pos())
         dialog.deleteLater()
 
     def choose_location(self):
