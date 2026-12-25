@@ -22,6 +22,64 @@ class Model(unittest.TestCase):
         database.start()
         self.addCleanup(database.stop)
 
+    def test_eclipse_map(self):
+        from eclipse_map import visibility, W, H
+        from eclipses import instant, year_events
+
+        def check(year, month, solar=True):
+            raw = next(
+                e for e in year_events(year, solar) if instant(e.peak).month == month
+            )
+            data = visibility(solar, instant(raw.peak))
+            self.assertEqual(len(data[3]), W * H)
+            self.assertEqual(len(data[4]), W * H)
+            self.assertTrue(all(not b or a for a, b in zip(*data[3:])))
+            return data
+
+        def pixel(lat, lon):
+            return int((90 - lat) * 2) * W + int((180 + lon) * 2) % W
+
+        kind, (lat, lon), path, whole, peak = check(2026, 8)
+        self.assertEqual(kind, "Total")
+        self.assertAlmostEqual(lat, 65.2, delta=0.1)
+        self.assertAlmostEqual(lon, -25.25, delta=0.1)
+        self.assertTrue(any(39 < y < 44 and -9 < x < 3 for y, x in path))
+        self.assertTrue(peak[pixel(50, 14)])
+        self.assertFalse(whole[pixel(-34, 151)])
+        _, centre, path, whole, peak = check(2025, 9, False)
+        self.assertFalse(path)
+        self.assertTrue(peak[pixel(*centre)])
+        self.assertFalse(whole[pixel(6, -93)])
+        kind, _, path, whole, peak = check(2025, 9)
+        self.assertEqual(kind, "Partial")
+        self.assertFalse(path)
+        for lon in (-179.75, 179.75):
+            self.assertTrue(whole[pixel(-50, lon)])
+
+    def test_eclipse_map_dialog(self):
+        from eclipse_dialog import EclipseDialog
+        from eclipse_map import MapDialog
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.close)
+        w.freeze(datetime(2026, 1, 1, tzinfo=CET))
+        d = EclipseDialog(w)
+        before = (w.anchor, d.current)
+        seen = []
+
+        def close_map():
+            m = app.activeModalWidget()
+            seen.append(isinstance(m, MapDialog))
+            if m:
+                m.accept()
+
+        QTimer.singleShot(0, close_map)
+        d.map_button.click()
+        self.assertEqual(seen, [True])
+        self.assertEqual((w.anchor, d.current), before)
+        d.close()
+
     def test_eclipse_visibility(self):
         from datetime import timezone
         from dataclasses import replace
@@ -160,6 +218,7 @@ class Model(unittest.TestCase):
         d.from_clock.click()
         self.assertIsNone(d.current)
         self.assertFalse(d.jump.isEnabled())
+        self.assertFalse(d.map_button.isEnabled())
 
     def test_eclipse_dialog(self):
         from PySide6.QtCore import QPoint, Qt

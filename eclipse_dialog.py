@@ -169,6 +169,13 @@ class EclipseDialog(QDialog):
         self.jump.setDefault(True)
         close = QPushButton("Close")
         close.setAutoDefault(False)
+        self.map_button = QPushButton("Visibility map…")
+        self.map_button.setAutoDefault(False)
+        self.map_button.setToolTip(
+            "Show where this eclipse can be seen around the world."
+        )
+        self.map_button.clicked.connect(self.show_map)
+        buttons.addWidget(self.map_button)
         buttons.addStretch()
         buttons.addWidget(self.jump)
         buttons.addWidget(close)
@@ -211,6 +218,24 @@ class EclipseDialog(QDialog):
         self.anchor = self.clock.face.s.time.astimezone(timezone.utc)
         self.selection.pop(self.tabs.currentIndex(), None)
         self.reset()
+
+    def show_map(self):
+        if self.current is None:
+            return
+        from eclipse_map import MapDialog
+        from PySide6.QtWidgets import QApplication, QMessageBox
+
+        try:
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                dialog = MapDialog(self, self.current, self.place, self.clock.calendar)
+            finally:
+                QApplication.restoreOverrideCursor()
+        except (Error, OSError, ValueError, OverflowError) as exc:
+            QMessageBox.warning(self, "Visibility map", str(exc))
+            return
+        dialog.exec()
+        dialog.deleteLater()
 
     def go_to_maximum(self):
         if self.current:
@@ -297,6 +322,7 @@ class EclipseDialog(QDialog):
         if clear:
             self.current = None
             self.jump.setEnabled(False)
+            self.map_button.setEnabled(False)
             self.next.setEnabled(False)
             self.previous.setEnabled(False)
             for field in (self.picture, self.title, self.day, self.status, self.stats):
@@ -309,6 +335,7 @@ class EclipseDialog(QDialog):
         e = self.current
         self.notice.hide()
         self.jump.setEnabled(True)
+        self.map_button.setEnabled(True)
         self.next.setEnabled(True)
         self.previous.setEnabled(True)
         self.picture.setPixmap(illustration(e))

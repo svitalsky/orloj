@@ -397,6 +397,29 @@ across all three window modes and between sessions.
 
 ![Partial solar eclipse in Prague on 12 August 2026, with sunset between maximum and the last contact](screenshots/eclipses.png)
 
+Choose **Visibility map…** on either tab to see where the selected eclipse
+can be seen. Teal shading covers places where at least part of the eclipse
+is visible. The brighter area shows where it is visible at **global maximum**.
+The map gives the date and time of that instant in UTC. The white circle
+marks your selected location. For example, the eclipse of 12 August 2026
+was total along a narrow path, but only partial in Prague.
+
+![World map of the August 2026 solar eclipse with Prague marked and the shadow centre west of Iceland](screenshots/eclipse-map.png)
+
+For a central solar eclipse, the gold line follows the centre of the Moon’s
+shadow and the diamond marks its position at global maximum. The line
+shows the centre only, without the edges of the path of totality or
+annularity. For a partial solar eclipse the shadow axis misses Earth, so
+the diamond estimates the point of greatest eclipse. For a lunar eclipse
+it marks where the Moon is directly overhead at maximum. Lunar shading
+includes the penumbral phases.
+
+Move the pointer over the map to read coordinates and check visibility.
+The map uses a half-degree grid and a level horizon at sea level. Near
+a boundary, use the location-specific calculations in **Eclipses** for
+a more precise answer. To explore an event outside your area, clear
+**Visible from current location only**.
+
 Each tab remembers its own **Type** filter. **All types** includes every
 eclipse, including purely partial solar and penumbral lunar eclipses.
 
@@ -1345,6 +1368,10 @@ bands and the figures in the twelve large medallions. The different
 positions of the months reflect the dates of the photographs.
 
 ## Artwork and sources
+
+The offline eclipse map uses public-domain land outlines from
+[Natural Earth at 1:110 million](https://www.naturalearthdata.com/downloads/110m-physical-vectors/).
+Orloj calculates the visibility areas with Astronomy Engine.
 
 Moon info and the lunar eclipse preview use a cropped, reduced and
 contrast-adjusted version of [Lunar Near Side](https://science.nasa.gov/resource/lunar-near-side-2/)
