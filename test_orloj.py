@@ -1429,6 +1429,170 @@ class Model(unittest.TestCase):
         )
         w.close()
 
+    def test_backup_partial_scopes(self):
+        from dataclasses import replace
+        from pathlib import Path
+        from zipfile import ZipFile
+        from places import Store, HOME
+        from profiles import Profile
+        import backups, backup_dialog, json
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.close)
+        w.info_timeout.setValue(39)
+        w.store.save_profile("Private", Profile().encode())
+        w.store.save(replace(HOME, name="Keep"))
+        other = Store(":memory:")
+        self.addCleanup(other.db.close)
+        other.save_profile("Stars", Profile(show_earth=False).encode())
+        ident = other.save(replace(HOME, name="Remote"))
+        other.set_notes(ident, "Private notes")
+        other.assign(ident, other.category("Trips"), True)
+        other.category("Empty")
+        with tempfile.TemporaryDirectory() as folder:
+            for scope in (backups.PROFILES, backups.LOCATIONS):
+                path = Path(folder) / "partial.zip"
+                backups.write_backup(path, None, other, scope)
+                with ZipFile(path) as z:
+                    data = json.loads(z.read(backups.MEMBER))
+                self.assertEqual(
+                    set(data) - {"version", "format", "scope"},
+                    (
+                        {"profiles"}
+                        if scope == backups.PROFILES
+                        else {"locations", "categories"}
+                    ),
+                )
+                backup = backups.read_backup(path)
+                self.addCleanup(backup.stage.db.close)
+                d = backup_dialog.ScopeDialog(w, backup)
+                self.assertTrue(d.mode.currentData())
+                self.assertEqual(d.scope.count(), 1)
+                self.assertEqual(d.scope.currentData(), scope)
+                with self.assertRaises(ValueError):
+                    backups.prepare(w, backup, "all", False, self.fail)
+                plan = backups.prepare(w, backup, scope, False, self.fail)
+                backups.restore(w, w.store, plan)
+                self.assertEqual(w.info_timeout.value(), 39)
+                self.assertEqual([r["name"] for r in w.store.profiles()], ["Stars"])
+                self.assertEqual(
+                    [p.name for p, r in w.store.rows("custom")],
+                    ["Keep" if scope == "profiles" else "Remote"],
+                )
+            self.assertEqual(
+                backups.database_data(w.store), backups.database_data(other)
+            )
+            del data["categories"]
+            with ZipFile(path, "w") as z:
+                z.writestr(backups.MEMBER, json.dumps(data))
+            with self.assertRaises(ValueError):
+                backups.read_backup(path)
+
+    def test_backup_merge(self):
+        from dataclasses import replace
+        from pathlib import Path
+        from places import Store, HOME
+        from profiles import Profile
+        from unittest.mock import patch
+        import backups, backup_dialog
+        from PySide6.QtCore import QPoint
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.close)
+        other = Store(":memory:")
+        self.addCleanup(other.db.close)
+        local = w.store
+        local.save_profile("Untouched", Profile().encode())
+        for store, name in ((local, "Léto"), (other, "LETO")):
+            store.save_profile("Same", Profile().encode())
+            store.save_profile(name, Profile(small_sun=store is other).encode())
+            site = store.save(replace(HOME, name=name))
+            store.set_notes(site, "old" if store is local else "new")
+            store.assign(site, store.category(name), True)
+        previous = next(local.rows("custom"))[1]["id"]
+        keep = local.save(replace(HOME, name="Only local"))
+        local.assign(keep, local.category("Winter"), True)
+        extra = other.save(replace(HOME, name="Only incoming"))
+        other.assign(extra, other.categories()[0]["id"], True)
+        other.favorite(extra, True)
+        other.category("New empty")
+        preset = next(local.rows())[1]["id"]
+        local.set_notes(preset, "Keep this")
+        other.set_notes(preset, "Discard this")
+        other.save_profile("New", Profile().encode())
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "full.zip"
+            w.info_timeout.setValue(65)
+            w.settings.setValue("help/position", QPoint(21, 62))
+            backups.write_backup(path, w.settings, other)
+            backup = backups.read_backup(path)
+            self.addCleanup(backup.stage.db.close)
+            w.info_timeout.setValue(120)
+            w.settings.setValue("help/position", QPoint(37, 71))
+            d = backup_dialog.ScopeDialog(w, backup)
+            self.assertFalse(d.mode.currentData())
+            d.scope.setCurrentIndex(1)
+            self.assertTrue(d.mode.currentData())
+            d.scope.setCurrentIndex(0)
+            self.assertFalse(d.mode.currentData())
+            original = backups.database_data(local)
+
+            def adding(dialog):
+                dialog.mode.setCurrentIndex(1)
+                return 1
+
+            with patch.object(backup_dialog.ScopeDialog, "exec", adding), patch.object(
+                backup_dialog.ConflictDialog, "exec", side_effect=[2, 2, 0]
+            ):
+                self.assertIsNone(backup_dialog.choose_import(w, w, backup))
+            self.assertEqual(original, backups.database_data(local))
+            self.assertEqual(w.info_timeout.value(), 120)
+            choices = []
+
+            def confirm(title, old, new):
+                changes = list(backup_dialog.differences(old, new))
+                self.assertTrue(changes)
+                choices.append(title)
+                return title.startswith(("Profile", "Saved"))
+
+            plan = backups.prepare(w, backup, "all", True, confirm)
+            self.assertEqual(len(choices), 4)
+            self.assertEqual(choices[0], "Basic settings")
+            backups.restore(w, local, plan)
+            self.assertEqual(w.info_timeout.value(), 120)
+            self.assertEqual(w.settings.value("help/position"), QPoint(37, 71))
+            self.assertEqual(local.record(previous)["notes"], "new")
+            self.assertEqual(local.record(preset)["notes"], "Keep this")
+            self.assertEqual(local.record(keep)["name"], "Only local")
+            self.assertEqual(
+                {r["name"]: r["size"] for r in local.categories()},
+                {"Léto": 2, "Winter": 1, "New empty": 0},
+            )
+            self.assertEqual(next(local.rows("favorites"))[0].name, "Only incoming")
+            self.assertEqual(
+                [r["name"] for r in local.profiles()],
+                ["LETO", "New", "Same", "Untouched"],
+            )
+            self.assertTrue(Profile.decode(local.profiles()[0]["settings"]).small_sun)
+            choices.clear()
+            plan = backups.prepare(
+                w,
+                backup,
+                "all",
+                True,
+                lambda title, a, b: choices.append(title) or title == "Basic settings",
+            )
+            backups.restore(w, local, plan)
+            self.assertEqual(len(choices), 2)
+            self.assertEqual(w.info_timeout.value(), 65)
+            self.assertEqual(w.settings.value("help/position"), QPoint(21, 62))
+            plan = backups.prepare(w, backup, "profiles", False, self.fail)
+            backups.restore(w, local, plan)
+            self.assertEqual(local.record(keep)["name"], "Only local")
+            self.assertEqual(len(local.profiles()), 3)
+
     def test_backup_roundtrip(self):
         import backups, json
         from dataclasses import replace
@@ -1560,7 +1724,8 @@ class Model(unittest.TestCase):
         ) as save, patch.object(
             QFileDialog, "getOpenFileName", return_value=("", "")
         ) as load:
-            w.export_button.click()
+            with patch("backup_dialog.choose_export", return_value="all"):
+                w.export_button.click()
             w.import_button.click()
             self.assertEqual(
                 save.call_args.args[2], os.path.join(folder, "Orloj-data.zip")
@@ -1581,13 +1746,12 @@ class Model(unittest.TestCase):
             w = Clock()
             path = folder + "/test.zip"
             with patch.object(QFileDialog, "getSaveFileName", return_value=(path, "")):
-                w.export_button.click()
+                with patch("backup_dialog.choose_export", return_value="all"):
+                    w.export_button.click()
             w.info_timeout.setValue(350)
             with patch.object(
                 QFileDialog, "getOpenFileName", return_value=(path, "")
-            ), patch.object(
-                QMessageBox, "warning", return_value=QMessageBox.Cancel
-            ) as warn:
+            ), patch("backup_dialog.choose_import", return_value=None) as warn:
                 w.import_button.click()
                 warn.assert_called_once()
                 self.assertIsNone(w.pending_import)

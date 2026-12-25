@@ -7,15 +7,35 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from typing import NamedTuple
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from PySide6.QtCore import QByteArray, QPoint
 from PySide6.QtWidgets import QWidget
 
-from places import BUILTIN_CATEGORIES, CITIES, HOME, Place, Store
+from places import BUILTIN_CATEGORIES, CITIES, HOME, Place, Store, key as name_key
 from profiles import Profile
 from preferences import POSITION_KEYS
 from model import DEFAULT_GEAR_DATE
+
+ALL = "all"
+PROFILES = "profiles"
+LOCATIONS = "locations"
+SCOPES = {
+    ALL: "All saved data",
+    PROFILES: "Profiles only",
+    LOCATIONS: "Saved locations and categories only",
+}
+PRESET_NAMES = {row["id"]: p.name for p, row in CITIES}
+
+
+class Backup(NamedTuple):
+    values: dict | None
+    profile: Profile | None
+    stage: Store
+    scope: str = ALL
+    additions: dict | None = None
+
 
 MEMBER = "orloj.json"
 LIMIT = 32 * 1024 * 1024
@@ -148,7 +168,19 @@ def decode_preferences(raw):
     return values, profile
 
 
-def database_data(store):
+def database_data(store, scope=ALL):
+    data = {}
+    if scope != LOCATIONS:
+        data["profiles"] = [
+            dict(name=r["name"], settings=asdict(Profile.decode(r["settings"])))
+            for r in store.profiles()
+        ]
+    if scope != PROFILES:
+        data.update(location_data(store))
+    return data
+
+
+def location_data(store):
     memberships = {}
     for ident, name in store.db.execute(
         "SELECT location,name FROM memberships JOIN categories ON category=categories.id ORDER BY name"
@@ -176,20 +208,16 @@ def database_data(store):
     return dict(
         locations=locations,
         categories=[r["name"] for r in store.categories()],
-        profiles=[
-            dict(name=r["name"], settings=asdict(Profile.decode(r["settings"])))
-            for r in store.profiles()
-        ],
     )
 
 
-def write_backup(path, settings, store):
-    payload = dict(
-        format="Orloj",
-        version=1,
-        preferences=preferences(settings),
-        **database_data(store),
-    )
+def write_backup(path, settings, store, scope=ALL):
+    require(scope in SCOPES)
+    payload = dict(format="Orloj", version=1, **database_data(store, scope))
+    if scope == ALL:
+        payload["preferences"] = preferences(settings)
+    else:
+        payload.update(version=2, scope=scope)
     data = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False).encode(
         "utf-8"
     )
@@ -260,23 +288,39 @@ def read_backup(path):
         require(archive.getinfo(MEMBER).file_size <= LIMIT, "Backup too large.")
         data = json.loads(archive.read(MEMBER).decode("utf-8"))
     require(
-        isinstance(data, dict)
-        and data.get("format") == "Orloj"
-        and data.get("version") == 1,
+        isinstance(data, dict) and data.get("format") == "Orloj",
         "Unsupported Orloj backup format.",
     )
-    values, profile = decode_preferences(data["preferences"])
+    if data.get("version") == 1:
+        scope = ALL
+        require(
+            "scope" not in data
+            and {"preferences", "locations", "categories", "profiles"} <= data.keys()
+        )
+        values, profile = decode_preferences(data["preferences"])
+    else:
+        scope = data.get("scope")
+        require(
+            data.get("version") == 2 and scope in (PROFILES, LOCATIONS),
+            "Unsupported Orloj backup format.",
+        )
+        expected = {"profiles"} if scope == PROFILES else {"locations", "categories"}
+        require(set(data) == {"format", "version", "scope"} | expected)
+        values = profile = None
+        data = {"profiles": [], "locations": [], "categories": [], **data}
     staged = Store(":memory:")
     try:
         populate(staged, data)
-        return values, profile, staged
+        return Backup(values, profile, staged, scope)
     except Exception:
         staged.db.close()
         raise
 
 
-def replace_tables(db, staged):
-    tables = ("locations", "categories", "memberships", "profiles")
+def replace_tables(db, staged, scope):
+    tables = () if scope == PROFILES else ("locations", "categories", "memberships")
+    if scope != LOCATIONS:
+        tables += ("profiles",)
     for table in reversed(tables):
         db.execute(f"DELETE FROM {table}")
     for table in tables:
@@ -284,6 +328,124 @@ def replace_tables(db, staged):
         columns = ",".join(col[0] for col in rows.description)
         params = ",".join("?" for _ in rows.description)
         db.executemany(f"INSERT INTO {table} ({columns}) VALUES ({params})", rows)
+
+
+def location_key(row):
+    # A user can save a namesake of a catalogue city, or of another preset.
+    return row["preset"] if "preset" in row else name_key(row["place"]["name"])
+
+
+def prepare(clock, backup, scope, adding, confirm):
+    """Plan every choice before writing. A cancelled review discards the plan."""
+    require(scope in SCOPES and backup.scope in (ALL, scope))
+    plan = backup._replace(scope=scope)
+    if scope != ALL:
+        plan = plan._replace(values=None, profile=None)
+    if not adding:
+        return plan
+
+    incoming = database_data(backup.stage, scope)
+    current = database_data(clock.store, scope)
+    if scope == ALL:
+        old = preferences(clock.settings)
+        new = dict(backup.values)
+        for k in ("home", "observer"):
+            new[k] = asdict(Place.decode(new[k]))
+        for k in POSITION_KEYS:
+            if k in new:
+                new[k] = [new[k].x(), new[k].y()]
+        if "geometry" in new:
+            new["geometry"] = base64.b64encode(bytes(new["geometry"])).decode("ascii")
+        if old == new or not confirm("Basic settings", old, new):
+            plan = plan._replace(values=None, profile=None)
+
+    if "profiles" in incoming:
+        existing = {name_key(r["name"]): r for r in current["profiles"]}
+        accepted = []
+        for row in incoming["profiles"]:
+            old = existing.get(name_key(row["name"]))
+            if old is None or (
+                old != row and confirm("Profile · " + row["name"], old, row)
+            ):
+                accepted.append(row)
+        incoming["profiles"] = accepted
+
+    if "locations" in incoming:
+        categories = {name_key(name): name for name in current["categories"]}
+        existing = {location_key(r): r for r in current["locations"]}
+        accepted = []
+        for row in incoming["locations"]:
+            row["categories"] = sorted(
+                categories.get(name_key(c), c) for c in row["categories"]
+            )
+            ident = location_key(row)
+            old = existing.get(ident)
+            if old is not None:
+                if set(old["groups"]) == set(row["groups"]):
+                    row["groups"] = old["groups"]
+                if old == row:
+                    continue
+                title = (
+                    "Predefined location · " + PRESET_NAMES[ident]
+                    if "preset" in row
+                    else "Saved location · " + row["place"]["name"]
+                )
+                if not confirm(title, old, row):
+                    continue
+            accepted.append(row)
+        incoming["locations"] = accepted
+    return plan._replace(additions=incoming)
+
+
+def add_records(store, data):
+    """Run inside restore's transaction. Keep local IDs and untouched records."""
+    db = store.db
+    for row in data.get("profiles", []):
+        db.execute(
+            """INSERT INTO profiles(name,normalized,settings) VALUES(?,?,?)
+            ON CONFLICT(normalized) DO UPDATE SET name=excluded.name,settings=excluded.settings""",
+            (row["name"], name_key(row["name"]), json.dumps(row["settings"])),
+        )
+    if "locations" not in data:
+        return
+    for name in data["categories"]:
+        db.execute(
+            """INSERT INTO categories(name,normalized) VALUES(?,?)
+            ON CONFLICT(normalized) DO NOTHING""",
+            (name, name_key(name)),
+        )
+    ids = {
+        r["normalized"]: r["id"]
+        for r in db.execute("SELECT id,normalized FROM categories")
+    }
+    for row in data["locations"]:
+        if "preset" in row:
+            ident = -row["preset"]
+            groups = row["groups"]
+        else:
+            p = decode_place(row["place"])
+            existing = db.execute(
+                "SELECT id FROM locations WHERE custom_key=?", (name_key(p.name),)
+            ).fetchone()
+            if existing:
+                ident = existing[0]
+                db.execute(
+                    """UPDATE locations SET name=?,lat=?,lon=?,elevation=?,zone=?,minutes=?,mode=?,
+                projection=?,offset_override=?,country=? WHERE id=?""",
+                    (*asdict(p).values(), ident),
+                )
+            else:
+                ident = store._insert(p)
+            groups = ["custom", *row["groups"]]
+        db.execute(
+            "UPDATE locations SET favorite=?,notes=?,categories=? WHERE id=?",
+            (row["favorite"], row["notes"], ",".join(groups), ident),
+        )
+        db.execute("DELETE FROM memberships WHERE location=?", (ident,))
+        db.executemany(
+            "INSERT INTO memberships(location,category) VALUES(?,?)",
+            [(ident, ids[name_key(c)]) for c in row["categories"]],
+        )
 
 
 def apply_preferences(clock, values, profile):
@@ -310,16 +472,25 @@ def apply_preferences(clock, values, profile):
 
 
 def restore(clock, store, backup):
-    values, profile, stage = backup
+    values, profile, stage, scope, additions = Backup(*backup)
     before = decode_preferences(preferences(clock.settings))
     changed = False
     try:
         with store.db:
             store.db.execute("BEGIN IMMEDIATE")
-            replace_tables(store.db, stage.db)
-            changed = True
-            apply_preferences(clock, values, profile)
-            clock.restore_selection(store.profiles(), values.get("selectedProfile", ""))
+            if additions is None:
+                replace_tables(store.db, stage.db, scope)
+            else:
+                add_records(store, additions)
+            if values is not None:
+                changed = True
+                apply_preferences(clock, values, profile)
+            if scope != LOCATIONS:
+                changed = True
+                selected = (values if values is not None else before[0]).get(
+                    "selectedProfile", ""
+                )
+                clock.restore_selection(store.profiles(), selected)
     except Exception:
         if changed:
             # Restore the widgets. Discard writes triggered by their signals,

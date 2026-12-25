@@ -949,26 +949,49 @@ floor in August.
 
 ## Exporting and importing saved data
 
-Both **Export…** and **Import…** open in your Downloads folder when available.
-On Linux, Orloj honours `XDG_DOWNLOAD_DIR`, including a custom path in
+Press `S` and choose **Export…** or **Import…** at the bottom left of
+Settings. The file chooser starts in Downloads when available. On Linux
+Orloj honours `XDG_DOWNLOAD_DIR`, including a custom path in
 `~/.config/user-dirs.dirs`.
 
-Press `S` and choose **Export…** at the bottom left of Settings. The ZIP
-contains one UTF-8 file, `orloj.json`. It includes your saved preferences,
-current and home locations, custom locations, notes, favourites, categories
-and memberships, changes to predefined locations, and all named profiles.
-The backup also includes the positions of Settings, Eclipses and Help,
-along with Help’s normal size and maximisation state.
-Each profile keeps its model and gear start date. The
-archive is unencrypted and may contain private notes and coordinates.
+Choose what to export before picking a filename. Each ZIP contains one
+UTF-8 file, `orloj.json`. The archive is unencrypted and may contain
+private notes and coordinates.
 
-Choose **Import…** and select an Orloj backup ZIP to restore it. Backups
-exported by Orloj 1.26 and later use the same format. Orloj
-checks the file and asks for confirmation before replacing your data.
-**This is a full replacement.** Locations, profiles and other personal
-entries absent from the backup will be removed. Export a copy of your
-existing data first if you want to keep it. The bundled city catalogue
-comes with the application and is never overwritten.
+| Contents | What travels in the ZIP | Default import mode |
+|---|---|---|
+| All saved data | Both groups below and the basic settings | Replace |
+| Profiles only | Named profiles, including each model and gear start date | Add |
+| Saved locations and categories only | Saved places, custom categories (including empty ones), memberships, favourites, notes and personal changes to catalogue cities | Add |
+
+**Import…** recognises the contents automatically. You can also select
+just one group from a complete backup, including complete backups from
+earlier versions. Check the contents and choose the import mode.
+
+- **Replace existing data** replaces only the selected data. For example,
+  replacing profiles removes profiles missing from the archive and leaves
+  locations and basic settings alone. Replacing location data resets
+  catalogue changes absent from the file. The bundled cities remain available.
+- **Add to existing data** keeps entries absent from the archive. New
+  entries are added and identical ones are skipped. Names are compared
+  without regard to case or accents. Matching categories are reused.
+  Catalogue cities are matched by their catalogue identifier, so a saved
+  namesake stays separate.
+
+When adding, Orloj shows the changed fields for each conflicting profile
+or location in **Current** and **Imported** columns. Choose **Keep current**
+or **Use imported** for that whole entry. A location’s notes, favourite
+status and category memberships belong to that decision. Other locations
+in the same categories are unaffected.
+
+When adding a complete backup, you also get one decision for all differing
+**Basic settings** together. These include the home and current locations,
+dial and display preferences, window and dialogue positions, Help window
+size and maximisation, and the selected profile name. The selector clears
+if the resulting profile no longer matches the clock.
+
+**Cancel import** or `Esc` during review discards every decision made so
+far. Orloj applies the changes together only after review is complete.
 
 Only saved data travels with the backup. The running clock keeps its
 instant, playback mode and speed, and current model.

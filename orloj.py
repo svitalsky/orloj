@@ -11,6 +11,7 @@ if __name__ == "__main__":
 
 import os
 import backups
+import backup_dialog
 from contextlib import closing
 import sys
 import sqlite3
@@ -1064,12 +1065,12 @@ class Clock(QWidget):
         for button_widget, tip, handler in (
             (
                 self.export_button,
-                "Save preferences, locations, categories and profiles to a ZIP file.",
+                "Export all data, profiles only, or saved locations and categories.",
                 self.export_data,
             ),
             (
                 self.import_button,
-                "Restore saved data from an Orloj ZIP file.",
+                "Add or replace saved data from an Orloj ZIP file.",
                 self.import_data,
             ),
         ):
@@ -1358,10 +1359,18 @@ class Clock(QWidget):
             self.preferences.accept()
 
     def export_data(self):
+        scope = backup_dialog.choose_export(self.preferences)
+        if not scope:
+            return
+        filename = {
+            backups.ALL: "Orloj-data.zip",
+            backups.PROFILES: "Orloj-profiles.zip",
+            backups.LOCATIONS: "Orloj-locations.zip",
+        }[scope]
         path, _ = QFileDialog.getSaveFileName(
             self.preferences,
             "Export Orloj data",
-            os.path.join(backup_directory(), "Orloj-data.zip"),
+            os.path.join(backup_directory(), filename),
             "ZIP archives (*.zip)",
         )
         if not path:
@@ -1386,7 +1395,7 @@ class Clock(QWidget):
                 self.settings.setValue("settings/position", self.preferences.pos())
             if self.help_window:
                 self.help_window.save_position()
-            backups.write_backup(target, self.settings, self.store)
+            backups.write_backup(target, self.settings, self.store, scope)
         except Exception as exc:
             QMessageBox.warning(self.preferences, "Export failed", str(exc))
 
@@ -1404,33 +1413,32 @@ class Clock(QWidget):
         except Exception as exc:
             QMessageBox.warning(self.preferences, "Cannot read Orloj backup", str(exc))
             return
-        answer = QMessageBox.warning(
-            self.preferences,
-            "Replace saved Orloj data?",
-            "Importing this backup replaces your saved settings, current and home locations, "
-            "saved locations, notes, favourites, categories and profiles. "
-            "Entries missing from the backup will be removed.\n\n"
-            "Export your current data first if you want to keep a copy. Continue?",
-            QMessageBox.Yes | QMessageBox.Cancel,
-            QMessageBox.Cancel,
-        )
-        if answer != QMessageBox.Yes:
-            backup[2].db.close()
+        try:
+            self.pending_import = backup_dialog.choose_import(
+                self.preferences, self, backup
+            )
+        except Exception as exc:
+            QMessageBox.warning(self.preferences, "Cannot prepare import", str(exc))
+        finally:
+            if self.pending_import is None:
+                backup.stage.db.close()
+        if self.pending_import is None:
             return
-        # The restored window mode may destroy the owner of the modal dialog.
-        self.pending_import = backup
+        # Applying a window mode can destroy the owner of the modal dialog.
         self.preferences.accept()
 
     def finish_import(self):
         backup, self.pending_import = self.pending_import, None
         try:
-            with closing(backup[2].db):
+            with closing(backup.stage.db):
                 backups.restore(self, self.store, backup)
         except Exception as exc:
             QMessageBox.warning(self.ornament or self, "Import failed", str(exc))
             return
         QMessageBox.information(
-            self.ornament or self, "Import complete", "Orloj data restored."
+            self.ornament or self,
+            "Import complete",
+            "The selected data has been imported.",
         )
 
     def refresh_profiles(self, *, startup=False):
