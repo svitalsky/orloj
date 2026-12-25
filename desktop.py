@@ -197,6 +197,7 @@ class InfoBubble(QWidget):
 
     title = "PRAŽSKÝ ORLOJ"
     sections = BUBBLE_SECTIONS
+    headings = {}
 
     def __init__(self, host):
         super().__init__(
@@ -249,6 +250,10 @@ class InfoBubble(QWidget):
             grid.addWidget(rule, row, 0, 1, -1)
             self.rules[section] = rule
             row += 1
+            if section in self.headings:
+                heading = label("heading", row, 0, -1, self.headings[section])
+                heading.setStyleSheet("color:#e7bc70;font-weight:bold")
+                row += 1
             for name in names:
                 self.fields[name] = (
                     label("key", row, text=name),
@@ -516,6 +521,7 @@ def moon_picture(percent, waxing):
 
 class MoonBubble(InfoBubble):
     title = "Moon info"
+    headings = {"Solar": "Next solar eclipse", "Lunar": "Next lunar eclipse"}
     sections = {
         "moon": (
             "Moon",
@@ -528,10 +534,28 @@ class MoonBubble(InfoBubble):
                 "Rise interval",
                 "Set interval",
             ),
-        )
+        ),
+        **{
+            body: (
+                body,
+                tuple(
+                    body + " " + field
+                    for field in ("type", "maximum", "duration", "altitude")
+                ),
+            )
+            for body in ("Solar", "Lunar")
+        },
     }
 
     def finish_layout(self):
+        for body in ("Solar", "Lunar"):
+            for key, text in (
+                ("type", "Type"),
+                ("maximum", "Maximum"),
+                ("duration", "Visible"),
+                ("altitude", "Altitude at max."),
+            ):
+                self.fields[body + " " + key][0].setText(text)
         self.picture = QLabel()
         self.picture.setFixedSize(72, 72)
         self.grid.addWidget(self.picture, 0, 2, 3, 1, Qt.AlignCenter)
@@ -578,6 +602,49 @@ class MoonBubble(InfoBubble):
             minutes = int(abs((event - utc).total_seconds()) + 30) // 60
             days, rest = divmod(minutes, 1440)
             value.setText((f"{days} d  " if days else "") + duration(rest))
+
+        self.show_eclipses(c, utc)
+
+    def show_eclipses(self, c, utc):
+        from astronomy import Error
+        from eclipses import eclipse_bounds, upcoming_eclipse
+
+        bounds = eclipse_bounds(c)
+
+        def wall(instant):
+            rounded = instant + timedelta(seconds=30)
+            return c.dial_place(c.place.wall(rounded).date()).wall(rounded)
+
+        for body in ("Solar", "Lunar"):
+            try:
+                event, angle = upcoming_eclipse(c.place, body == "Solar", utc, *bounds)
+                missing = "None in date range"
+            except (Error, ValueError, OverflowError):
+                event = None
+                missing = "Unavailable"
+            self.fields[body + " type"][1].setText(event.kind if event else missing)
+            for name in self.sections[body][1][1:]:
+                for field in self.fields[name]:
+                    field.setVisible(event is not None)
+            if not event:
+                continue
+            peak = wall(event.peak)
+            date = c.calendar.label(peak.date()).text()
+            self.fields[body + " maximum"][1].setText(f"{date}   ·   {peak:%H:%M %Z}")
+
+            def stamp(instant):
+                local = wall(instant)
+                offset = (local.date() - peak.date()).days
+                zone = f" {local:%Z}" if local.tzname() != peak.tzname() else ""
+                return f"{local:%H:%M}" + zone + (f" ({offset:+d})" if offset else "")
+
+            spans = [f"{stamp(a)}–{stamp(b)}" for a, b in event.visible]
+            elapsed = sum((b - a).total_seconds() for a, b in event.visible)
+            self.fields[body + " duration"][1].setText(
+                ", ".join(spans) + "  /  " + duration(round(elapsed / 60))
+            )
+            note = "" if event.above(event.peak) else "  ·  below horizon"
+            self.fields[body + " altitude"][1].setText(f"{angle:+.1f}°" + note)
 
 
 class Ornament(QWidget):

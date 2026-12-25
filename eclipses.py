@@ -218,3 +218,31 @@ def find_eclipse(
                 return e
         year += direction
     return None
+
+
+def eclipse_bounds(clock):
+    def midnight(day):
+        return datetime.combine(
+            day, datetime.min.time(), tzinfo=clock.dial_place(day).clock
+        ).astimezone(UTC)
+
+    return midnight(clock.calendar.first), midnight(
+        clock.calendar.last + timedelta(days=1)
+    )
+
+
+@lru_cache(128)
+def _visible_event(place, solar, anchor, first, last, inclusive):
+    event = find_eclipse(place, solar, True, anchor, 1, first, last, inclusive)
+    if event is None:
+        return None, None
+    return event, altitude(place, solar, event.peak)[0]
+
+
+def upcoming_eclipse(place, solar, utc, first, last):
+    """Reuse the day's search until the last locally visible contact."""
+    day = utc.replace(hour=0, minute=0, second=0, microsecond=0)
+    event, angle = _visible_event(place, solar, day, first, last, True)
+    if event and utc >= event.visible[-1][1]:
+        return _visible_event(place, solar, event.global_peak, first, last, False)
+    return event, angle

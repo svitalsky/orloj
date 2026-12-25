@@ -3153,6 +3153,38 @@ class Model(unittest.TestCase):
                 min(data.rise, data.setting) <= instant < max(data.rise, data.setting)
             )
 
+    def test_moon_eclipse_sections(self):
+        from dataclasses import replace
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.close)
+        w.freeze(datetime(2026, 8, 12, 19, 20, tzinfo=CET))
+        w.toggle_desktop()
+        self.addCleanup(w.toggle_desktop)
+        b = w.ornament.moon_bubble
+        b.toggle()
+
+        def value(key):
+            return b.fields[key][1].text()
+
+        self.assertIn("19:12 CET", value("Solar maximum"))
+        self.assertEqual(value("Solar altitude"), "+1.4°")
+        self.assertIn("18:19–19:27", value("Solar duration"))
+        w.freeze(datetime(2026, 8, 12, 19, 27, tzinfo=CET))
+        self.assertIn("2027", value("Solar maximum"))
+        w.freeze(datetime(2026, 1, 1, tzinfo=CET))
+        w.set_place(replace(w.place, mode=1))
+        self.assertIn("20:12 CEST", value("Solar maximum"))
+        w.freeze(datetime(3000, 12, 31, tzinfo=CET))
+        for body in ("Solar", "Lunar"):
+            self.assertEqual(value(body + " type"), "None in date range")
+            self.assertTrue(b.fields[body + " maximum"][1].isHidden())
+        w.freeze(datetime(1410, 1, 1, tzinfo=CET))
+        self.assertTrue(b.fields["Lunar maximum"][1].isVisible())
+        self.assertIn("Julian", value("Lunar maximum"))
+        self.assertIn("below horizon", value("Solar altitude"))
+
     def test_moon_bubble(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
@@ -3171,7 +3203,20 @@ class Model(unittest.TestCase):
         QTest.keyClick(d, Qt.Key_M)
         b = d.moon_bubble
         self.assertTrue(b.isVisible())
-        self.assertEqual(len(b.fields), 7)
+        from PySide6.QtWidgets import QLabel
+
+        self.assertEqual(len(b.fields), 15)
+        self.assertEqual(
+            [label.text() for label in b.findChildren(QLabel, "heading")],
+            ["Next solar eclipse", "Next lunar eclipse"],
+        )
+        for body in ("Solar", "Lunar"):
+            self.assertEqual(b.fields[body + " type"][0].text(), "Type")
+        self.assertEqual(len(b.rules), 3)
+        self.assertEqual(b.fields["Solar type"][1].text(), "Partial")
+        self.assertIn("02. 08. 2027", b.fields["Solar maximum"][1].text())
+        self.assertEqual(b.fields["Lunar type"][1].text(), "Penumbral")
+        self.assertIn("(-1)", b.fields["Lunar duration"][1].text())
         self.assertEqual(b.timeout.interval(), 10000)
         self.assertEqual(b.location.text(), w.location_text)
         self.assertEqual(b.fields["Phase"][1].text(), "Waxing crescent")

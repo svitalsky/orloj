@@ -1,6 +1,6 @@
 """Browse solar and lunar eclipses without changing the displayed instant."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import timezone
 from PySide6.QtCore import Qt, QPointF
 from PySide6.QtGui import QPixmap, QPainter, QColor, QRadialGradient, QPainterPath
 from PySide6.QtWidgets import (
@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QProgressDialog,
     QTabBar,
 )
-from eclipses import find_eclipse, altitude
+from eclipses import find_eclipse, altitude, eclipse_bounds
 from astronomy import Error
 
 
@@ -81,8 +81,7 @@ class EclipseDialog(QDialog):
         self.clock = clock
         self.place = clock.place
         self.anchor = clock.face.s.time.astimezone(timezone.utc)
-        self.first = self.midnight(clock.calendar.first)
-        self.last = self.midnight(clock.calendar.last + timedelta(days=1))
+        self.first, self.last = eclipse_bounds(clock)
         self.current = None
         self.selection = {}
         self.setWindowTitle("Eclipses · Pražský orloj")
@@ -211,11 +210,6 @@ class EclipseDialog(QDialog):
     def go_to_maximum(self):
         if self.current:
             self.clock.freeze(self.current.peak)
-
-    def midnight(self, day):
-        return datetime.combine(
-            day, datetime.min.time(), tzinfo=self.clock.dial_place(day).clock
-        ).astimezone(timezone.utc)
 
     def wall(self, t):
         return self.clock.dial_place(self.place.wall(t).date()).wall(t)

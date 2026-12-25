@@ -1090,11 +1090,24 @@ phases. **Illuminated** gives the percentage of the visible disc lit by
 the Sun. **Age** counts days since the last new moon to one decimal place.
 
 **Moonrise** and **Moonset** bracket the displayed instant. When the Moon
-is above the horizon, the last two rows show time since moonrise and time
+is above the horizon, the next two rows show time since moonrise and time
 until moonset. Below the horizon, they show time until moonrise and time
 since moonset. Event times use the dial clock and include the date when
 it differs from the header. Durations use elapsed hours and minutes,
 including whole days for long polar intervals.
+
+The **Next solar eclipse** and **Next lunar eclipse** sections show the next
+eclipse of each kind visible from the selected location. Each stays on
+display until its last visible moment. The filters in the [Eclipses](#eclipses)
+dialogue do not affect these summaries.
+
+Each section starts with a **Type** row, followed by the date and dial time of maximum, the
+visible interval and its duration in hours and minutes, and the Sun’s or
+Moon’s altitude at maximum. Rise and set can shorten the visible interval.
+If maximum falls outside it, the altitude is marked **below horizon**.
+Times marked **(−1)** or **(+1)** fall on the day before or after the
+date of maximum. Times and elapsed durations are rounded independently
+to the nearest minute.
 
 The bubble uses astronomical positions in all three models, so you can
 compare the sky with the mechanical Moon. Rise and set use the Moon’s
