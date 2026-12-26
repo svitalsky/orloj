@@ -4,7 +4,12 @@ import tempfile
 _test_settings = tempfile.TemporaryDirectory()
 os.environ["XDG_CONFIG_HOME"] = _test_settings.name
 
+# Geometry tests use Qt's 800 × 800 offscreen display. Desktop scaling
+# would shrink its logical size before the first QApplication is created.
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_SCALE_FACTOR"] = "1"
+for variable in ("QT_SCREEN_SCALE_FACTORS", "QT_FONT_DPI", "QT_DEVICE_PIXEL_RATIO"):
+    os.environ.pop(variable, None)
 import unittest
 from datetime import date, datetime, timedelta
 from model import state, index, CET, PRAGUE, distance, OUTER, INNER
@@ -21,6 +26,22 @@ class Model(unittest.TestCase):
         database = patch("orloj.DATABASE", Path(folder.name) / "locations.sqlite3")
         database.start()
         self.addCleanup(database.stop)
+        self.addCleanup(self.release_windows)
+
+    @staticmethod
+    def release_windows():
+        # Qt signal connections can otherwise keep old clocks, timers and
+        # large dial images alive across tests, even after the windows close.
+        import gc
+        from PySide6.QtCore import QEvent
+
+        app = QApplication.instance()
+        if app:
+            for window in app.topLevelWidgets():
+                if isinstance(window, Clock):
+                    window.deleteLater()
+            app.sendPostedEvents(None, QEvent.DeferredDelete)
+            gc.collect()
 
     def test_eclipse_map(self):
         from eclipse_map import visibility, W, H
@@ -3700,8 +3721,14 @@ class Model(unittest.TestCase):
         w.set_place(HOME)
         w.freeze(datetime(2026, 6, 21, 12, 30, 45, tzinfo=CET))
         self.assertTrue(b.fields["Astronomical night"][1].isHidden())
-        self.assertEqual(b.fields["Dawn stages"][0].text(), "Astro / Naut / Civil")
-        self.assertEqual(b.fields["Dusk stages"][0].text(), "Civil / Naut / Astro")
+        for parent, phases in (
+            ("Dawn", "Astro / Naut / Civil"),
+            ("Dusk", "Civil / Naut / Astro"),
+        ):
+            key, duration = b.fields[parent + " stages"]
+            self.assertEqual(key.text(), "• " + phases)
+            self.assertEqual(key.indent(), 7)
+            self.assertEqual(duration.x(), b.fields[parent][1].x())
         self.assertEqual(
             value("Dawn stages").split(), ["1:58", "/", "1:06", "/", "0:45"]
         )
@@ -4011,6 +4038,7 @@ import sys
 from pathlib import Path
 import orloj
 orloj.instance_lock_path = lambda: Path.cwd() / "orloj-instance.lock"
+orloj.DATABASE = Path.cwd() / "locations.sqlite3"
 sys.exit(orloj.main())
 """
         with tempfile.TemporaryDirectory() as folder:

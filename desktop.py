@@ -281,8 +281,13 @@ class InfoBubble(QWidget):
         self.finish_layout()
 
     def finish_layout(self):
-        self.fields["Dawn stages"][0].setText("Astro / Naut / Civil")
-        self.fields["Dusk stages"][0].setText("Civil / Naut / Astro")
+        for name, phases in (
+            ("Dawn stages", "Astro / Naut / Civil"),
+            ("Dusk stages", "Civil / Naut / Astro"),
+        ):
+            label = self.fields[name][0]
+            label.setIndent(7)
+            label.setText(f"• {phases}")
 
     def show_dial_times(self, state, place, polar, phase):
         old, star, babylonian = dial_times(state, place)
