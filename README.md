@@ -113,7 +113,7 @@ any control for a hint.
 
 | Tab | Controls |
 | --- | --- |
-| Astrolabe mode and rings | Model, calendar, automatic dial time, both hour rings and the style of the outer numerals. Either gear model reveals **Start date…** below **Model** and **Custom reform** reveals **First Gregorian day**. |
+| Astrolabe mode and rings | Model, calendar, automatic dial time, both hour rings and the style of the outer numerals. Either gear model shows the current **Start date** on the button below **Model** and **Custom reform** reveals **First Gregorian day**. |
 | [Desk elements](screenshots/settings-desk.png) | Tropics and equator, horizon, Babylonian hours, twilight and its shades, night, Earth and the analemma. |
 | [Astrolabe objects](screenshots/settings-objects.png) | Hand, Sun and its size, Moon, zodiac, star bar, outer zodiac ring and planets. |
 
@@ -915,7 +915,8 @@ or keeper corrections. You can compare them at any date, even before 1866.
 **Simulating an adjustment**
 
 In **Settings → Astrolabe mode and rings**, select either gear model and click
-**Start date…** below **Model**. In the normal window or full screen,
+the **Start date** button below **Model**. It shows the active date in
+the selected calendar. In the normal window or full screen,
 `Ctrl+G` opens the same dialogue in all three models. Choose a date from 1400 to 3000.
 Both gear models share this date. At midnight in dial time, the zodiac,
 lunar arm and lunar phase start at their **Sky** values. The Sun stays

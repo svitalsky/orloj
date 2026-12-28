@@ -2698,6 +2698,20 @@ class Model(unittest.TestCase):
             self.assertEqual(restored.gear_date, instant.date())
             restored.close()
 
+    def test_gear_button_date(self):
+        from profiles import Profile
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.close)
+        w.apply_profile(Profile(model="Modern gears", gear_date="2027-03-14"))
+        self.assertEqual(w.gear_button.text(), "Start date · 14. 03. 2027…")
+        w.calendar_mode.setCurrentText("Julian")
+        w.model.setCurrentText("Medieval gears")
+        self.assertEqual(w.gear_button.text(), "Start date · 01. 03. 2027 (Julian)…")
+        w.model.setCurrentText("Sky")
+        self.assertTrue(w.gear_button.isHidden())
+
     def test_gear_setup(self):
         from PySide6.QtWidgets import QDateEdit
         from PySide6.QtCore import Qt
@@ -2730,12 +2744,14 @@ class Model(unittest.TestCase):
         QTimer.singleShot(20, set_start)
         QTest.keyClick(w, Qt.Key_G, Qt.ControlModifier)
         self.assertEqual(w.gear_date, instant.date())
+        self.assertEqual(w.gear_button.text(), "Start date · 29. 02. 2032…")
         self.assertEqual(w.now(), instant)
         for field in ("zodiac", "moon", "phase"):
             self.assertAlmostEqual(getattr(w.face.s, field), getattr(sky, field))
         w.close()
         restored = Clock()
         self.assertEqual(restored.gear_date, instant.date())
+        self.assertEqual(restored.gear_button.text(), "Start date · 29. 02. 2032…")
         restored.settings.remove("gearDate")
         restored.close()
 

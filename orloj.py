@@ -690,7 +690,7 @@ class Clock(QWidget):
 
         self.default_gear_date = gear_day("defaultGearDate", DEFAULT_GEAR_DATE)
         self.gear_date = gear_day("gearDate", self.default_gear_date)
-        self.gear_button = QPushButton("Start date…")
+        self.gear_button = QPushButton()
         self.gear_button.setToolTip(
             "Set the shared start date for both gear models (Ctrl+G)"
         )
@@ -1325,6 +1325,10 @@ class Clock(QWidget):
         except (sqlite3.Error, OSError, ValueError, TypeError, KeyError) as exc:
             QMessageBox.warning(self.preferences, "Cannot open profiles", str(exc))
 
+    def update_gear_button(self):
+        stamp = self.calendar.label(self.gear_date).text()
+        self.gear_button.setText(f"Start date · {stamp}…")
+
     def configure_history(self):
         mode = self.calendar_mode.currentText()
         self.calendar = chronology.Calendar(
@@ -1332,6 +1336,7 @@ class Clock(QWidget):
         )
         self.mode_form.setRowVisible(self.reform_date, mode == "Custom reform")
         self.reform_note.setText(self.calendar.transition())
+        self.update_gear_button()
         self.standard_place = replace(self.place, mode=0)
         self.solar_place = replace(self.place, mode=2)
 
@@ -1795,6 +1800,7 @@ class Clock(QWidget):
             self.default_gear_date = default_day
             self.settings.setValue("defaultGearDate", default_day.isoformat())
             self.gear_date = field.date().toPython()
+            self.update_gear_button()
             self.check_profile()
             self.settings.setValue("gearDate", self.gear_date.isoformat())
             self.refresh()
