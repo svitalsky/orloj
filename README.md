@@ -1092,7 +1092,7 @@ right-click menu. To choose what appears, press `S` and open **Info bubble secti
 | Section | Contents |
 | --- | --- |
 | Location | Coordinates and altitude |
-| Time and calendar | Standard, local mean solar and civil time, part of day, and the day’s saint or feast |
+| Time and calendar | Standard time, local mean and apparent solar time, civil time, part of day and the day’s saint or feast |
 | Astronomical clock times | Old Czech, star and Babylonian time |
 | Daylight and twilight | Daylight, dawn, dusk, twilight phases and astronomical night |
 | Equinoxes and solstices | Dates and times of the four events in the displayed year |
@@ -1112,11 +1112,22 @@ and time.
 minutes and seconds (for example, 50°05′13″ N). **Altitude** is the
 location’s elevation in metres above sea level.
 
-The bubble shows **Standard time**, **Local mean solar time** and
-**Civil time** together for the same instant. Standard time uses the
-location’s fixed offset, including any override. Solar time includes
-seconds so you can see the effect of longitude. Each row includes the
-date if it differs from the dial date.
+The four time readings refer to the same instant. Each includes the date
+if it differs from the dial date.
+
+- **Standard time** uses the location’s fixed offset, including any override.
+- **Local mean solar time** (LMT) follows a uniform clock set by longitude.
+- **Local apparent solar time** (LAT) is what a sundial would read.
+  It reaches noon when the Sun crosses the local meridian on its upper
+  transit. All three models use the calculated Sun for this reading,
+  even when the mechanical Sun has drifted.
+- **Civil time** follows the selected time zone, including daylight saving.
+
+Subtract LMT from LAT to see the **equation of time**, which accounts
+for the sideways motion of the Sun in the [analemma](#analemma).
+For example, in Prague on 20 March 2027 at 15:00:00 CET, the bubble shows
+14:57:41 LMT and 14:50:11 LAT. The sundial runs 7 minutes and 30 seconds
+behind mean solar time at that instant.
 
 **Part of day**, between **Civil time** and **Calendar**, describes the
 displayed instant at the selected location. It shows **Daylight**,

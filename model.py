@@ -448,6 +448,20 @@ def planet_longitudes(t):
     )
 
 
+def apparent_solar_zone(t, place=HOME):
+    """Instantaneous UTC offset for the local sundial reading at t only."""
+    utc = t.astimezone(timezone.utc)
+    o = observer(place)
+    o.date = ephem_day(utc.replace(tzinfo=None))
+    # Solar noon is zero hour angle. Choose the date nearest local mean
+    # time, even across midnight or on the far side of the date line.
+    apparent = 43200 + degrees(ephem.Sun(o).ha) * 240
+    utc_seconds = hour(utc) * 3600
+    mean_offset = place.lon * 240
+    correction = (apparent - utc_seconds - mean_offset + 43200) % 86400 - 43200
+    return timezone(timedelta(seconds=mean_offset + correction), "LAT")
+
+
 def sky(t, place=HOME):
     o = observer(place)
     o.date = ephem_day(t.astimezone(timezone.utc).replace(tzinfo=None))

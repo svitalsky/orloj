@@ -589,10 +589,11 @@ class Model(unittest.TestCase):
         i += 5
         self.assertEqual(keys[i + 4], "Playback")
         self.assertEqual(
-            keys[2:11],
+            keys[2:12],
             [
                 "Standard time",
                 "Local mean solar time",
+                "Local apparent solar time",
                 "Civil time",
                 "Part of day",
                 "Calendar",
@@ -3690,6 +3691,34 @@ class Model(unittest.TestCase):
         self.assertTrue(b.timeout.isActive())
         b.hide()
         self.assertFalse(b.timeout.isActive())
+
+    def test_apparent_solar_time(self):
+        from dataclasses import replace
+        from model import apparent_solar_zone
+        from places import HOME
+
+        app = QApplication.instance() or QApplication([])
+        w = Clock()
+        self.addCleanup(w.close)
+        w.show()
+        w.toggle_desktop()
+        b = w.ornament.bubble
+        for model in ("Sky", "Medieval gears", "Modern gears"):
+            w.model.setCurrentText(model)
+            w.freeze(datetime(2027, 3, 20, 21, 24, 32, tzinfo=CET))
+            b.refresh()
+            self.assertEqual(b.fields["Local mean solar time"][1].text(), "21:22:13 LMT")
+            self.assertEqual(b.fields["Local apparent solar time"][1].text(), "21:14:47 LAT")
+        w.freeze(datetime(2027, 3, 20, 0, 5, tzinfo=CET))
+        b.refresh()
+        self.assertEqual(
+            b.fields["Local apparent solar time"][1].text(), "19.03. 23:54:59 LAT"
+        )
+        t = datetime(2027, 11, 3, 12, 55, tzinfo=CET)
+        for lon, day in ((180, 4), (-180, 3)):
+            local = t.astimezone(apparent_solar_zone(t, replace(HOME, lon=lon)))
+            self.assertEqual((local.day, local.hour), (day, 0))
+        w.toggle_desktop()
 
     def test_ornament_info(self):
         from PySide6.QtCore import Qt

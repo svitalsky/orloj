@@ -4,7 +4,15 @@ import sys
 from datetime import timedelta, timezone
 from saints import ENTRIES
 from lunar_art import draw_moon
-from model import moon_info, SKY, dial_times, daylight, light_intervals, part_of_day
+from model import (
+    SKY,
+    apparent_solar_zone,
+    daylight,
+    dial_times,
+    light_intervals,
+    moon_info,
+    part_of_day,
+)
 from places import PROJECTIONS
 from PySide6.QtCore import Qt, QTimer, QPoint, QEvent, QRect
 from PySide6.QtGui import QKeySequence, QShortcut, QGuiApplication
@@ -155,6 +163,7 @@ BUBBLE_SECTIONS = {
         (
             "Standard time",
             "Local mean solar time",
+            "Local apparent solar time",
             "Civil time",
             "Part of day",
             "Calendar",
@@ -371,6 +380,9 @@ class InfoBubble(QWidget):
             )
             self.fields["Local mean solar time"][1].setText(
                 c.time_text(t, c.solar_place.clock, seconds=True)
+            )
+            self.fields["Local apparent solar time"][1].setText(
+                c.time_text(t, apparent_solar_zone(t, c.place), seconds=True)
             )
             self.fields["Civil time"][1].setText(c.civil_text)
             self.fields["Part of day"][1].setText(phase)
