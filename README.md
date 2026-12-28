@@ -577,6 +577,23 @@ Select a preset or saved location and click **☆ Favorite** to mark it
 with a star. Click again to remove the star. Select **Favorites** in
 the category list to see your starred locations.
 
+**Optional Czech locations.** To add 434 more places, press `S`, choose
+**Import…** and select `optional/Czech-extra-locations.zip` from the Orloj
+folder. Leave the ZIP intact and keep **Add to existing data** selected.
+If you already have a saved place with the same name, you can compare
+the two entries and choose which one to keep.
+
+Open **Location…** and select **Czech extra locations** to browse the
+collection. The 251 cities, towns and villages also appear in **Czech
+cities**. The other 183 places appear in **Czech landmarks**. Use **Czech
+castles**, **Czech châteaux** or **Czech cultural sites** to narrow the
+list. Try searching for Opočno to compare the town with **Zámek Opočno**.
+The cultural sites include monasteries, theatres, industrial heritage,
+observatories and memorials. Many entries have a Czech reference in **Notes…**.
+
+These are editable saved locations. The standard installation adds
+none of them automatically.
+
 Open **Categories…** to assign a preset or saved location to any of
 the five built-in geographic categories or to a custom category.
 For example, save Kashgar and tick **Other locations**, or add Český
@@ -1394,7 +1411,18 @@ the [British Antarctic Survey station list](https://legacy.bas.ac.uk/met/READER/
 and [NOAA’s South Pole site](https://gml.noaa.gov/grad/antuv/SouthPole.jsp).
 
 The [Czech city selection](https://en.wikipedia.org/wiki/Czech_Republic#Largest_cities)
-uses municipal populations at 1 January 2026.
+uses municipal populations at 1 January 2026. The optional Czech collection
+uses selected names, coordinates and approximate elevations from the
+[GeoNames Czechia extract](https://download.geonames.org/export/dump/CZ.zip)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), with adapted
+labels and categories. Additional landmark coordinates are rounded from
+the Czech Wikipedia articles linked in the location notes. Their approximate
+ground elevations use [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
+([sources and attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)).
+The following two observatories publish their own coordinates and elevations,
+as listed by
+[Ondřejov](https://www1.asu.cas.cz/english/kontakt/) and
+[Kleť](https://klet.org/en/contact) ([altitude](https://klet.org/en/about-klet-observatory)).
 
 
 Ltosnar photographed Josef Mánes’s calendar plate on 2 January 2019.
