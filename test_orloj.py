@@ -1627,6 +1627,34 @@ class Model(unittest.TestCase):
                 backup_dialog.ConflictDialog, "exec", side_effect=[2, 2, 0]
             ):
                 self.assertIsNone(backup_dialog.choose_import(w, w, backup))
+            # Keep the first decision independent, then apply one choice to
+            # the conflicting profile, saved place and catalogue entry.
+            for choice in (1, 2, 0):
+                prompts = []
+
+                def review(dialog):
+                    self.assertFalse(dialog.apply_remaining.isChecked())
+                    prompts.append(dialog)
+                    if len(prompts) == 1:
+                        return 1 if choice == 2 else 2
+                    dialog.apply_remaining.setChecked(True)
+                    return choice
+
+                with patch.object(
+                    backup_dialog.ScopeDialog, "exec", adding
+                ), patch.object(backup_dialog.ConflictDialog, "exec", review):
+                    plan = backup_dialog.choose_import(w, w, backup)
+                self.assertEqual(len(prompts), 2)
+                if choice == 0:
+                    self.assertIsNone(plan)
+                    continue
+                self.assertEqual(plan.values is None, choice == 2)
+                self.assertEqual(
+                    len(plan.additions["profiles"]), 2 if choice == 2 else 1
+                )
+                self.assertEqual(
+                    len(plan.additions["locations"]), 3 if choice == 2 else 1
+                )
             self.assertEqual(original, backups.database_data(local))
             self.assertEqual(w.info_timeout.value(), 120)
             choices = []

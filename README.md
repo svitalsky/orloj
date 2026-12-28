@@ -1030,6 +1030,12 @@ dial and display preferences, window and dialogue positions, Help window
 size and maximisation, and the selected profile name. The selector clears
 if the resulting profile no longer matches the clock.
 
+To skip further prompts, tick **Apply this decision to all remaining conflicts**
+before choosing **Keep current** or **Use imported**. The choice applies
+across settings, profiles and locations for the rest of this import only.
+Earlier decisions stand, and new entries are still added. The checkbox
+starts unchecked on every import.
+
 **Cancel import** or `Esc` during review discards every decision made so
 far. Orloj applies the changes together only after review is complete.
 

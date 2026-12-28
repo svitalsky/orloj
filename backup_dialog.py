@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QComboBox,
+    QCheckBox,
     QTableWidget,
     QTableWidgetItem,
     QHeaderView,
@@ -118,7 +119,7 @@ class ScopeDialog(QDialog):
             self.action.setText("Choose file…")
         elif self.mode.currentData():
             self.note.setText(
-                "Keep entries missing from the file. Review each conflict before saving. You can cancel the entire import during review."
+                "Keep entries missing from the file. Review conflicts individually or apply one decision to all remaining conflicts."
             )
             self.action.setText("Add…")
         else:
@@ -262,6 +263,14 @@ class ConflictDialog(QDialog):
                 table.setItem(i, j, cell)
         table.horizontalHeader().sectionResized.connect(table.resizeRowsToContents)
         layout.addWidget(table)
+        self.apply_remaining = QCheckBox(
+            "Apply this decision to all remaining conflicts"
+        )
+        self.apply_remaining.setToolTip(
+            "Use the same choice for every later conflict in this import, "
+            "including other types of entries. New entries are still added."
+        )
+        layout.addWidget(self.apply_remaining)
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
         for text, code in (
@@ -276,7 +285,7 @@ class ConflictDialog(QDialog):
                 buttons.addStretch()
             if code == 1:
                 button.setDefault(True)
-        self.resize(820, min(575, 205 + len(rows) * 40))
+        self.resize(820, min(575, 235 + len(rows) * 40))
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -292,13 +301,21 @@ def choose_export(parent):
 
 
 def choose_import(parent, clock, backup):
+    remaining = None
+
     def confirm(title, old, new):
+        nonlocal remaining
+        if remaining is not None:
+            return remaining
         dialog = ConflictDialog(parent, title, old, new)
         try:
             choice = dialog.exec()
             if not choice:
                 raise CancelImport()
-            return choice == 2
+            use_imported = choice == 2
+            if dialog.apply_remaining.isChecked():
+                remaining = use_imported
+            return use_imported
         finally:
             dialog.deleteLater()
 
